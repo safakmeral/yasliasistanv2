@@ -6,6 +6,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -69,6 +70,12 @@ class OverlayController(
         WindowManager.LayoutParams.WRAP_CONTENT,
     ).apply { flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE }
 
+    // B6: conversation panel; while it is on screen it carries "Dur", Evet/Hayır and "Yazarak söyle" itself.
+    private val panel = PanelView(context, callbacks::onStopPressed, callbacks::onTypePressed, callbacks::onConfirmTapped)
+    private val panelParams = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+    private var panelShown = false
+    private var panelGoneAt = 0L
+
     /** True while a task or the guide reads the screen (set by the service). */
     var readingScreen: () -> Boolean = { false }
     private val captionMaxWidth = res.getDimensionPixelSize(R.dimen.caption_max_width)
@@ -96,6 +103,7 @@ class OverlayController(
         snapAnimator?.cancel()
         captionHandler.removeCallbacks(fadeCaption)
         removeIfShown(caption, captionShown).also { captionShown = false }
+        removeIfShown(panel, panelShown).also { panelShown = false }
         removeIfShown(confirm, confirmShown).also { confirmShown = false }
         removeIfShown(type, typeShown).also { typeShown = false }
         removeIfShown(stop, stopShown).also { stopShown = false }
@@ -106,18 +114,74 @@ class OverlayController(
     fun render(newState: OverlayState) {
         state = newState
         bubble.render(newState.bubbleLook)
-        if (newState.stopVisible && bubbleShown && !stopShown) {
+        bubble.visibility = if (ownPageInFront && newState.bubbleHidesOnOwnPage) View.INVISIBLE else View.VISIBLE
+        val panelled = renderPanel(newState.panel.takeIf { bubbleShown && !stepConfirm })
+        val stopAlone = newState.stopVisible && !panelled
+        if (stopAlone && bubbleShown && !stopShown) {
             positionStop()
             windowManager.addView(stop, stopParams)
             OwnOverlayWindows.register(stop)
             stopShown = true
-        } else if (!newState.stopVisible && stopShown) {
+        } else if (!stopAlone && stopShown) {
             removeIfShown(stop, true)
             stopShown = false
         }
-        renderType(newState.typeVisible && bubbleShown)
-        renderConfirm((newState.confirmVisible || stepConfirm) && bubbleShown)
+        renderType(newState.typeVisible && bubbleShown && !panelled)
+        renderConfirm(((newState.confirmVisible && !panelled) || stepConfirm) && bubbleShown)
     }
+
+    /** Shows, updates or removes the panel; true while it is on screen. */
+    private fun renderPanel(content: PanelContent?): Boolean {
+        if (content == null) {
+            if (panelShown) {
+                removeIfShown(panel, true)
+                panelShown = false
+                panelGoneAt = SystemClock.uptimeMillis()
+            }
+            return false
+        }
+        panel.render(content)
+        placePanel()
+        if (panelShown) {
+            windowManager.updateViewLayout(panel, panelParams)
+        } else {
+            // The panel shows the same words as the caption.
+            captionHandler.removeCallbacks(fadeCaption)
+            removeIfShown(caption, captionShown)
+            captionShown = false
+            windowManager.addView(panel, panelParams)
+            OwnOverlayWindows.register(panel)
+            panelShown = true
+        }
+        return true
+    }
+
+    private fun placePanel() {
+        val area = safeArea()
+        val width = minOf(area.width - 2 * edgeMargin, res.getDimensionPixelSize(R.dimen.panel_max_width))
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        // Never more than most of the height (large fonts, landscape); then its content scrolls.
+        val height = minOf(panel.measuredHeight, (area.height * PANEL_MAX_SHARE).toInt())
+        panelParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        panelParams.width = width
+        panelParams.height = height
+        panelParams.x = 0
+        panelParams.y = area.bottom - height - edgeMargin
+    }
+
+    /** The panel left a moment ago; the system's window list may still show it over the app. */
+    fun panelJustGone(): Boolean = SystemClock.uptimeMillis() - panelGoneAt < PANEL_SETTLE_MS
+
+    /** B6: our own pages have their own buttons; an idle bubble would only cover their text. */
+    var ownPageInFront = false
+        set(value) {
+            if (field == value) return
+            field = value
+            render(state)
+        }
 
     // G-26: a "Sen yap" step waits for its yes; the same Evet/Hayır buttons answer it.
     private var stepConfirm = false
@@ -125,7 +189,7 @@ class OverlayController(
     /** Shows or hides the Evet/Hayır buttons for a step question (main thread). */
     fun showStepConfirm(visible: Boolean) {
         stepConfirm = visible
-        renderConfirm((state.confirmVisible || visible) && bubbleShown)
+        render(state)
     }
 
     private fun renderConfirm(visible: Boolean) {
@@ -159,7 +223,7 @@ class OverlayController(
     fun showCaption(text: String?) {
         captionHandler.removeCallbacks(fadeCaption)
         caption.animate().cancel()
-        if (text.isNullOrBlank() || !bubbleShown) {
+        if (text.isNullOrBlank() || !bubbleShown || panelShown) {
             removeIfShown(caption, captionShown)
             captionShown = false
             return
@@ -203,6 +267,10 @@ class OverlayController(
         snapAnimator?.cancel()
         placeFromStore()
         windowManager.updateViewLayout(bubble, bubbleParams)
+        if (panelShown) {
+            placePanel()
+            windowManager.updateViewLayout(panel, panelParams)
+        }
         if (stopShown) {
             positionStop()
             windowManager.updateViewLayout(stop, stopParams)
@@ -409,6 +477,8 @@ class OverlayController(
     companion object {
         /** Window title of every own overlay; a secondary marker for NFG-40 filtering. */
         const val OVERLAY_TITLE = "TelefonAsistaniOverlay"
+        private const val PANEL_MAX_SHARE = 0.8f
+        private const val PANEL_SETTLE_MS = 400L
         private const val SNAP_MS = 180L
         private const val LEGACY_BAR_DP = 48
         private const val CAPTION_FADE_MS = 4_000L

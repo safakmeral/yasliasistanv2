@@ -27,14 +27,14 @@ import tr.yasliasistan.speech.tts.VoiceStatus
  * foreign voice.
  */
 @Composable
-fun VoiceSection() {
+fun VoiceSection(showTitle: Boolean = true) {
     val context = LocalContext.current
     val navigator = remember { VoiceSetupNavigator(context) }
     val status by AssistantVoice.status.collectAsState()
     val rate by AssistantVoice.rate.collectAsState()
     val caption by AssistantVoice.caption.collectAsState()
 
-    SectionTitle(stringResource(R.string.tts_title))
+    if (showTitle) SectionTitle(stringResource(R.string.tts_title))
     when (status) {
         VoiceStatus.Checking -> BodyText(stringResource(R.string.tts_checking))
         is VoiceStatus.Ready -> BodyText(stringResource(R.string.tts_ready))
@@ -68,8 +68,8 @@ fun VoiceSection() {
 
 @Composable
 private fun RateButton(label: Int, selected: Boolean, onClick: () -> Unit) {
-    val text = stringResource(label) + if (selected) stringResource(R.string.tts_rate_selected_suffix) else ""
-    if (selected) PrimaryButton(text, onClick) else SecondaryButton(text, onClick)
+    val text = stringResource(label) + if (selected) " " + stringResource(R.string.tts_rate_selected_suffix).trim() else ""
+    if (selected) PrimaryButton(text, onClick = onClick) else SecondaryButton(text, onClick = onClick)
 }
 
 /** On-screen copy of what is being said (NFG-04), for when the app itself is in front. */

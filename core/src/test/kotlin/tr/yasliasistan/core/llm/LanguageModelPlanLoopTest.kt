@@ -444,7 +444,7 @@ class LanguageModelPlanLoopTest {
     @Test
     fun theSameStepOnTheSameScreenIsNotRunAgainAndOtherWaysAreTriedInOrder() {
         val transport = FakeTransport() // always "tap 2" on a screen that never changes
-        val executor = FakeExecutor { n -> if (n == 1) mismatch(StepProblem.NO_REACTION) else completed() }
+        val executor = FakeExecutor { completed() }
         val l = layer(transport, executor, budget = 25, replans = 12)
         val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
         assertEquals("BUTCE", l.run(action))
@@ -527,5 +527,29 @@ class LanguageModelPlanLoopTest {
         assertEquals(Action.OpenFix(AppFix.INTERNET), offer.action)
         assertFalse(offer.certain)
         assertEquals("ACAYIM_MI", offer.readback)
+    }
+
+    /** Device finding: "open Settings, then tap (nothing)" was thrown away whole. */
+    @Test
+    fun guessesAboutAPageNotSeenYetAreLeftOut() {
+        val open = """{"eylem":"open_app","oge":null,"yon":null,"uzunluk":null,"metin":null,"uygulama":"com.android.settings","bekleme_ms":null,"neden":null,"beklenen_durum":"Ayarlar"}"""
+        val blind = TAP_2.replace("\"oge\":2", "\"oge\":null")
+        val l = layer(FakeTransport { FakeTransport.ok(plan(open, blind, DONE_STEP)) }, FakeExecutor { completed() })
+        val action = (l.decide(Command("yazılım sürümünü göster")) as Decision.Act).action as Action.RunPlan
+        assertEquals(1, action.plan.steps.size)
+        assertTrue(action.plan.steps.single().action is ScreenAction.OpenApp)
+        // A bad step before leaving the page still rejects everything.
+        val bad = layer(FakeTransport { FakeTransport.ok(plan(blind, open)) }, FakeExecutor { completed() }).decide(Command("yazılım sürümünü göster"))
+        assertEquals(Decision.Say("ANLAMADIM"), bad)
+    }
+
+    @Test
+    fun withoutAnOpenedPageItDoesNotGoBackOutOfTheApp() {
+        val executor = FakeExecutor { mismatch(StepProblem.NO_REACTION) }
+        val transport = FakeTransport()
+        val l = layer(transport, executor, budget = 25, replans = 12)
+        assertEquals("BUTCE", l.run((l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan))
+        assertEquals(1, executor.runs.size)
+        assertTrue(Recovery.SETTINGS_SEARCH.note in userText(transport, transport.requests.size - 1))
     }
 }

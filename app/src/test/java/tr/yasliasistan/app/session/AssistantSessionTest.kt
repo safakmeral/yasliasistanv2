@@ -9,6 +9,8 @@ import tr.yasliasistan.app.listen.Microphone
 import tr.yasliasistan.app.listen.VoiceInputUi
 import tr.yasliasistan.app.listen.VoiceNotice
 import tr.yasliasistan.app.overlay.OverlayState
+import tr.yasliasistan.app.overlay.PanelContent
+import tr.yasliasistan.app.overlay.Phase
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.decision.DecisionEngine
 import tr.yasliasistan.core.decision.DecisionPhrases
@@ -106,12 +108,41 @@ class AssistantSessionTest {
         assertEquals(MetricOutcome.CANNOT_LISTEN, metrics.single { it.kind == MetricKind.TASK_END }.outcome)
     }
 
+    /** B6: the panel shows both sides of the talk, is gone while the assistant works, and closes by itself. */
+    @Test
+    fun panelFollowsTheConversation() {
+        session.onBubbleTapped()
+        mic.open()
+        assertEquals(PanelContent(Phase.LISTENING, null, null, yesNo = false, type = true), ports.last.panel)
+        background.defer = true
+        mic.hear("Ayarları aç")
+        assertEquals(Phase.THINKING, ports.last.phase)
+        assertEquals(null, ports.last.panel) // the screen may be read now
+        background.release()
+        assertEquals("Ayarları aç", ports.last.heard)
+        assertEquals("Ayarlar açıldı.", ports.last.panel?.said)
+        speaker.finishAll()
+        assertEquals("Ayarlar açıldı.", ports.last.panel?.said) // still readable
+        scheduler.runAll()
+        assertEquals(null, ports.last.panel)
+        assertEquals(null, ports.last.heard) // nothing of the talk is kept
+    }
+
+    @Test
+    fun stopClosesTheLastAnswerAtOnce() {
+        session.onTyped("Ayarları aç")
+        speaker.finishAll()
+        session.onStopPressed()
+        assertEquals(null, ports.last.panel)
+    }
+
     @Test
     fun spokenOpenSettingsRunsEndToEnd() {
         session.onBubbleTapped()
         assertEquals(1, mic.starts)
         mic.open()
-        assertEquals(OverlayState(sessionActive = true, listening = true, typeVisible = true), ports.last)
+        // B6: the state also names the phase, which opens the conversation panel.
+        assertEquals(OverlayState(sessionActive = true, listening = true, typeVisible = true, phase = Phase.LISTENING), ports.last)
 
         mic.hear("Ayarları aç")
 

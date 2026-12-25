@@ -24,4 +24,10 @@
     <dimen name="caption_padding">10dp</dimen>
     <dimen name="caption_corner">14dp</dimen>
     <dimen name="caption_border">2dp</dimen>
+
+    <!-- Conversation panel (B6) -->
+    <dimen name="panel_max_width">560dp</dimen>
+    <dimen name="panel_padding">16dp</dimen>
+    <dimen name="panel_corner">24dp</dimen>
+    <dimen name="panel_button_height">76dp</dimen>
 </resources>

@@ -66,7 +66,7 @@ fun ListenSetupScreen(state: ListenSetupUiState, actions: ListenSetupActions) {
             LanguageSection(language, state.download, actions)
         }
         if (canTryOut(state.mic, language)) TryOutSection(state.tryOut, actions)
-        SecondaryButton(stringResource(R.string.voice_close), actions.close)
+        SecondaryButton(stringResource(R.string.voice_close), onClick = actions.close)
     }
 }
 
@@ -77,12 +77,12 @@ private fun MicSection(mic: MicAdvice, actions: ListenSetupActions) {
         MicAdvice.GRANTED -> BodyText(stringResource(R.string.voice_mic_granted))
         MicAdvice.ASK -> {
             BodyText(stringResource(R.string.voice_mic_why))
-            PrimaryButton(stringResource(R.string.voice_mic_ask), actions.askMic)
+            PrimaryButton(stringResource(R.string.voice_mic_ask), onClick = actions.askMic)
         }
         MicAdvice.OPEN_APP_SETTINGS -> {
             BodyText(stringResource(R.string.voice_mic_why))
             BodyText(stringResource(R.string.voice_mic_denied))
-            PrimaryButton(stringResource(R.string.voice_open_app_settings), actions.openAppSettings)
+            PrimaryButton(stringResource(R.string.voice_open_app_settings), onClick = actions.openAppSettings)
         }
     }
 }
@@ -92,12 +92,12 @@ private fun LanguageSection(language: LanguageAdvice, download: DownloadRequest?
     SectionTitle(stringResource(R.string.voice_lang_title))
     BodyText(stringResource(language.textRes()))
     download?.let { BodyText(stringResource(it.textRes())) }
-    if (language.offerDownload) PrimaryButton(stringResource(R.string.voice_download), actions.download)
+    if (language.offerDownload) PrimaryButton(stringResource(R.string.voice_download), onClick = actions.download)
     if (language.offerSettings) {
         BodyText(stringResource(R.string.voice_manual_steps))
-        SecondaryButton(stringResource(R.string.voice_open_voice_settings), actions.openVoiceSettings)
+        SecondaryButton(stringResource(R.string.voice_open_voice_settings), onClick = actions.openVoiceSettings)
     }
-    if (language.offerRecheck) SecondaryButton(stringResource(R.string.voice_recheck), actions.recheck)
+    if (language.offerRecheck) SecondaryButton(stringResource(R.string.voice_recheck), onClick = actions.recheck)
 }
 
 @Composable
@@ -119,7 +119,7 @@ private fun ModelSection(advice: ModelAdvice, model: WhisperModelSpec, state: Li
         ModelAdvice.DOWNLOADING -> {
             val percent = (state.model as? ModelDownloadUi.Running)?.percent ?: 0
             BodyText(stringResource(R.string.voice_model_downloading, percent))
-            SecondaryButton(stringResource(R.string.voice_model_cancel), actions.cancelModel)
+            SecondaryButton(stringResource(R.string.voice_model_cancel), onClick = actions.cancelModel)
         }
         ModelAdvice.FAILED_NETWORK -> BodyText(stringResource(R.string.voice_model_failed_network))
         ModelAdvice.FAILED_CHECKSUM -> BodyText(stringResource(R.string.voice_model_failed_checksum))
@@ -128,9 +128,9 @@ private fun ModelSection(advice: ModelAdvice, model: WhisperModelSpec, state: Li
     }
     if (advice.offerDownload) {
         BodyText(stringResource(if (state.onMobileData) R.string.voice_model_mobile_data else R.string.voice_model_wifi_advice))
-        PrimaryButton(stringResource(R.string.voice_model_download, model.megabytes), actions.downloadModel)
+        PrimaryButton(stringResource(R.string.voice_model_download, model.megabytes), onClick = actions.downloadModel)
     }
-    if (advice.offerTyping) SecondaryButton(stringResource(R.string.type_button), actions.openTyping)
+    if (advice.offerTyping) SecondaryButton(stringResource(R.string.type_button), onClick = actions.openTyping)
 }
 
 @Composable
@@ -140,13 +140,13 @@ private fun TryOutSection(tryOut: TryOut, actions: ListenSetupActions) {
         TryOut.Opening, is TryOut.Listening -> {
             BodyText(stringResource(R.string.voice_try_listening))
             if (tryOut is TryOut.Listening && tryOut.partial.isNotEmpty()) BodyText(tryOut.partial)
-            PrimaryButton(stringResource(R.string.voice_try_done), actions.tryFinish)
-            SecondaryButton(stringResource(R.string.stop_label), actions.tryCancel)
+            PrimaryButton(stringResource(R.string.voice_try_done), onClick = actions.tryFinish)
+            SecondaryButton(stringResource(R.string.stop_label), onClick = actions.tryCancel)
         }
         TryOut.Idle, is TryOut.Done -> {
             BodyText(stringResource(R.string.voice_try_hint))
             (tryOut as? TryOut.Done)?.let { BodyText(outcomeText(it.outcome)) }
-            PrimaryButton(stringResource(R.string.voice_try_start), actions.tryStart)
+            PrimaryButton(stringResource(R.string.voice_try_start), onClick = actions.tryStart)
         }
     }
 }

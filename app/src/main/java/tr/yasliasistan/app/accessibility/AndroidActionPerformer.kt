@@ -12,6 +12,7 @@ import tr.yasliasistan.app.overlay.TouchIndicator
 import tr.yasliasistan.app.session.launchApp
 import tr.yasliasistan.core.action.ActionPerformer
 import tr.yasliasistan.core.action.Point
+import tr.yasliasistan.app.overlay.OwnOverlayWindows
 import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.ScrollGeometry
 import tr.yasliasistan.core.action.ScrollLength
@@ -50,7 +51,7 @@ internal class AndroidActionPerformer(
 
     override fun scroll(target: ScreenElement, direction: ScrollDirection, length: ScrollLength): Boolean {
         val area = ScrollGeometry.visible(target.bounds, screenBounds())
-        val swipe = if (area.isEmpty || target.secret) null else ScrollGeometry.swipe(area, direction, length)
+        val swipe = if (area.isEmpty || target.secret) null else ScrollGeometry.swipe(area, direction, length, OwnOverlayWindows.touchableBoxes())
         swipe?.let(indicator::showSwipe)
         if (swipe != null && gestures.swipe(swipe)) return true
         // Fallback: one page by the list's own action (length cannot be chosen then).

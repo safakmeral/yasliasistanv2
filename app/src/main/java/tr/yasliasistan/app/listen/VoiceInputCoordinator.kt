@@ -214,7 +214,7 @@ class VoiceInputCoordinator(
                     ) {
                         interrupt(barge)
                     }
-                    if (barge == null || barge.interrupted) ui.onPartialHeard()
+                    if (barge == null || barge.interrupted) ui.onPartialHeard(text)
                 }
 
                 override fun onUserVoice() {
@@ -378,7 +378,7 @@ interface VoiceInputUi {
     fun showMic(state: MicIndicator)
 
     /** A partial result arrived; carries no text on purpose (G-18 timing only). */
-    fun onPartialHeard() = Unit
+    fun onPartialHeard(text: String) = Unit
 
     /**
      * Usable command text; may contain personal data, never log it outside SafeLog.content.

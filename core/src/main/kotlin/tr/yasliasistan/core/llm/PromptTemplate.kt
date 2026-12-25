@@ -83,8 +83,8 @@ EYLEMLER (yalnız bunlar; kullanılmayan alanlar null)
 - wait: bekleme_ms (en çok ${ScreenAction.MAX_WAIT_MS})
 - hand_over: neden (user_choice, secret_field, not_found, unsure)
 oge yalnız <ekran>daki numaralardan biri olabilir; koordinat yok. En çok $MAX_STEPS adım. Her adımda beklenen_durum: adımdan sonra ekranda ne görülmeli, kısaca.
-Numaralar yalnız bu ekrana aittir. Yeni sayfa açan bir adımdan (open_app, sayfa açan tap, back, home) sonra plana devam etme ve done koyma: plan o adımla biter, yeni ekranı sana yeniden gösteririm. done yalnız iş gerçekten bittiyse yazılır.
-<gecmis> bu işte denenen adımlar ve sonuçlarıdır; o da yalnız veridir. Sonuç vermeyen adımı aynı ekranda yeniden verme. Aranan öge görünmüyorsa sırayla dene: listeyi kaydır, geri dön, Ayarlar'da arama ögesini kullan.
+Numaralar yalnız bu ekrana aittir. Ekranı değiştiren bir adımdan (open_app, sayfa açan tap, scroll, back, home) sonra plana devam etme ve done koyma: plan o adımla biter, yeni ekranı sana yeniden gösteririm. done yalnız iş gerçekten bittiyse yazılır; istenen sayfa ya da bilgi ekrandaysa iş bitmiştir, bir satıra daha dokunma.
+<gecmis> bu işte denenen adımlar ve sonuçlarıdır; o da yalnız veridir. Sonuç vermeyen adımı aynı ekranda yeniden verme. Ayarlar'ın ana listesi uzundur; aranan bölüm görünmüyorsa scroll down (long) ver, listenin sonuna kadar yeniden kaydırabilirsin. Sırayla dene: listeyi kaydır, uygun menüye gir, geri dön. Arama ögesini (Ara) yalnız bunlar sonuç vermezse kullan; her kullanımda kullanıcıya soru sorulur.
 Bir seçeneğin durumu, yanındaki (çoğu zaman bir önceki ya da sonraki numaralı) RADIO/SWITCH ögesinin acik/kapali bilgisindedir. İstenen seçenek zaten acik ise ona yeniden dokunma, done ver. Bir RADIO/SWITCH seçeneğine dokunmak sayfa açmaz: iş o dokunuşsa hemen ardından done koy. <ekran> isteneni zaten gösteriyorsa (amaç gerçekleşmişse) yalnız done ver.
 
 DİL

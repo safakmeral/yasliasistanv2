@@ -1,5 +1,6 @@
 package tr.yasliasistan.core.llm
 
+import tr.yasliasistan.core.action.ActionKind
 import tr.yasliasistan.core.action.ActionSchema
 import tr.yasliasistan.core.action.WireResult
 import tr.yasliasistan.core.decision.InstalledApp
@@ -27,11 +28,21 @@ class ReplyDecoder(
             is ModelReply.Question -> DecodedReply.Question(unmask(reply.text))
             is ModelReply.CannotDo -> DecodedReply.CannotDo(unmask(reply.reason))
             is ModelReply.Plan -> DecodedReply.Plan(
-                PlannedTask(unmask(reply.readback), reply.confident, reply.steps.map(::step)),
+                PlannedTask(unmask(reply.readback), reply.confident, knownPart(reply.steps).map(::step)),
             )
         }
     } catch (e: Invalid) {
         DecodedReply.Rejected(e.error)
+    }
+
+    /**
+     * B5: steps after "open app", "back", "home" or a scroll are guesses about a screen nobody has seen yet. They
+     * are left out (also a "done"); the task goes on with a new plan on the real page. Everything up to
+     * there is still checked, and one bad step rejects the whole plan.
+     */
+    private fun knownPart(steps: List<WireStep>): List<WireStep> {
+        val leaves = steps.indexOfFirst { it.action.kind in LEAVES_PAGE }
+        return if (leaves < 0) steps else steps.take(leaves + 1)
     }
 
     private fun step(step: WireStep): PlannedStep {
@@ -49,6 +60,10 @@ class ReplyDecoder(
     private fun unmask(text: String): String = when (val r = masking.unmask(text)) {
         is UnmaskResult.Restored -> r.text
         is UnmaskResult.Rejected -> throw Invalid(ReplyError.UNKNOWN_PLACEHOLDER)
+    }
+
+    private companion object {
+        val LEAVES_PAGE = setOf(ActionKind.OPEN_APP, ActionKind.BACK, ActionKind.HOME, ActionKind.SCROLL).map { it.wireName }
     }
 
     private class Invalid(val error: ReplyError) : Exception(null, null, false, false)

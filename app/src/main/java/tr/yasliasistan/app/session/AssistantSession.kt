@@ -5,6 +5,7 @@ import tr.yasliasistan.app.listen.Microphone
 import tr.yasliasistan.app.listen.VoiceInputUi
 import tr.yasliasistan.app.listen.VoiceNotice
 import tr.yasliasistan.app.overlay.OverlayState
+import tr.yasliasistan.app.overlay.Phase
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.decision.DecisionSource
@@ -105,7 +106,11 @@ class AssistantSession(
         send(DialogEvent.BubbleTapped)
     }
 
-    fun onStopPressed() = send(DialogEvent.StopPressed)
+    fun onStopPressed() {
+        // B6: with the session already over, "Dur" on the panel just closes the last answer.
+        if (!dialog.state.sessionOpen) answerOver = true
+        send(DialogEvent.StopPressed)
+    }
 
     /** B5: the job behind this session failed unexpectedly: it ends as with "Dur". Main thread. */
     fun abort() {
@@ -140,6 +145,7 @@ class AssistantSession(
             return
         }
         metrics.commandReceived(spoken = false)
+        heard = text.trim()
         send(DialogEvent.TextEntered(text))
     }
 
@@ -196,6 +202,8 @@ class AssistantSession(
         if (closed) return
         when (effect) {
             DialogEffect.SessionStarted -> {
+                said = null
+                answerOver = false
                 decisions.reset()
                 ports.prefetchApps()
             }
@@ -207,7 +215,10 @@ class AssistantSession(
             }
             DialogEffect.StartListening -> {
                 cancelCommandListening()
-                if (!typing) microphone.startTurn()
+                if (!typing) {
+                    heard = null // a new turn: its own words follow
+                    microphone.startTurn()
+                }
             }
             DialogEffect.StopListening -> {
                 cancelCommandListening()
@@ -228,6 +239,11 @@ class AssistantSession(
                 }
                 val text = textOf(effect.utterance)
                 speech.queued(effect.utteranceId, text)
+                if (effect.utterance != Utterance.Template(Phrase.PROGRESS)) {
+                    said = text
+                    answerOver = false
+                    closePanel?.cancel()
+                }
                 speaker.speak(effect.utteranceId, text)
             }
             // A question cut short but still open keeps its caption next to the Evet/Hayır buttons.
@@ -360,6 +376,35 @@ class AssistantSession(
         render()
     }
 
+    // B6: the panel's two sentences (memory only) and its closing after the last answer.
+    private var heard: String? = null
+    private var said: String? = null
+    private var answerOver = false
+    private var closePanel: Scheduler.Cancellable? = null
+
+    /** The last answer stays readable for a moment after it has been said. */
+    private fun closePanelSoon() {
+        closePanel?.cancel()
+        closePanel = scheduler.schedule(PANEL_LINGER_MS) {
+            closePanel = null
+            answerOver = true
+            if (!closed && !dialog.state.sessionOpen) {
+                heard = null
+                said = null
+                render()
+            }
+        }
+    }
+
+    private fun phase(state: DialogState): Phase = when (state) {
+        DialogState.Idle, is DialogState.Done -> if (said != null && !answerOver && !stepQuestionOpen) Phase.ANSWERING else Phase.IDLE
+        DialogState.Listening, DialogState.FollowUp -> Phase.LISTENING
+        is DialogState.Processing -> Phase.THINKING
+        is DialogState.Working -> Phase.WORKING
+        is DialogState.ReadingBack, is DialogState.AwaitingConfirmation -> Phase.ASKING
+        is DialogState.Replying -> Phase.ANSWERING
+    }
+
     private fun render() {
         val state = dialog.state
         taskActive = !closed && state.sessionOpen
@@ -370,6 +415,9 @@ class AssistantSession(
                 typeVisible = !typing && state.acceptsInput(),
                 confirmVisible = !typing && state.asksYesNo(),
                 cloudBusy = cloudBusy,
+                phase = if (typing) Phase.IDLE else phase(state),
+                heard = heard,
+                said = said,
             ),
         )
     }
@@ -395,9 +443,10 @@ class AssistantSession(
             render()
         }
 
-        override fun onPartialHeard() {
+        override fun onPartialHeard(text: String) {
             metrics.partialHeard()
-            if (dialog.state == DialogState.FollowUp) send(DialogEvent.UserSpeaking)
+            if (stepAnswer == null && dialog.state !is DialogState.Working) heard = text
+            if (dialog.state == DialogState.FollowUp) send(DialogEvent.UserSpeaking) else render()
         }
 
         override fun onOtherWords(text: String) {
@@ -435,6 +484,7 @@ class AssistantSession(
                 }
             }
             metrics.commandReceived(spoken = true)
+            heard = text
             send(DialogEvent.Heard(text, partialOnly))
         }
 
@@ -470,7 +520,10 @@ class AssistantSession(
         // Negative ids are the app's own sentences (AssistantVoice.sayNow), not dialog utterances.
         override fun onSpeechDone(utteranceId: Int) {
             speech.ended(utteranceId)
-            if (utteranceId > 0) send(DialogEvent.SpeechFinished(utteranceId))
+            if (utteranceId > 0) {
+                send(DialogEvent.SpeechFinished(utteranceId))
+                if (!dialog.state.sessionOpen) closePanelSoon()
+            }
         }
 
         // An interrupted sentence is over too; the dialog ignores ids it no longer waits for.
@@ -480,6 +533,9 @@ class AssistantSession(
 
 /** G-26: how often the step-answer microphone reopens after silence within one question. */
 internal const val MAX_STEP_ANSWER_REOPENS = 2
+
+/** B6: how long the last answer stays on the panel after it has been said. */
+internal const val PANEL_LINGER_MS = 3_500L
 
 /** B4: quiet time before the microphone opens during a job; quick jobs end before it. */
 internal const val QUIET_LISTEN_DELAY_MS = 1_200L

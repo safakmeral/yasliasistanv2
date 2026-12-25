@@ -28,15 +28,19 @@ class AssistantApp : Application() {
         // U-2: launcher folder of WhatsApp for the guide (layout only).
         tr.yasliasistan.app.device.FolderMemory.init(this)
         tr.yasliasistan.app.device.GuideMemory.init(this)
-        registerActivityLifecycleCallbacks(VoiceRecheckOnResume)
+        tr.yasliasistan.app.apps.AllowedApps.init(this)
+        registerActivityLifecycleCallbacks(PageWatcher)
     }
 
-    /** After the user returns from downloading a Turkish voice, look for it again. */
-    private object VoiceRecheckOnResume : ActivityLifecycleCallbacks {
-        override fun onActivityResumed(activity: Activity) = AssistantVoice.recheckIfNotReady()
+    /** Looks for a Turkish voice again after the user returns from downloading it; tells the overlay about our pages. */
+    private object PageWatcher : ActivityLifecycleCallbacks {
+        override fun onActivityResumed(activity: Activity) {
+            AssistantVoice.recheckIfNotReady()
+            tr.yasliasistan.app.ui.OwnPages.set(true)
+        }
         override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
         override fun onActivityStarted(activity: Activity) = Unit
-        override fun onActivityPaused(activity: Activity) = Unit
+        override fun onActivityPaused(activity: Activity) = tr.yasliasistan.app.ui.OwnPages.set(false)
         override fun onActivityStopped(activity: Activity) = Unit
         override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
         override fun onActivityDestroyed(activity: Activity) = Unit

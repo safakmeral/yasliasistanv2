@@ -3,6 +3,7 @@ package tr.yasliasistan.core.action
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
+import tr.yasliasistan.core.text.TurkishText
 
 /**
  * Flat, serialization-friendly form of a [ScreenAction] (G-35 maps the model's JSON onto it).
@@ -55,7 +56,7 @@ object ActionSchema {
             ActionKind.TYPE -> type(wire, snapshot)
             ActionKind.BACK -> WireResult.Ok(ScreenAction.Back)
             ActionKind.HOME -> WireResult.Ok(ScreenAction.Home)
-            ActionKind.OPEN_APP -> apps.firstOrNull { it.packageName == wire.app }
+            ActionKind.OPEN_APP -> appNamed(wire.app, apps)
                 ?.let { WireResult.Ok(ScreenAction.OpenApp(it)) } ?: invalid(WireError.UNKNOWN_APP)
             ActionKind.WAIT -> wire.waitMs?.takeIf { it in 1..ScreenAction.MAX_WAIT_MS }
                 ?.let { WireResult.Ok(ScreenAction.Wait(it)) } ?: invalid(WireError.BAD_WAIT)
@@ -65,6 +66,21 @@ object ActionSchema {
             ActionKind.SET_SLIDER -> invalid(WireError.UNKNOWN_KIND)
         }
     }
+
+    /**
+     * The model sometimes writes the clock of another maker ("com.samsung.android.clockpackage") or the
+     * app's name. Only an app of the given list can come out, and only when it is the single match.
+     */
+    private fun appNamed(name: String?, apps: List<InstalledApp>): InstalledApp? {
+        if (name.isNullOrBlank()) return null
+        apps.firstOrNull { it.packageName == name }?.let { return it }
+        val last = name.substringAfterLast('.')
+        return apps.filter { TurkishText.normalize(it.label) == TurkishText.normalize(name) }.ifEmpty {
+            apps.filter { '.' in name && last.length >= MIN_SEGMENT && it.packageName.substringAfterLast('.') == last }
+        }.distinctBy { it.packageName }.singleOrNull()
+    }
+
+    private const val MIN_SEGMENT = 6
 
     /** Inverse of [parse] for recipes (G-41/G-42) and tests; [WireAction.text] carries the value. */
     fun toWire(action: ScreenAction): WireAction = when (action) {

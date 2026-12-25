@@ -99,7 +99,7 @@ private fun CloudSetupScreen(onDone: () -> Unit) {
                 message = R.string.cloud_setup_removed
             }
         }
-        SecondaryButton(stringResource(R.string.cloud_setup_back), onDone)
+        SecondaryButton(stringResource(R.string.cloud_setup_back), onClick = onDone)
     }
 }
 

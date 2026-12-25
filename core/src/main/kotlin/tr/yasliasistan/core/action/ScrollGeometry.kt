@@ -24,9 +24,32 @@ object ScrollGeometry {
      * Finger path that scrolls [area] by [length] in [direction] (content moves into view from
      * that side, so DOWN means the finger moves up). Centered in [area]; never leaves it.
      */
-    fun swipe(area: Bounds, direction: ScrollDirection, length: ScrollLength): Swipe {
-        val cx = area.centerX
-        val cy = area.centerY
+    fun swipe(area: Bounds, direction: ScrollDirection, length: ScrollLength): Swipe = swipe(area, direction, length, area.centerX, area.centerY)
+
+    /**
+     * B5 (device finding): a long scroll started on the assistant's own "Dur" button and moved nothing.
+     * The finger keeps clear of [avoid] (own touchable windows): the first free line of [LINES] is
+     * taken; with none free the middle is used as before.
+     */
+    fun swipe(area: Bounds, direction: ScrollDirection, length: ScrollLength, avoid: List<Bounds>): Swipe {
+        val lines = LINES.map { f ->
+            if (direction.vertical) {
+                swipe(area, direction, length, area.left + (area.width * f).roundToInt(), area.centerY)
+            } else {
+                swipe(area, direction, length, area.centerX, area.top + (area.height * f).roundToInt())
+            }
+        }
+        return lines.firstOrNull { line -> avoid.none { crosses(line, it) } } ?: swipe(area, direction, length)
+    }
+
+    /** Middle first, then towards the sides, never on the edge gestures. */
+    private val LINES = listOf(0.5f, 0.15f, 0.85f, 0.3f, 0.7f)
+
+    private fun crosses(s: Swipe, box: Bounds): Boolean =
+        max(s.start.x, s.end.x) >= box.left && min(s.start.x, s.end.x) <= box.right &&
+            max(s.start.y, s.end.y) >= box.top && min(s.start.y, s.end.y) <= box.bottom
+
+    private fun swipe(area: Bounds, direction: ScrollDirection, length: ScrollLength, cx: Int, cy: Int): Swipe {
         return if (direction.vertical) {
             val half = travel(area.height, length) / 2
             val (from, to) = if (direction == ScrollDirection.DOWN) cy + half to cy - half else cy - half to cy + half

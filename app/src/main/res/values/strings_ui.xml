@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- B6: setup wizard, home, settings, lessons and allowed apps. -->
+<resources>
+    <string name="wizard_step">Adım %1$d / %2$d</string>
+    <string name="wizard_next">Devam</string>
+    <string name="wizard_skip">Şimdi değil</string>
+    <string name="wizard_back">Geri</string>
+    <string name="wizard_start">Başlayalım</string>
+    <string name="wizard_finish">Kurulumu bitir</string>
+    <string name="wizard_welcome_title">Merhaba</string>
+    <string name="wizard_welcome_body">Ben telefon asistanınızım. Ne istediğinizi söylersiniz, ben telefonda yaparım.</string>
+    <string name="wizard_welcome_more">Önce birkaç kısa adım var. Her adımda tek bir iş yapacağız.</string>
+    <string name="wizard_mic_title">Sizi duyayım</string>
+    <string name="wizard_mic_ok">Mikrofon izni verildi. Sizi duyabilirim.</string>
+    <string name="wizard_mic_pack">Dil paketini denetle</string>
+    <string name="wizard_a11y_title">Telefonu kullanayım</string>
+    <string name="wizard_a11y_body">Sizin yerinize dokunabilmem için erişilebilirlik izni gerekiyor. Önce ne yapıp ne yapmadığımı okuyacaksınız.</string>
+    <string name="wizard_a11y_button">Oku ve izin ver</string>
+    <string name="wizard_a11y_ok">Erişilebilirlik izni açık. Telefonu sizin için kullanabilirim.</string>
+    <string name="wizard_battery_hint">Telefon pil için beni kapatırsa Ayarlar sayfamdaki \"Pil kısıtlaması\" bölümüne bakın.</string>
+    <string name="wizard_voice_title">Sesimi seçin</string>
+    <string name="wizard_contacts_title">Kişilerinizi bulayım</string>
+    <string name="wizard_contacts_ok">Rehber izni verildi. Kişilerinizi adıyla bulabilirim.</string>
+    <string name="wizard_optional">Bu adım isteğe bağlı. İsterseniz atlayın.</string>
+    <string name="wizard_net_title">İnternetten yardım</string>
+    <string name="wizard_net_setup_missing">İnternet yardımının bağlantı bilgisi henüz girilmemiş. Bunu kurulumu yapan kişi girer.</string>
+    <string name="wizard_try_title">Şimdi deneyelim</string>
+    <string name="wizard_try_body">Büyük düğmeye dokunun ve isteğinizi söyleyin. Aşağıdaki örneklere dokunmanız da yeter.</string>
+
+    <string name="speak_button">Konuş</string>
+    <string name="speak_button_description">Konuş. Benden bir şey istemek için dokunun.</string>
+    <string name="home_question">Size nasıl yardım edeyim?</string>
+    <string name="home_status_ready">Hazırım</string>
+    <string name="home_status_ready_hint">Düğmeye dokunun ve söyleyin.</string>
+    <string name="home_missing_a11y">Telefonu kullanma iznim kapalı.</string>
+    <string name="home_missing_mic">Mikrofon iznim kapalı. Sizi duyamam.</string>
+    <string name="home_fix">Düzelt</string>
+    <string name="home_examples_title">Dokunun, yapayım</string>
+    <string name="home_service_off">Önce telefonu kullanma iznini açmamız gerekiyor.</string>
+    <string name="home_settings">Ayarlar</string>
+    <string name="home_teach_title">Öğret</string>
+    <string name="home_teach_body">Ben sizin yerinize yaparım. Öğrenmek isterseniz \"öğret\" deyin.</string>
+
+    <!-- The sentence on a card is also the command it gives. -->
+    <string name="example_time">Saat kaç?</string>
+    <string name="example_torch">Feneri aç</string>
+    <string name="example_battery">Şarjım ne kadar?</string>
+    <string name="example_text">Yazıları büyüt</string>
+    <string name="example_camera">Kamerayı aç</string>
+    <string name="example_notifications">Bildirimleri göster</string>
+
+    <string name="teach_title">Ne öğrenmek istersiniz?</string>
+    <string name="teach_body">Birine dokunun. Nereye basacağınızı ekranda gösteririm, siz basarsınız.</string>
+    <string name="lesson_alarm">Alarm kurmayı öğret</string>
+    <string name="lesson_timer">Zamanlayıcı kurmayı öğret</string>
+    <string name="lesson_torch">Feneri açmayı öğret</string>
+    <string name="lesson_text">Yazıları büyütmeyi öğret</string>
+    <string name="lesson_volume">Sesi açmayı öğret</string>
+    <string name="lesson_dark">Karanlık modu açmayı öğret</string>
+    <string name="lesson_wifi">Wi-Fi açmayı öğret</string>
+    <string name="lesson_bluetooth">Bluetooth açmayı öğret</string>
+    <string name="lesson_photo">Fotoğraf çekmeyi öğret</string>
+    <string name="lesson_call">Birini aramayı öğret</string>
+    <string name="lesson_message">Mesaj yazmayı öğret</string>
+    <string name="page_back">Geri dön</string>
+
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_group_voice">Konuşma</string>
+    <string name="settings_group_permissions">İzinler</string>
+    <string name="settings_group_other">Diğer</string>
+    <string name="settings_voice">Sesim ve yazı desteği</string>
+    <string name="settings_voice_hint">Konuşma hızı, yazıyla gösterme</string>
+    <string name="settings_listen">Sesli komut</string>
+    <string name="settings_listen_hint">Mikrofon ve Türkçe dil paketi</string>
+    <string name="settings_contacts">Rehber</string>
+    <string name="settings_apps">İzinli uygulamalar</string>
+    <string name="settings_apps_hint">Hangi uygulamalarda dokunabilirim</string>
+    <string name="settings_privacy">Gizlilik ve izinler</string>
+    <string name="settings_privacy_hint">Kararlarınız ve verileriniz</string>
+    <string name="settings_cloud">İnternet yardımı bağlantısı</string>
+    <string name="settings_battery">Pil kısıtlaması</string>
+    <string name="settings_setup">Kurulumu yeniden göster</string>
+    <string name="settings_state_on">Açık</string>
+    <string name="settings_state_off">Kapalı</string>
+    <string name="settings_state_ready">Hazır</string>
+    <string name="settings_state_missing">Ayarlanmadı</string>
+    <string name="settings_battery_free">Kısıtlama yok</string>
+    <string name="settings_battery_limited">Telefon beni kapatabilir</string>
+    <string name="settings_version">Sürüm %1$s</string>
+
+    <string name="apps_title">İzinli uygulamalar</string>
+    <string name="apps_body">Yalnız açık olan uygulamalarda ekrana bakar ve dokunurum. Diğerlerini yalnızca açabilirim.</string>
+    <string name="apps_allowed">Açık olanlar</string>
+    <string name="apps_others">Kapalı olanlar</string>
+    <string name="apps_bank">Banka ve ödeme uygulaması. Güvenliğiniz için açılamaz.</string>
+    <string name="apps_always">Her zaman açık</string>
+
+    <string name="battery_title">Pil kısıtlaması</string>
+    <string name="battery_body">Bazı telefonlar pili korumak için uygulamaları kapatır. O zaman yuvarlak düğmem kaybolur.</string>
+    <string name="battery_ok">Şu an kısıtlama yok. Bir şey yapmanız gerekmiyor.</string>
+    <string name="battery_limited">Şu an telefon beni kapatabilir. Düğmem kayboluyorsa aşağıdaki adımları izleyin.</string>
+    <string name="battery_steps_samsung">Açılan sayfada \"Pil\" bölümüne girin. \"Kısıtlanmamış\" yazısına dokunun.</string>
+    <string name="battery_steps_xiaomi">Açılan sayfada \"Pil tasarrufu\" bölümüne girin ve \"Kısıtlama yok\" yazısına dokunun. Sonra \"Otomatik başlatma\" düğmesini açın.</string>
+    <string name="battery_steps_oppo">Açılan sayfada \"Pil kullanımı\" bölümüne girin. \"Arka plan etkinliğine izin ver\" düğmesini açın.</string>
+    <string name="battery_steps_other">Açılan sayfada \"Pil\" bölümüne girin. \"Kısıtlanmamış\" ya da \"Kısıtlama yok\" yazısına dokunun.</string>
+    <string name="battery_open">Uygulama sayfasını aç</string>
+    <string name="open_failed">Bu sayfa açılamadı. Lütfen Ayarlar uygulamasını kendiniz açın.</string>
+</resources>

@@ -9,6 +9,9 @@ object TypedCommands {
     interface Listener {
         fun onTyped(text: String)
         fun onTypingCancelled()
+
+        /** The big "Konuş" button of the home screen: the same as a tap on the bubble (B6). */
+        fun onSpeakRequested()
     }
 
     private var listener: Listener? = null
@@ -19,6 +22,12 @@ object TypedCommands {
 
     fun submit(text: String) {
         listener?.onTyped(text)
+    }
+
+    /** False when the service is off (nobody can listen). */
+    fun speak(): Boolean {
+        listener?.onSpeakRequested() ?: return false
+        return true
     }
 
     fun cancel() {

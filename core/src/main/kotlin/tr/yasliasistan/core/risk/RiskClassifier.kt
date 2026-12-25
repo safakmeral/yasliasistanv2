@@ -2,6 +2,8 @@ package tr.yasliasistan.core.risk
 
 import tr.yasliasistan.core.action.RefusalReason
 import tr.yasliasistan.core.action.ScreenAction
+import tr.yasliasistan.core.action.TargetCheck
+import tr.yasliasistan.core.action.TargetMatch
 import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DailyAction
@@ -145,7 +147,10 @@ class RiskClassifier : RiskAssessor {
                 RiskInput(StepKind.OPEN_APP, packageName = step.app.packageName, appLabel = step.app.label, screenTexts = texts)
             is ScreenAction.Tap, is ScreenAction.LongPress, is ScreenAction.TypeText, is ScreenAction.SetSlider -> {
                 val ref = (step as ScreenAction.Targeted).target
-                val live = screen.element(ref.id)?.takeIf { it.windowId == ref.windowId && it.packageName == ref.packageName }
+                // Rated on the element the executor will really touch: numbers shift when a card slides in above
+                // (device: "Ekran" was rated as the "Ara" button that had taken its number).
+                val live = (TARGETS.check(ref, screen) as? TargetMatch.Same)?.element
+                    ?: screen.element(ref.id)?.takeIf { it.windowId == ref.windowId && it.packageName == ref.packageName }
                 val label = live?.label ?: ref.label ?: ref.rowName
                 RiskInput(
                     kind = if (step is ScreenAction.TypeText) StepKind.TYPE else StepKind.TOUCH,
@@ -225,6 +230,8 @@ class RiskClassifier : RiskAssessor {
     companion object {
         /** Shared instance; the classifier holds no state. */
         val DEFAULT = RiskClassifier()
+
+        private val TARGETS = TargetCheck()
     }
 }
 

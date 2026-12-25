@@ -78,19 +78,21 @@ object BankBlock {
 
 /**
  * Apps the assistant may act in (FG-60) with the bank block on top (FG-78, KD-02). The bank block
- * always wins: a bank app on [allowed] is still blocked. Used as the executor's [PackageGate] before
+ * always wins: a bank app on the allowed list is still blocked. Used as the executor's [PackageGate] before
  * every screen action and by the decision layer before opening an app (G-24).
  *
- * [allowed] defaults to V-14 (Telefon, Mesajlar, WhatsApp, Ayarlar, Galeri, Kamera, Saat, Hava durumu)
- * with the package names of the A15 (One UI), Google and AOSP versions; the family settings (G-48)
- * will pass their own list.
+ * The list defaults to V-14 (Telefon, Mesajlar, WhatsApp, Ayarlar, Galeri, Kamera, Saat, Hava durumu)
+ * with the package names of the A15 (One UI), Google and AOSP versions. The list is asked for at every
+ * check, so a change on the "İzinli uygulamalar" page counts at once (B5/B6).
  */
-class AppPolicy(private val allowed: Set<String> = DEFAULT_ALLOWED) : PackageGate {
+class AppPolicy(private val allowedNow: () -> Set<String>) : PackageGate {
+
+    constructor(allowed: Set<String> = DEFAULT_ALLOWED) : this({ allowed })
 
     fun verdict(packageName: String?, label: String? = null): AppVerdict = when {
         packageName == null -> AppVerdict.NOT_ALLOWED
         BankBlock.isBlocked(packageName, label) -> AppVerdict.BANK_BLOCKED
-        packageName in allowed -> AppVerdict.ALLOWED
+        packageName in allowedNow() -> AppVerdict.ALLOWED
         else -> AppVerdict.NOT_ALLOWED
     }
 
@@ -104,6 +106,9 @@ class AppPolicy(private val allowed: Set<String> = DEFAULT_ALLOWED) : PackageGat
         val DEFAULT_ALLOWED: Set<String> = setOf(
             // Ayarlar
             "com.android.settings",
+            // Pages of Settings that Samsung ships as packages of their own (Cihaz bakımı, Erişilebilirlik)
+            "com.samsung.android.lool",
+            "com.samsung.accessibility",
             // WhatsApp
             "com.whatsapp",
             "com.whatsapp.w4b",

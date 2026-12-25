@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simple speech-bubble mark on the 108dp adaptive icon canvas (safe zone is the centre 72dp). -->
+<!-- Speech bubble with a microphone on the 108dp adaptive icon canvas (safe zone: centre 66dp). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -7,5 +7,14 @@
     android:viewportHeight="108">
     <path
         android:fillColor="@color/icon_foreground"
-        android:pathData="M34,36h40a6,6 0,0 1,6 6v22a6,6 0,0 1,-6 6H52l-12,10v-10h-6a6,6 0,0 1,-6 -6V42a6,6 0,0 1,6 -6z" />
+        android:fillType="evenOdd"
+        android:pathData="M54,26a27,25 0 0,1 0,50q-4,0 -8,-1.1l-13,8.1l3,-13.2a25,24 0 0,1 -9,-18.8a27,25 0 0,1 27,-25z" />
+    <path
+        android:fillColor="@color/icon_background"
+        android:pathData="M54,36a6,6 0 0,1 6,6v8a6,6 0 0,1 -12,0v-8a6,6 0 0,1 6,-6z" />
+    <path
+        android:pathData="M43,49a11,11 0 0,0 22,0M54,60v6M49,66h10"
+        android:strokeColor="@color/icon_background"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.4" />
 </vector>

@@ -49,7 +49,7 @@ fun ConsentScreen(
             )
         }
         BodyText(stringResource(R.string.privacy_change_later))
-        SecondaryButton(stringResource(R.string.privacy_details_button), onDetails)
+        SecondaryButton(stringResource(R.string.privacy_details_button), onClick = onDetails)
         // Data right: one clear button, a plain-Turkish question first (no accidental deletion).
         SectionTitle(stringResource(R.string.data_delete_title))
         if (!askDelete) {
@@ -63,7 +63,7 @@ fun ConsentScreen(
             }
             SecondaryButton(stringResource(R.string.data_delete_no)) { askDelete = false }
         }
-        PrimaryButton(stringResource(R.string.privacy_done), onDone)
+        PrimaryButton(stringResource(R.string.privacy_done), onClick = onDone)
     }
 }
 
@@ -72,7 +72,7 @@ fun ConsentScreen(
  * pre-selected. When granted, the refuse button becomes a one-step "İzni geri al" (NFG-78).
  */
 @Composable
-private fun ConsentCard(
+internal fun ConsentCard(
     purpose: ConsentPurpose,
     status: ConsentStatus,
     decidedAt: Long?,
@@ -85,7 +85,7 @@ private fun ConsentCard(
     ReadAloudButton(listOf(title) + body)
     body.forEach { BodyText(stringResource(it)) }
     BodyText(statusText(status, decidedAt))
-    val selected = stringResource(R.string.privacy_selected_suffix)
+    val selected = " " + stringResource(R.string.privacy_selected_suffix).trim() // aapt drops the leading space
     val acceptLabel = stringResource(R.string.privacy_accept) +
         if (status == ConsentStatus.GRANTED) selected else ""
     val refuseLabel = when (status) {
@@ -93,8 +93,8 @@ private fun ConsentCard(
         ConsentStatus.REFUSED -> stringResource(R.string.privacy_refuse) + selected
         else -> stringResource(R.string.privacy_refuse)
     }
-    SecondaryButton(acceptLabel, onAccept)
-    SecondaryButton(refuseLabel, onRefuse)
+    SecondaryButton(acceptLabel, onClick = onAccept)
+    SecondaryButton(refuseLabel, onClick = onRefuse)
 }
 
 @Composable
@@ -121,7 +121,7 @@ fun PrivacyDetailsScreen(onBack: () -> Unit) {
             val text = detailText(context, id)
             if (id in PrivacyTexts.headings) SectionTitle(text) else BodyText(text)
         }
-        PrimaryButton(stringResource(R.string.privacy_back), onBack)
+        PrimaryButton(stringResource(R.string.privacy_back), onClick = onBack)
     }
 }
 

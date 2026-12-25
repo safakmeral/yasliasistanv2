@@ -287,6 +287,8 @@ class LanguageModelLayer(
             var recovery: Recovery? = null
             if (job.alreadyTried(task, shown)) {
                 recovery = job.nextRecovery() ?: return stuck(plan, job)
+                // Nothing was opened yet, so there is no page to go back from (it would leave the app).
+                if (recovery == Recovery.WENT_BACK && job.lastTouched == null) recovery = job.nextRecovery() ?: return stuck(plan, job)
                 SafeLog.event(TAG, "same step again on the same screen: $recovery")
                 if (recovery == Recovery.WENT_BACK) {
                     // One page back is done on the phone; no model call is needed for it.

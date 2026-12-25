@@ -88,7 +88,7 @@ private fun TypeCommandScreen(onSend: (String) -> Unit, onCancel: () -> Unit) {
             keyboardActions = KeyboardActions(onSend = { if (text.isNotBlank()) onSend(text) }),
         )
         PrimaryButton(stringResource(R.string.type_send)) { if (text.isNotBlank()) onSend(text) }
-        SecondaryButton(stringResource(R.string.type_cancel), onCancel)
+        SecondaryButton(stringResource(R.string.type_cancel), onClick = onCancel)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }

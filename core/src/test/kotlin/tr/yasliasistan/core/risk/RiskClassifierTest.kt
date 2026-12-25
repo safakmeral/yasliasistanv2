@@ -191,6 +191,18 @@ class RiskClassifierTest {
         assertEquals(MEDIUM, classifier.assess(ScreenAction.Tap(ElementRef.of(gone)), screen).level)
     }
 
+    @Test
+    fun aRenumberedTargetIsRatedAsItselfNotAsItsOldNumber() {
+        // Device: a card slid in above, "Ekran" got a new number and "Ara" took the old one.
+        val planned = ActionFixtures.el(2, "Ekran", Bounds(0, 500, 1080, 620))
+        val now = ActionFixtures.screen(planned.copy(id = 3), ActionFixtures.el(2, "Ara", Bounds(0, 900, 1080, 1000)))
+        assertEquals(LOW, classifier.assess(ScreenAction.Tap(ElementRef.of(planned)), now).level)
+        // The other way round a dangerous button keeps its level under a new number.
+        val delete = ActionFixtures.el(2, "Sil", Bounds(0, 500, 1080, 620))
+        val moved = ActionFixtures.screen(delete.copy(id = 3), ActionFixtures.el(2, "Ekran", Bounds(0, 900, 1080, 1000)))
+        assertEquals(HIGH, classifier.assess(ScreenAction.Tap(ElementRef.of(delete)), moved).level)
+    }
+
     /**
      * UD-3 / SAPMALAR 30.11 (6): the WhatsApp Send step itself is Medium (one yes), found by its
      * "Gönder" label or as the unlabeled icon (U-1a); the second yes of the photo demo is the

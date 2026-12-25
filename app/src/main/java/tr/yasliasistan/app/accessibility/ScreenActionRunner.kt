@@ -261,4 +261,4 @@ object ScreenActions {
  * The app gate of "Sen yap" (G-24): V-14 allowed apps with the bank / payment block on top
  * (FG-60, FG-78, KD-02). Everything else is refused by default; G-48 family settings will pass their list.
  */
-internal val AssistantAppPolicy = AppPolicy()
+internal val AssistantAppPolicy = AppPolicy { tr.yasliasistan.app.apps.AllowedApps.current.value }

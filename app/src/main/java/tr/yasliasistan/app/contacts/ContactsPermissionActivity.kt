@@ -135,13 +135,13 @@ private fun ContactsPermissionScreen(
         BodyText(stringResource(R.string.contacts_permission_reason))
         BodyText(stringResource(R.string.contacts_permission_privacy))
         when (advice) {
-            ContactsPermissionAdvice.ASK -> PrimaryButton(stringResource(R.string.contacts_permission_allow), ask)
+            ContactsPermissionAdvice.ASK -> PrimaryButton(stringResource(R.string.contacts_permission_allow), onClick = ask)
             ContactsPermissionAdvice.OPEN_APP_SETTINGS -> {
                 BodyText(stringResource(R.string.contacts_permission_denied_steps))
-                PrimaryButton(stringResource(R.string.voice_open_app_settings), openSettings)
+                PrimaryButton(stringResource(R.string.voice_open_app_settings), onClick = openSettings)
             }
             ContactsPermissionAdvice.GRANTED -> Unit
         }
-        SecondaryButton(stringResource(R.string.contacts_permission_not_now), close)
+        SecondaryButton(stringResource(R.string.contacts_permission_not_now), onClick = close)
     }
 }

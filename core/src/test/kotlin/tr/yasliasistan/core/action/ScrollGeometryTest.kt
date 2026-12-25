@@ -65,4 +65,16 @@ class ScrollGeometryTest {
         assertEquals(Bounds(0, 2000, 1080, 2340), ScrollGeometry.visible(Bounds(0, 2000, 1080, 3000), screen))
         assertEquals(Bounds.EMPTY, ScrollGeometry.visible(Bounds(0, 2400, 1080, 3000), screen))
     }
+
+    /** A15: "Dur" lies at the bottom middle, the bubble at an edge; a long scroll must miss both. */
+    @Test
+    fun theFingerKeepsClearOfOurOwnButtons() {
+        val stop = Bounds(250, 1850, 750, 2100)
+        val s = ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.LONG, listOf(stop))
+        assertEquals(150, s.start.x)
+        val bubbleLeft = Bounds(0, 1200, 260, 1460)
+        assertEquals(850, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.LONG, listOf(stop, bubbleLeft)).start.x)
+        assertEquals(500, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.MEDIUM, listOf(stop)).start.x)
+        assertEquals(500, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.LONG, listOf(area)).start.x)
+    }
 }

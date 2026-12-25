@@ -24,8 +24,8 @@ fun AccessibilityDisclosureScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
         BodyText(stringResource(R.string.a11y_disclosure_not))
         BodyText(stringResource(R.string.a11y_disclosure_data))
         BodyText(stringResource(R.string.a11y_disclosure_off))
-        PrimaryButton(stringResource(R.string.a11y_disclosure_accept), onAccept)
-        SecondaryButton(stringResource(R.string.a11y_disclosure_decline), onDecline)
+        PrimaryButton(stringResource(R.string.a11y_disclosure_accept), onClick = onAccept)
+        SecondaryButton(stringResource(R.string.a11y_disclosure_decline), onClick = onDecline)
     }
 }
 
@@ -39,10 +39,10 @@ fun AccessibilityWaitingScreen(
     ScreenColumn {
         PageTitle(stringResource(R.string.a11y_waiting_title))
         BodyText(stringResource(R.string.a11y_waiting_steps))
-        PrimaryButton(stringResource(R.string.a11y_open_settings_again), onOpenSettingsAgain)
+        PrimaryButton(stringResource(R.string.a11y_open_settings_again), onClick = onOpenSettingsAgain)
         SectionTitle(stringResource(R.string.a11y_restricted_title))
         BodyText(stringResource(R.string.a11y_restricted_steps))
-        SecondaryButton(stringResource(R.string.a11y_open_app_info), onOpenAppInfo)
-        SecondaryButton(stringResource(R.string.a11y_cancel), onCancel)
+        SecondaryButton(stringResource(R.string.a11y_open_app_info), onClick = onOpenAppInfo)
+        SecondaryButton(stringResource(R.string.a11y_cancel), onClick = onCancel)
     }
 }

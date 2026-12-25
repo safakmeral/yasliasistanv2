@@ -35,6 +35,28 @@ data class ScreenUiLexicon(
 
         internal fun key(text: String) = TurkishFold.fold(text.trim().trimEnd('.', ':', '…')).replace(SPACES, " ")
 
+        /** Menu titles of One UI and stock Android settings (Turkish), written by the phone's maker. */
+        private val SETTINGS_TITLES = listOf(
+            // One UI, read on the Galaxy A15
+            "Garanti ve bakım", "Google servisleri", "Ebeveyn denetimleri", "Yazılım güncellemesi", "Kullanıcı kılavuzu",
+            "Geliştirici seçenekleri", "Koyu mod programı", "Koyu mod", "Adaptif parlaklık", "Pürüzsüz hareket",
+            "Göz rahatlığı kalkanı", "Ekran modu", "Yazı tipi ve boyutu", "Kamera silüeti", "Kolay mod", "Edge panelleri",
+            "Navigasyon çubuğu", "Yanlışlıkla dokunma koruması", "Dokunma hassasiyetini artır", "Şarj bilgilerini göster",
+            "Ekran koruyucu", "Yan tuş", "Görüş iyileştirmeleri", "Geçici olarak sessize al", "Arama titreşimi",
+            "Bildirim titreşimi", "Sistem titreşimi", "Titreşim yoğunluğu", "Ses kalitesi ve efektler", "Ayrı uygulama sesi",
+            "Telefon alındığında uyar", "Duyma desteği", "Ana ekran uygulaması", "Arayan kimliği ve spam uygulaması",
+            "Dijital asistan uygulaması", "SMS uygulaması", "Tarayıcı uygulaması", "Telefon uygulaması", "Bağlantıları açma",
+            "Varsayılan uygulama seçimi", "Varsayılan uygulamaları seçin", "Samsung uygulama ayarları", "Uygulamalarınız",
+            "Durum bilgisi", "Yasal bilgiler", "TalkBack", "Etkileşim ve yetenek", "Erişilebilirlik kısayolları",
+            "Yüklü uygulamalar", "Klavye listesi ve varsayılan", "Samsung Klavye ayarları", "Fiziksel klavye", "Fare ve dokunmatik yüzey",
+            "Metin okuma", "Dil ve bölge", "Uygulama dilleri", "Sesli giriş", "Müşteri Hizmetleri", "Otomatik iyileştirme", "Bellek", "Uygulama koruması", "Bakım modu", "Tanılama",
+            "Şimdi iyileştir", "Pil kullanımı", "Güç tasarrufu", "Arka plan kullanım sınırları", "Hızlı şarj", "Pil koruması",
+            // stock Android and other makers
+            "Ağ ve internet", "Bağlı cihazlar", "Bildirim geçmişi", "Ses ve titreşim", "Ekran ve dokunma", "Görüntü boyutu ve metin",
+            "Yazı tipi boyutu", "Görüntü boyutu", "Gece Işığı", "Otomatik döndür", "Sistem", "Hareketler", "Diller", "Yedekleme",
+            "Depolama alanı", "Acil durum", "Güvenlik", "Pil tasarrufu", "Karanlık tema", "Ekran koruyucu",
+        )
+
         val DEFAULT = ScreenUiLexicon(
             phrases = listOf(
                 // Settings (Samsung One UI and stock Android, Turkish).
@@ -68,10 +90,14 @@ data class ScreenUiLexicon(
                 "com.sec.android.app.clockpackage", "com.google.android.deskclock",
                 "com.sec.android.app.camera", "com.google.android.GoogleCamera",
                 "com.sec.android.daemonapp",
+                // Parts of the Settings app that Samsung ships as packages of their own.
+                "com.samsung.android.lool", "com.samsung.accessibility",
             ),
             // G-38K (device, Galaxy A15 One UI): the Display page's theme options; masked, the model
             // could not tell them apart and planned a needless extra tap after the goal was reached.
-            trustedOnlyPhrases = listOf("Aydınlık", "Karanlık"),
+            // B5 (device): fixed menu titles of the same pages; hidden, the model scrolled past them or
+            // touched the wrong row. Titles only: names, numbers and summaries on those pages stay masked.
+            trustedOnlyPhrases = listOf("Aydınlık", "Karanlık") + SETTINGS_TITLES,
         )
     }
 }

@@ -11,6 +11,7 @@ import tr.yasliasistan.core.log.SafeLog
  * - the masked copies of cloud requests (7 days),
  * - all consent records (every consent is withdrawn; the app asks again),
  * - the saved proxy address and access code,
+ * - the user's own list of allowed apps (back to the default one),
  * - the remembered launcher folder of WhatsApp (U-2, layout only).
  * Memory-only data (contacts, screen, conversation context) is dropped when the session ends and
  * is never written to disk, so there is nothing else to delete. Safe to call from the main thread.
@@ -28,6 +29,7 @@ object DeleteAllData {
         tr.yasliasistan.app.device.GuideTask.stop()
         tr.yasliasistan.app.device.FolderMemory.clearAll()
         tr.yasliasistan.app.device.GuideMemory.clearAll()
+        tr.yasliasistan.app.apps.AllowedApps.reset()
         AppConsents.clearAll()
         AppMetrics.store.deleteAll {
             SafeLog.event(TAG, "all local data deleted")

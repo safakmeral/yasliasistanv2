@@ -1,5 +1,8 @@
 package tr.yasliasistan.app.overlay
 
+/** What the assistant is doing, as the user should see it (B6). */
+enum class Phase { IDLE, LISTENING, THINKING, WORKING, ASKING, ANSWERING }
+
 /**
  * What the overlay must show. G-11 maps the dialog session state onto this;
  * the overlay itself holds no dialog logic.
@@ -10,6 +13,8 @@ package tr.yasliasistan.app.overlay
  * @property confirmVisible the large "Evet" / "Hayır" buttons are offered (FG-07; only while a
  *   yes/no question is asked; UD-1 Ö-3).
  * @property cloudBusy a request to the cloud proxy is on its way (G-34, NFG-58: visible indicator).
+ * @property heard the user's own words of this turn, [said] the assistant's last sentence (B6 panel;
+ *   memory only).
  */
 data class OverlayState(
     val sessionActive: Boolean = false,
@@ -17,23 +22,45 @@ data class OverlayState(
     val typeVisible: Boolean = false,
     val confirmVisible: Boolean = false,
     val cloudBusy: Boolean = false,
+    val phase: Phase = Phase.IDLE,
+    val heard: String? = null,
+    val said: String? = null,
 ) {
     /** "Dur" is shown whenever anything is running; listening implies a session. */
     val stopVisible: Boolean get() = sessionActive || listening
+
+    /** Only a bubble with nothing to tell may leave (never while the microphone is open or a job runs). */
+    val bubbleHidesOnOwnPage: Boolean get() = !stopVisible && !cloudBusy && phase == Phase.IDLE
 
     /** The open microphone wins; otherwise a cloud request shows the "İnternet" look (G-34). */
     val bubbleLook: BubbleLook get() = when {
         listening -> BubbleLook.LISTENING
         cloudBusy -> BubbleLook.CLOUD
+        phase == Phase.THINKING -> BubbleLook.THINKING
+        phase == Phase.WORKING -> BubbleLook.WORKING
+        phase == Phase.ASKING -> BubbleLook.ASKING
         else -> BubbleLook.IDLE
     }
+
+    /**
+     * B6: the conversation panel; null while the assistant thinks or works, because it reads and
+     * touches the screen then (a touchable window hides what lies below it).
+     */
+    val panel: PanelContent? get() = when (phase) {
+        Phase.LISTENING, Phase.ASKING, Phase.ANSWERING ->
+            if (phase == Phase.ANSWERING && said.isNullOrBlank()) null else PanelContent(phase, heard, said, confirmVisible, typeVisible)
+        Phase.IDLE, Phase.THINKING, Phase.WORKING -> null
+    }
+
+    /** Transcripts are never printed. */
+    override fun toString() = "OverlayState(phase=$phase, session=$sessionActive, listening=$listening)"
 
     companion object {
         val IDLE = OverlayState()
     }
 }
 
-enum class BubbleLook { IDLE, LISTENING, CLOUD }
+enum class BubbleLook { IDLE, LISTENING, CLOUD, THINKING, WORKING, ASKING }
 
 /** Single entry point G-11 wires to `DialogSession` (BubbleTapped / StopPressed). */
 interface OverlayCallbacks {

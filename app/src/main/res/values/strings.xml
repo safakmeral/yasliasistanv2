@@ -37,6 +37,17 @@
     <string name="bubble_label_listening">Dinliyorum</string>
     <string name="bubble_description_idle">Konuş. Benden bir şey istemek için dokunun. Yerini değiştirmek için basılı tutup sürükleyin.</string>
     <string name="bubble_description_listening">Sizi dinliyorum. Mikrofon açık.</string>
+    <string name="bubble_label_thinking">Bakıyorum</string>
+    <string name="bubble_label_working">Yapıyorum</string>
+    <string name="bubble_label_asking">Evet mi?</string>
+    <string name="bubble_description_thinking">Ne yapacağıma bakıyorum.</string>
+    <string name="bubble_description_working">İsteğinizi yapıyorum.</string>
+    <string name="bubble_description_asking">Size bir soru sordum. Evet ya da hayır deyin.</string>
+    <string name="panel_listening">Dinliyorum</string>
+    <string name="panel_asking">Yapayım mı?</string>
+    <string name="panel_answer">Asistan</string>
+    <string name="panel_heard">Siz: %1$s</string>
+    <string name="panel_speak_now">Şimdi konuşun.</string>
     <string name="stop_label">Dur</string>
     <string name="stop_description">Dur. Asistanı hemen durdurur.</string>
 

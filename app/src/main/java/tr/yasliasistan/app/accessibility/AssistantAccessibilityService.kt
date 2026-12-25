@@ -95,6 +95,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
     private var overlay: OverlayController? = null
     private var captionJob: Job? = null
+    private var pagesJob: Job? = null
     private var voiceInput: VoiceInputCoordinator? = null
     private var session: AssistantSession? = null
     private var worker: WorkerThread? = null
@@ -127,7 +128,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         val done = java.util.concurrent.CountDownLatch(1)
         Handler(Looper.getMainLooper()).post {
             try {
-                changed.set(controller.refreshCaptionTouch())
+                changed.set(controller.refreshCaptionTouch() || controller.panelJustGone())
             } finally {
                 done.countDown()
             }
@@ -162,6 +163,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
                 tr.yasliasistan.app.overlay.CaptionPolicy.overlayText(on, voiceWorks, said)
             }.collect { overlay?.showCaption(it) }
         }
+        pagesJob = MainScope().launch { tr.yasliasistan.app.ui.OwnPages.inFront.collect { overlay?.ownPageInFront = it } }
         session = createSession()
         val readingScreen = {
             session?.taskActive == true || screenActions?.debugTaskOpen == true || screenActions?.pressTaskOpen == true || tr.yasliasistan.app.device.PhotoGuideTask.active ||
@@ -406,6 +408,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         session?.onTyped(text)
     }
 
+    override fun onSpeakRequested() = onBubbleTapped()
+
     override fun onTypingCancelled() {
         session?.onTypingCancelled()
     }
@@ -471,6 +475,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         contacts = null
         voiceInput?.release()
         voiceInput = null
+        pagesJob?.cancel()
+        pagesJob = null
         captionJob?.cancel()
         captionJob = null
         overlay?.hide()

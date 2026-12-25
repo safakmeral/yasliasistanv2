@@ -31,6 +31,8 @@ data class StepExpectation(
         fun derive(action: ScreenAction, before: ScreenSnapshot): StepExpectation = when (action) {
             is ScreenAction.OpenApp -> StepExpectation(packageName = action.app.packageName)
             ScreenAction.Home -> StepExpectation()
+            // B5: a scroll that moves nothing (end of the list) is told to the planner, not counted as done.
+            is ScreenAction.Scroll -> StepExpectation(packageName = before.frontPackage(), screenChanges = true)
             else -> StepExpectation(packageName = before.frontPackage())
         }
     }

@@ -1,6 +1,8 @@
 package tr.yasliasistan.app.overlay
 
 import android.view.View
+import android.view.WindowManager
+import tr.yasliasistan.core.screen.Bounds
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -16,6 +18,14 @@ object OwnOverlayWindows {
     fun contains(windowId: Int): Boolean = idsByView.containsValue(windowId)
 
     fun snapshot(): Set<Int> = idsByView.values.toSet()
+
+    /** Screen boxes of our windows that take touches (bubble, "Dur"); gestures keep clear of them. */
+    fun touchableBoxes(): List<Bounds> = idsByView.keys.mapNotNull { v ->
+        val params = v.layoutParams as? WindowManager.LayoutParams ?: return@mapNotNull null
+        if (params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0 || v.width == 0) return@mapNotNull null
+        val at = IntArray(2).also(v::getLocationOnScreen)
+        Bounds(at[0], at[1], at[0] + v.width, at[1] + v.height)
+    }
 
     /** Records [view]'s window id once Android has assigned it (after attach). */
     fun register(view: View) {

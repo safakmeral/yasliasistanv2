@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.action.ActionFixtures.home
 import tr.yasliasistan.core.action.ActionFixtures.settingsApp
 
@@ -98,5 +99,21 @@ class ActionSchemaTest {
         assertFalse(type.toString().contains("gizli"))
         assertFalse(WireAction("type", element = 4, text = "gizli metin").toString().contains("gizli"))
         assertFalse(ElementRef.of(home.element(2)!!).toString().contains("Ekran"))
+    }
+
+    @Test
+    fun aNearlyRightAppNameFindsTheListedAppOnly() {
+        val clock = InstalledApp("Saat", "com.sec.android.app.clockpackage", "C")
+        val list = apps + clock
+        fun open(name: String) = ActionSchema.parse(WireAction("open_app", app = name), home, list)
+        assertEquals(WireResult.Ok(ScreenAction.OpenApp(clock)), open("com.samsung.android.clockpackage"))
+        assertEquals(WireResult.Ok(ScreenAction.OpenApp(clock)), open("saat"))
+        // Not on the list, or two apps fit: nothing is guessed.
+        assertEquals(WireResult.Invalid(WireError.UNKNOWN_APP), open("com.bank.mobile"))
+        val twin = InstalledApp("Diğer saat", "org.example.clockpackage", "D")
+        assertEquals(
+            WireResult.Invalid(WireError.UNKNOWN_APP),
+            ActionSchema.parse(WireAction("open_app", app = "com.samsung.android.clockpackage"), home, list + twin),
+        )
     }
 }
