@@ -36,11 +36,19 @@ Bu yüzden medya sesi sonda 4'e değil, 0'da bırakılır ve kullanıcıya söyl
   karanlık mod, alarmlar, alarm kurma (Kaydet'ten önce durduruldu), zamanlayıcı, konum, döndürme, yazı boyutu, rahatsız etme).
 - B4 takip dinlemesi, iş sürerken yeni komut, "bir saat sonraya al" (birim testli; sesli denemesi kullanıcıya kaldı).
 
+- B5 toparlanma ve Gemini (son tur 11/12, `docs/olcum/telefon-turu-2026-12-25.md`). B6 arayüz. B7 farklı ekran ve markalar (birim testi).
+- B8 yerel model ölçümü (eklenmedi) ve "Hey yardımcı" (deneysel, kapalı gelir). B9 temizlik ve belgeler.
+- Doğrulama: üç tur, 150 komut, dersler, gitleaks, debug ve release derlemesi.
+
 ## Süren
-- B5 toparlanma ve Gemini
+- Yok.
 
 ## Sıradaki
-- B6 arayüz, B7, B8, B9, Doğrulama, ayarları geri alma, gitleaks, son commit
+- Kullanıcının kendi denemeleri: `docs/SENIN-TESTLERIN.md`.
 
 ## Bilinen hata / not
+- Gemini: "kilit ekranı" son turda olmadı; "depolama" kararsız.
+- Öğretme modu: yarım saniye içinde iki farklı yere dokunulursa ikincisi yanlış dokunuş sayılmayabilir.
+- Release APK imzasız (imza dosyası bu kopyada yok). Başka marka telefonda deneme yok.
+- Medya sesi 0'da bırakıldı (başta 4'tü).
 - Önceki bir denemede yazılı komutla WhatsApp kısa süre açıldı (bir şey okunmadı, gönderilmedi); sonda söylenecek.

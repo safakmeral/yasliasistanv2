@@ -198,6 +198,22 @@ class GuideU5Test {
     }
 
     @Test
+    fun `a row tapped instead of scrolling asks for back, an unfolded list does not`() {
+        val tap = UserTap(set, Bounds(28, 295, 1052, 453), "Bağlantılar", null)
+        val list = screen(row("Bağlantılar", 295), row("Pil", 1355), pkg = set)
+        val g = textSize()
+        g.onScreen(settingsMain, 0)
+        assertTrue(g.onScreen(list, 500).swipe != null)
+        val out = g.onTap(tap, screen(row("Bağlantılar", 260), row("Wi-Fi", 400), row("Bluetooth", 600), pkg = set), 1_000)
+        assertTrue(out.wrong)
+        assertEquals(Texts.wrongPage(), out.say)
+        val g2 = textSize()
+        g2.onScreen(settingsMain, 0)
+        g2.onScreen(list, 500)
+        assertFalse(g2.onTap(tap, screen(row("Bağlantılar", 295), row("Wi-Fi", 453), row("Pil", 1513), pkg = set), 1_000).wrong)
+    }
+
+    @Test
     fun `no app window - nothing is judged or said, the step stays`() {
         val g = textSize()
         g.onScreen(settingsMain, 0)

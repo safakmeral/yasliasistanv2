@@ -10,6 +10,7 @@ import tr.yasliasistan.core.action.isBlank
 import tr.yasliasistan.core.screen.Bounds
 import tr.yasliasistan.core.screen.ScreenAlert
 import tr.yasliasistan.core.screen.ScreenAlerts
+import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.text.TurkishText
@@ -97,6 +98,7 @@ class GuideExecutor(
     private var shown: Cue? = null
     private var shownPage = 0
     private var shownPackage: String? = null
+    private var shownRows: Set<String> = emptySet()
 
     private val searches = HashMap<Int, AppIconSearch>()
     private val folderSpoken = HashSet<Int>()
@@ -189,8 +191,13 @@ class GuideExecutor(
         if (after == null) return GuideOutput(ring = cue?.ring)
         val before = index
         val pageBefore = shownPage
+        // Device finding (25.12.2026): the user was asked to scroll the list but tapped a row of it. When
+        // nothing of the old list is left, another page was opened (an unfolded section keeps its rows). One
+        // name may be on both: the "Konum" page has a "Konum" switch of its own.
+        val leftList = target == null && cue?.swipe != null && tap.packageName != null && tap.packageName == shownPackage &&
+            shownRows.size > 1 && rows(after).let { r -> r.isNotEmpty() && r.count(shownRows::contains) <= 1 }
         val out = onScreen(after, now)
-        if (!judged || out.ended || out.settling || index != before || ScreenAlerts.detect(after) != null) return out
+        if (!(judged || leftList) || out.ended || out.settling || index != before || ScreenAlerts.detect(after) != null) return out
         val pageAfter = page(after)
         if (pageAfter != pageBefore && after.frontPackage() == shownPackage) {
             // The wrong tap opened another page of the same app: back first (FG-34).
@@ -201,6 +208,7 @@ class GuideExecutor(
             guard.touch(back.key, now)
             return GuideOutput(say = back.sentence, wrong = true)
         }
+        if (!judged) return out
         val now2 = shown ?: return out
         guard.touch(now2.key, now)
         return GuideOutput(ring = now2.ring, swipe = now2.swipe, say = texts.wrongTap() + " " + now2.sentence, wrong = true)
@@ -671,6 +679,7 @@ class GuideExecutor(
         }
         shown = cue
         shownPage = page(screen)
+        shownRows = rows(screen)
         shownPackage = cue.target?.packageName ?: screen.frontPackage()
         return when (guard.observe(cue.key, now, cue.page)) {
             GuideLoopGuard.Verdict.SAY -> {
@@ -708,6 +717,13 @@ class GuideExecutor(
         (screen.frontPackage().orEmpty() + "|" + screen.elements.filter { it.clickable }
             .mapNotNull { it.label?.substringBefore(',')?.let { l -> TurkishText.normalize(l) } }
             .sorted().joinToString("|")).hashCode()
+
+    /** Names of the front app's own rows and buttons. */
+    private fun rows(screen: ScreenSnapshot): Set<String> {
+        val front = screen.frontPackage()
+        return screen.elements.filter { it.clickable && it.packageName == front && it.role != ElementRole.ICON_BUTTON }
+            .mapNotNullTo(HashSet()) { it.label?.substringBefore(',')?.let(TurkishText::normalize) }
+    }
 
     private fun size(screen: ScreenSnapshot): Pair<Int, Int> {
         screenSize()?.takeIf { it.first > 0 && it.second > 0 }?.let { return it }

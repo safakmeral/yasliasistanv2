@@ -235,7 +235,9 @@ internal object GuideTask {
 
     /** A click the user made (from the accessibility service, only while [active]). */
     fun onUserTap(tap: UserTap) {
-        if (active) taps.offer(tap)
+        if (!active) return
+        SafeLog.event(TAG, "guide tap")
+        taps.offer(tap)
     }
 
     private fun run(reader: ScreenReader, r: Running, finished: String, res: Resources) {
