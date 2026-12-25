@@ -21,6 +21,10 @@ class TaskStep(
      * land in the chat or the previous app); the step counts as done once the action succeeded.
      */
     val verify: Boolean = true,
+    /** The user said "evet" to exactly this step just before (B2: the read-back message or call). */
+    val approved: Boolean = false,
+    /** false: not narrated (a one-step job whose closing sentence says the same thing). */
+    val told: Boolean = true,
 ) {
     override fun toString() = "TaskStep(inPackage=$inPackage, explore=$explore)"
 }

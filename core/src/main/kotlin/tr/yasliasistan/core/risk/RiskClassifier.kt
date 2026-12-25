@@ -4,6 +4,8 @@ import tr.yasliasistan.core.action.RefusalReason
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.PhoneToggle
 import tr.yasliasistan.core.screen.ScreenAlert
 import tr.yasliasistan.core.screen.ScreenAlerts
 import tr.yasliasistan.core.screen.ScreenSnapshot
@@ -101,6 +103,7 @@ class RiskClassifier : RiskAssessor {
             if (BankBlock.isBlocked(action.app.packageName, action.app.label)) high(RiskReason.BANK_APP) else low()
         is Action.AdjustVolume, is Action.OpenSystemScreen, Action.RequestContactsPermission -> low()
         is Action.CallContact, is Action.MessageContact -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
+        is DailyAction -> daily(action)
         // G-38 (FG-07): a model plan is always read back and confirmed first; its steps are rated one by one again.
         is Action.RunPlan -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.UNCERTAIN))
         // "Sen yap": the assistant itself presses Send (High, SAPMALAR 18.11.2026); "Ben yapayım": the user does (Medium).
@@ -109,6 +112,26 @@ class RiskClassifier : RiskAssessor {
             action.guide -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
             else -> high(RiskReason.BASELINE)
         }
+    }
+
+    /**
+     * Everyday jobs (final plan, B2). Low = shown, undone with one more sentence or left to the user
+     * to finish (a contact form, the emergency page that never dials by itself). Medium = a call, or a
+     * switch that cuts the phone off (airplane mode on, mobile data off).
+     */
+    private fun daily(action: DailyAction): RiskAssessment = when (action) {
+        is DailyAction.CallNumber -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
+        is DailyAction.SetSwitch -> when {
+            action.toggle == PhoneToggle.AIRPLANE && action.on -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
+            action.toggle == PhoneToggle.MOBILE_DATA && !action.on -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
+            else -> low()
+        }
+        // Showing how changes nothing: the user does every step.
+        is DailyAction.Teach -> low()
+        is DailyAction.SetAlarm, DailyAction.ShowAlarms, is DailyAction.StartTimer, is DailyAction.Torch, is DailyAction.Silence,
+        is DailyAction.SetVolumeLevel, is DailyAction.AddContact, DailyAction.ShowCalls, is DailyAction.Move, is DailyAction.OpenCamera,
+        is DailyAction.ShowPhotos, is DailyAction.Search, DailyAction.Emergency,
+        -> low()
     }
 
     /** One screen step planned on [screen] (rules, recipes, language model). */
@@ -120,10 +143,10 @@ class RiskClassifier : RiskAssessor {
         return when (step) {
             is ScreenAction.OpenApp ->
                 RiskInput(StepKind.OPEN_APP, packageName = step.app.packageName, appLabel = step.app.label, screenTexts = texts)
-            is ScreenAction.Tap, is ScreenAction.LongPress, is ScreenAction.TypeText -> {
+            is ScreenAction.Tap, is ScreenAction.LongPress, is ScreenAction.TypeText, is ScreenAction.SetSlider -> {
                 val ref = (step as ScreenAction.Targeted).target
                 val live = screen.element(ref.id)?.takeIf { it.windowId == ref.windowId && it.packageName == ref.packageName }
-                val label = live?.label ?: ref.label
+                val label = live?.label ?: ref.label ?: ref.rowName
                 RiskInput(
                     kind = if (step is ScreenAction.TypeText) StepKind.TYPE else StepKind.TOUCH,
                     targetLabel = label,

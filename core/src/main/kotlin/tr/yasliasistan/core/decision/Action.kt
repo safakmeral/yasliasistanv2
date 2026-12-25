@@ -50,7 +50,12 @@ sealed interface Action {
     }
 
     /** Open a new message to the person in [channel]; nothing is sent by the assistant (FG-72). */
-    data class MessageContact(val contact: ContactName, val channel: MessageChannel) : Action {
+    data class MessageContact(
+        val contact: ContactName,
+        val channel: MessageChannel,
+        /** Words the user dictated; read back in full and sent only after an explicit "evet" (B2). */
+        val text: String? = null,
+    ) : Action {
         override val spokenName get() = contact.displayName
         override fun toString() = "MessageContact(id=${contact.id}, channel=${channel::class.simpleName})"
     }
@@ -80,7 +85,13 @@ sealed interface Action {
      * [guide] = "Ben yapayım" (G-41): the assistant shows the way through Settings step by step
      * and never touches the screen; the user opens it.
      */
-    data class OpenSystemScreen(val screen: SystemScreen, val raise: Boolean?, val guide: Boolean = false) : Action {
+    data class OpenSystemScreen(
+        val screen: SystemScreen,
+        val raise: Boolean?,
+        val guide: Boolean = false,
+        /** An exact level ("yüzde elli"); null = one step in the direction of [raise]. */
+        val percent: Int? = null,
+    ) : Action {
         override val spokenName get() = screen.name
     }
 

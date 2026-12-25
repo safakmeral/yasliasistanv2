@@ -107,8 +107,10 @@ class ClarificationTest {
         val h = Harness()
         assertEquals(ClarificationEngine.Result.Unresolved, h.engine.clarify(Command("Mehmet'i görüntülü ara")))
         assertEquals(ClarificationEngine.Result.Unresolved, h.engine.clarify(Command("Mehmet'i WhatsApp'tan ara")))
-        assertEquals(ClarificationEngine.Result.Unresolved, h.engine.clarify(Command("Mehmet'e mesaj yaz yarın geliyorum")))
-        assertEquals(say(1, "CANNOT"), h.coordinator.decide(1, "Mehmet'e mesaj yaz yarın geliyorum"))
+        // Changed on purpose (final plan, B2): a dictated text is now understood on the phone and read
+        // back in full; before, the rules left it to the language model.
+        h.coordinator.decide(1, "Mehmet'e mesaj yaz yarın geliyorum")
+        assertEquals(Action.MessageContact(People.mehmetTest, MessageChannel.Sms, "Yarın geliyorum"), h.coordinator.takeAction(1))
     }
 
     // --- Message ---

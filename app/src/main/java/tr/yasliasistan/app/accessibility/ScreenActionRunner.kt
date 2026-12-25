@@ -76,6 +76,20 @@ class ScreenActionRunner internal constructor(
     var debugTaskOpen: Boolean = false
         private set
 
+    /** B2: the short task opened by the user's own press on the "112'yi ara" button (no session is open then). */
+    @Volatile
+    var pressTaskOpen: Boolean = false
+        private set
+
+    /** Runs [steps] for a press the user has just made on our own screen; the screen is read only until it ends. */
+    fun runPressTask(steps: List<TaskStep>, onDone: (TaskOutcome) -> Unit) {
+        pressTaskOpen = true
+        startTask(steps, debug = false) { outcome ->
+            pressTaskOpen = false
+            onDone(outcome)
+        }
+    }
+
     // UD-3: the ungated `run(List<StepPlanner>)` sequence path was removed; every "Sen yap" step goes
     // through [TaskRunner] (risk gate + confirmation). ActionExecutor.runSequence itself only runs Low steps.
 
@@ -225,6 +239,11 @@ class ScreenActionRunner internal constructor(
 object ScreenActions {
     @Volatile
     var runner: ScreenActionRunner? = null
+        internal set
+
+    /** System moves (home, back, notifications, screenshot) of the running service; null while it is off (B2). */
+    @Volatile
+    var global: ((Int) -> Boolean)? = null
         internal set
 
     /** Screen reader of the running service, for the "Ben yapayım" guide (reads only while a task or guide runs). */

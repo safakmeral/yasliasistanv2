@@ -9,7 +9,7 @@ import tr.yasliasistan.core.screen.Bounds
 import tr.yasliasistan.core.screen.SecretField
 
 /** What the executor wants to do with the node it looks for. */
-internal enum class NodeNeed { CLICK, LONG_CLICK, SCROLL, EDIT }
+internal enum class NodeNeed { CLICK, LONG_CLICK, SCROLL, EDIT, RANGE }
 
 /**
  * Finds the live node behind a checked [tr.yasliasistan.core.screen.ScreenElement]: same window,
@@ -56,6 +56,7 @@ internal class NodeFinder(private val service: AccessibilityService, private val
         NodeNeed.CLICK -> node.isClickable
         NodeNeed.LONG_CLICK -> node.isLongClickable
         NodeNeed.SCROLL -> node.isScrollable
+        NodeNeed.RANGE -> node.rangeInfo != null
         NodeNeed.EDIT -> node.isEditable && !isSecret(node)
     }
 }

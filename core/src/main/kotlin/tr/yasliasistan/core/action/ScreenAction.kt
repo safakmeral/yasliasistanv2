@@ -17,10 +17,16 @@ enum class ActionKind(val wireName: String) {
     WAIT("wait"),
     HAND_OVER("hand_over"),
     DONE("done"),
+
+    /** Only our own recipes may move a slider; never offered to or accepted from a model ([MODEL_KINDS]). */
+    SET_SLIDER("set_slider"),
     ;
 
     companion object {
-        fun ofWire(name: String?): ActionKind? = entries.firstOrNull { it.wireName == name }
+        fun ofWire(name: String?): ActionKind? = MODEL_KINDS.firstOrNull { it.wireName == name }
+
+        /** Kinds a model may propose (the wire format, [ActionSchema]). */
+        val MODEL_KINDS: List<ActionKind> = entries - SET_SLIDER
     }
 }
 
@@ -76,6 +82,8 @@ data class ElementRef(
     val bounds: Bounds,
     val windowId: Int,
     val packageName: String?,
+    /** B2: name of an element that carries none itself, taken from its own row or page by one of our recipes. */
+    val rowName: String? = null,
 ) {
     override fun toString() = "ElementRef(id=$id, role=$role)"
 
@@ -126,6 +134,15 @@ sealed interface ScreenAction {
         }
 
         override fun toString() = "TypeText(target=$target, chars=${text.length})"
+    }
+
+    /** Move a slider to [to] (share of its range, 0..1) or, when null, by [by] (at least one notch). */
+    data class SetSlider(override val target: ElementRef, val to: Float?, val by: Float = 0f) : Targeted {
+        override val kind get() = ActionKind.SET_SLIDER
+
+        init {
+            require((to == null || to in 0f..1f) && by in -1f..1f) { "slider out of range" }
+        }
     }
 
     data object Back : ScreenAction {

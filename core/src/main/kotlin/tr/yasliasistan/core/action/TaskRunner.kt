@@ -2,6 +2,7 @@ package tr.yasliasistan.core.action
 
 import tr.yasliasistan.core.Defaults
 import tr.yasliasistan.core.metrics.ScreenMetrics
+import tr.yasliasistan.core.risk.Risk
 import tr.yasliasistan.core.risk.RiskAssessment
 import tr.yasliasistan.core.risk.RiskClassifier
 import tr.yasliasistan.core.risk.RiskReason
@@ -103,7 +104,7 @@ class TaskRunner(
                 }
                 if (actions >= budget) return overBudget(planned.screen)
                 if (action is ScreenAction.OpenApp) windows.expect(action.app.packageName)
-                gate(action, planned.screen)?.let { return it }
+                gate(action, planned.screen, step.approved)?.let { return it }
                 if (executor.stopped) return TaskOutcome.Stopped(done)
                 current = when (val r = act(step, action, planned.screen)) {
                     is Acted.Next -> r.screen
@@ -119,12 +120,15 @@ class TaskRunner(
          * NFG-06); Low is told and done (FG-71, the line comes after the step); Medium and High wait
          * for the user's explicit yes, and anything else means nothing is done (FG-72, FG-73, NFG-07).
          */
-        private fun gate(action: ScreenAction, planned: ScreenSnapshot): TaskOutcome? {
+        private fun gate(action: ScreenAction, planned: ScreenSnapshot, approved: Boolean): TaskOutcome? {
             var now = planned
             var assessment = risk.assess(action, now)
             repeat(MAX_ASKS) {
                 blocked(assessment, now)?.let { return it }
                 if (!assessment.level.needsConfirmation) return null
+                // The user has just said yes to exactly this step (person and text read back); anything
+                // more than its own "Gönder" / "Ara" button (a payment or delete warning) still asks.
+                if (approved && assessment.level == Risk.MEDIUM && assessment.reasons.all { it in APPROVABLE }) return null
                 val target = targetBounds(action, now)
                 val request = StepConfirmRequest(assessment.level, assessment.reasons, texts.willDo(action.kind, nameOf(action, now)), target)
                 if (!confirmer.confirm(request)) {
@@ -254,7 +258,7 @@ class TaskRunner(
                     metrics.stepFinished(clock() - start, success = true)
                     val line = narration(action, before)
                     told += line
-                    narrator.say(line)
+                    if (step.told) narrator.say(line)
                     // G-28 (FG-80): the page is right, but a pop-up of an unknown app came with it.
                     windows.expect(after.frontPackage())
                     if (windows.foundOn(after)) Acted.End(ask(StepProblem.UNEXPECTED_WINDOW, after)) else Acted.Next(after)
@@ -305,6 +309,9 @@ class TaskRunner(
     private companion object {
         /** UD-3: a step whose risk rises while asking is asked once more at most, then it is "no". */
         const val MAX_ASKS = 2
+
+        /** An unlabeled send icon counts as uncertain; it was found by the messaging app's own ids. */
+        val APPROVABLE = setOf(RiskReason.BASELINE, RiskReason.MEDIUM_WORD, RiskReason.UNCERTAIN)
     }
 
     private sealed interface Acted {
@@ -319,6 +326,7 @@ class TaskRunner(
         is ScreenAction.Tap -> texts.tapped(nameOf(action, before))
         is ScreenAction.LongPress -> texts.longPressed(nameOf(action, before))
         is ScreenAction.TypeText -> texts.typed(nameOf(action, before))
+        is ScreenAction.SetSlider -> texts.moved(nameOf(action, before))
         is ScreenAction.Scroll -> texts.scrolled(action.direction)
         ScreenAction.Back -> texts.wentBack()
         ScreenAction.Home -> texts.wentHome()

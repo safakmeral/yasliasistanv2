@@ -17,6 +17,8 @@ internal class PersonIntent(
     val channel: ChannelRequest,
     /** "Ben yapayım": show, do not press (demo, photo only). */
     val guide: Boolean = false,
+    /** Dictated message text (B2); null = only a message was asked for. */
+    val text: String? = null,
 ) {
 
     enum class Kind { CALL, MESSAGE, PHOTO }
@@ -34,7 +36,7 @@ internal class PersonIntent(
             val whatsApp = tokens.any(CommandWords::isWhatsApp)
             val messageWord = tokens.any { CommandWords.isMessageNoun(it) || CommandWords.isSms(it) } || whatsApp
             val message = messageVerb && messageWord
-            val photo = (messageVerb || tokens.any(CommandWords::isSendStem)) && tokens.any(CommandWords::isPhotoNoun)
+            val photo = !MessageWords.isCamera(tokens) && (messageVerb || tokens.any(CommandWords::isSendStem)) && tokens.any(CommandWords::isPhotoNoun)
             return when {
                 photo && call -> UNSUPPORTED
                 // Demo (18.11.2026): photos go through WhatsApp only.
@@ -59,7 +61,7 @@ internal class PersonIntent(
                 CommandWords.isFiller(it) || CommandWords.isPhotoNoun(it) || CommandWords.isPhotoFiller(it)
         }
 
-        private fun channelOf(tokens: List<String>): ChannelRequest = when {
+        fun channelOf(tokens: List<String>): ChannelRequest = when {
             tokens.any(CommandWords::isWhatsApp) ->
                 if (tokens.any(CommandWords::isBusiness)) ChannelRequest.WHATSAPP_BUSINESS else ChannelRequest.WHATSAPP
             tokens.any(CommandWords::isSms) || "kisa" in tokens -> ChannelRequest.SMS

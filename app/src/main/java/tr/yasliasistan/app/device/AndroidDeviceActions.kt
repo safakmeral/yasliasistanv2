@@ -15,6 +15,7 @@ import tr.yasliasistan.app.session.DeviceResult
 import tr.yasliasistan.core.clarify.PhoneEntry
 import tr.yasliasistan.core.clarify.PhoneNumbers
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.app.accessibility.ScreenActions
@@ -50,7 +51,13 @@ class AndroidDeviceActions(
     private val context = context.applicationContext
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
+    private val daily = DailyDeviceActions(this.context)
+    private val switches = SwitchTask(this.context)
+    private val sliders = SliderTask(this.context)
+    private val press = ApprovedPressTask(this.context)
+
     override fun run(action: Action): DeviceResult = when (action) {
+        is DailyAction -> daily.run(action)
         is Action.CallContact -> withNumber(action.contact) { number ->
             open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)), R.string.device_dialer_opened)
         }
@@ -77,8 +84,29 @@ class AndroidDeviceActions(
             is Action.SendPhoto -> WhatsAppPhotoTask(context).run(action, ::phoneEntries, done)
             // G-38: the layer's closing sentence ("Bitti.", "Durdum.", why it stopped) is said as the result.
             is Action.RunPlan -> if (plans?.invoke(action) { done(DeviceResult.Done(it)) } != true) done(DeviceResult.Failed(null))
-            is Action.OpenSystemScreen ->
-                if (action.screen == SystemScreen.TEXT_SIZE && !action.guide) textSizeForUser(action, done) else done(run(action))
+            is Action.OpenSystemScreen -> when {
+                action.guide -> done(run(action))
+                action.screen == SystemScreen.TEXT_SIZE -> textSizeForUser(action, done)
+                // B2: a direction or a level was said: the bar is moved; else the page is shown as before.
+                action.raise != null || action.percent != null ->
+                    sliders.brightness(action.percent, action.raise ?: true, done, onMissing = { done(run(action)) })
+                else -> done(run(action))
+            }
+            is DailyAction.SetSwitch -> switches.run(action, done)
+            is DailyAction.CallNumber -> press.call(action.number, done)
+            is Action.CallContact -> {
+                val number = PhoneNumbers.pick(phoneEntries(action.contact))
+                if (number == null) done(DeviceResult.Failed(context.getString(R.string.device_no_number))) else press.call(number, done)
+            }
+            is Action.MessageContact -> {
+                val text = action.text
+                val number = PhoneNumbers.pick(phoneEntries(action.contact))
+                when {
+                    number == null -> done(DeviceResult.Failed(context.getString(R.string.device_no_number)))
+                    text == null -> done(run(action))
+                    else -> press.message(number, action.contact.displayName, action.channel, text, done)
+                }
+            }
             else -> done(run(action))
         }
     }
@@ -173,7 +201,14 @@ class AndroidDeviceActions(
                 when {
                     reached -> {
                         routes.saveSuccess(route, route.labels)
-                        done(DeviceResult.Done(context.getString(R.string.device_text_size_reached)))
+                        val atPage = { done(DeviceResult.Done(context.getString(R.string.device_text_size_reached))) }
+                        val raise = action.raise
+                        if (raise == null) {
+                            atPage()
+                        } else {
+                            val line = if (raise) "Yazıları bir boy büyüttüm." else "Yazıları bir boy küçülttüm."
+                            sliders.move(runner, goal, to = null, by = if (raise) NOTCH else -NOTCH, line = line, done = done, onMissing = atPage)
+                        }
                     }
                     outcome is TaskOutcome.Stopped || outcome is TaskOutcome.Declined || outcome is TaskOutcome.Refused ||
                         outcome is TaskOutcome.HandedOver ->
@@ -266,5 +301,8 @@ class AndroidDeviceActions(
 
         /** Volume keys pressed per "sesi aç / kıs" command; the system panel shows the result. */
         const val VOLUME_STEPS = 2
+
+        /** Smaller than one notch of any text-size bar: the bar then moves exactly one. */
+        const val NOTCH = 0.01f
     }
 }

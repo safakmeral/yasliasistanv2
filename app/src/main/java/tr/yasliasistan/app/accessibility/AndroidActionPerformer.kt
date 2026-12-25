@@ -72,6 +72,29 @@ internal class AndroidActionPerformer(
         }
     }
 
+    override fun setSlider(target: ScreenElement, to: Float?, by: Float): Boolean {
+        if (target.secret) return false
+        center(target)?.let(indicator::showTap)
+        val node = finder.find(target.windowId, target.bounds, NodeNeed.RANGE) ?: return false
+        return try {
+            val range = node.rangeInfo ?: return false
+            val span = range.max - range.min
+            if (span <= 0f) return false
+            var value = if (to != null) range.min + span * to else range.current + span * by
+            // At least one notch: One UI's text size bar has only a few.
+            if (to == null && kotlin.math.abs(value - range.current) < 1f && span >= 2f) value = range.current + if (by > 0) 1f else -1f
+            if (span >= 2f) value = kotlin.math.round(value)
+            value = value.coerceIn(range.min, range.max)
+            if (value == range.current) return true // already at the end
+            node.performAction(
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value) },
+            )
+        } finally {
+            recycleNode(node)
+        }
+    }
+
     override fun back(): Boolean = service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
 
     override fun home(): Boolean = service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)

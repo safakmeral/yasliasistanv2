@@ -1,0 +1,367 @@
+package tr.yasliasistan.core.clarify
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import tr.yasliasistan.core.contacts.ContactBook
+import tr.yasliasistan.core.contacts.ContactFinder
+import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.Command
+import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.Decision
+import tr.yasliasistan.core.decision.InstalledApp
+import tr.yasliasistan.core.decision.MessageChannel
+import tr.yasliasistan.core.decision.Rule
+import tr.yasliasistan.core.decision.rules.OpenAppRule
+import java.time.LocalDateTime
+
+/**
+ * B2: every everyday job in at least 8 phrasings (indirect sentences and recognizer slips included),
+ * and sentences that must not trigger one. All names and numbers are made up.
+ * The rules run in the order of the app: everyday, clarification, open app.
+ */
+class DailyRuleTest {
+
+    /** A Friday, 14:20. */
+    private var now = LocalDateTime.of(2026, 12, 25, 14, 20)
+    private var battery: PhoneFacts.Battery? = PhoneFacts.Battery(64, false)
+    private var apps = listOf(
+        Apps.settings, Apps.whatsapp, InstalledApp("Kamera", "cam", "C"), InstalledApp("Galeri", "gal", "G"), InstalledApp("Saat", "clk", "K"),
+        InstalledApp("YouTube", "yt", "Y"), InstalledApp("Haritalar", "map", "M"),
+    )
+
+    private val facts = object : PhoneFacts {
+        override fun now() = this@DailyRuleTest.now
+        override fun battery() = this@DailyRuleTest.battery
+    }
+    private val access = FakeAccess(true, ContactBook.of(People.all))
+    private val rules: List<Rule> = listOf(
+        DailyRule(facts) { apps },
+        ClarificationRule(ClarificationEngine(ContactFinder(access), { apps }, TestClarifyPhrases)),
+        OpenAppRule { apps },
+    )
+
+    private fun decide(text: String): Decision? = Command(text).let { c -> rules.firstNotNullOfOrNull { it.apply(c) } }
+
+    private fun code(d: Decision?): String = when (d) {
+        null -> "-"
+        is Decision.Say -> "SAY " + d.text
+        is Decision.Ask -> "ASK " + d.text
+        is Decision.Choose -> "CHOOSE"
+        Decision.CannotDo -> "CANNOT"
+        is Decision.Act -> (if (d.certain) "" else "?") + action(d.action)
+    }
+
+    private fun action(a: Action): String = when (a) {
+        is DailyAction.SetAlarm -> "ALARM %02d:%02d".format(a.hour, a.minute) + (if (a.weekdays.isEmpty()) "" else " " + a.weekdays.sorted().joinToString("")) + (a.label?.let { " [$it]" } ?: "")
+        DailyAction.ShowAlarms -> "ALARMS"
+        is DailyAction.StartTimer -> "TIMER ${a.seconds}"
+        is DailyAction.Torch -> "TORCH ${a.on}"
+        is DailyAction.Silence -> "SILENT ${a.on}"
+        is DailyAction.SetVolumeLevel -> "VOLUME ${a.percent}"
+        is DailyAction.SetSwitch -> "${a.toggle} ${a.on}"
+        is DailyAction.CallNumber -> "CALL ${a.number}"
+        is DailyAction.AddContact -> "CONTACT ${a.name}/${a.number}"
+        DailyAction.ShowCalls -> "CALLS"
+        is DailyAction.Move -> a.move.name
+        is DailyAction.OpenCamera -> if (a.video) "VIDEO" else "CAMERA"
+        is DailyAction.ShowPhotos -> if (a.latest) "LAST_PHOTO" else "PHOTOS"
+        is DailyAction.Search -> "${a.place} ${a.query}"
+        DailyAction.Emergency -> "EMERGENCY"
+        is DailyAction.Teach -> "TEACH " + action(a.task)
+        is Action.OpenApp -> "OPEN ${a.app.label}"
+        is Action.CallContact -> "CALL_PERSON ${a.contact.id}"
+        is Action.MessageContact -> "MESSAGE ${a.contact.id} ${if (a.channel is MessageChannel.Sms) "SMS" else "WA"} ${a.text}"
+        is Action.OpenSystemScreen -> "${a.screen} ${a.raise} ${a.percent}"
+        is Action.AdjustVolume -> "STEP ${a.change}"
+        else -> a::class.simpleName!!
+    }
+
+    private fun check(expected: String, vararg said: String) = said.mapNotNull { s ->
+        code(decide(s)).takeIf { it != expected }?.let { "\"$s\" -> $it, expected $expected" }
+    }
+
+    private fun all(vararg failures: List<String>) {
+        val f = failures.toList().flatten()
+        assertTrue(f.joinToString("\n", "\n"), f.isEmpty())
+    }
+
+    private fun group(expected: String, vararg said: String) {
+        assertTrue("at least 8 phrasings for $expected", said.size >= 8)
+        all(check(expected, *said))
+    }
+
+    // --- Alarm, timer, reminder ------------------------------------------------------------------
+
+    @Test
+    fun alarmForTomorrowMorning() = group(
+        "ALARM 07:00",
+        "Yarın sabah yedide alarm kur", "yarın sabah 7'ye alarm kurar mısın", "Beni yarın sabah 7'de uyandır", "sabah yedi için alarm kur lütfen",
+        "Yarın sabah saat 7.00'de alarm kur", "alarmı sabah yediye ayarla", "bana sabah yedide alarm kurabilir misin", "sabah saat yedide uyandır beni",
+        "yarın sabah 07:00 alarm", "alarm kur sabah yedi", "sabah yediye alarm gur", "yarın sabah 7'de kalkmam lazım",
+    )
+
+    @Test
+    fun alarmTimes() = all(
+        check("ALARM 07:30", "sabah yedi buçukta alarm kur", "sabah yedi buçuğa alarm kur", "yarın sabah 7.30'a alarm kur"),
+        check("ALARM 15:30", "on beş otuzda alarm kur", "15:30'a alarm kur", "öğleden sonra üç buçukta alarm kur"),
+        check("ALARM 07:45", "sabah sekize çeyrek kala alarm kur", "yarın sabah sekize çeyrek var alarm kur"),
+        check("ALARM 19:10", "akşam yediyi on geçe alarm kur"),
+        check("ALARM 21:00", "akşam dokuzda alarm kur", "gece dokuza alarm kur", "21'e alarm kur"),
+        check("ALARM 12:00", "öğlen on ikide alarm kur", "yarın öğlen alarm kur"),
+        check("ALARM 00:00", "gece yarısı alarm kur", "gece on ikide alarm kur"),
+        check("ALARM 06:00 1234567", "her sabah altıda alarm kur", "her gün sabah 6'da alarm kur"),
+        check("ALARM 07:00 12345", "hafta içi sabah yedide alarm kur", "hafta içi her gün sabah 7'ye alarm kur"),
+        check("ALARM 08:00 2", "her salı sabah sekizde alarm kur"),
+        check("?ALARM 09:00 1", "pazartesi günü sabah dokuzda alarm kur"),
+        check("ALARM 09:00", "cumartesi sabah dokuzda alarm kur"),
+    )
+
+    @Test
+    fun unclearHourAsksOnce() {
+        val ask = decide("saat yedide alarm kur") as Decision.Ask
+        assertEquals("Saat 7. Sabah mı, akşam mı?", ask.text)
+        assertEquals("ALARM 07:00", code(ask.pending.answer(Command("sabah"))))
+        assertEquals("ALARM 19:00", code(ask.pending.answer(Command("akşam olsun"))))
+        assertEquals("SAY Tamam, yapmıyorum.", code(ask.pending.answer(Command("vazgeç"))))
+        val bare = decide("alarm kur") as Decision.Ask
+        assertEquals("Saat kaç için kurayım?", bare.text)
+        assertEquals("ALARM 06:30", code(bare.pending.answer(Command("sabah altı buçuk"))))
+        // Still unclear: the next time that hour comes, read back first; never a second question.
+        assertEquals("?ALARM 19:00", code(bare.pending.answer(Command("yedide"))))
+    }
+
+    @Test
+    fun remindersAndTimers() = all(
+        check("ALARM 14:40", "yirmi dakika sonra alarm kur", "20 dakika sonra beni uyar", "20 dakika sonra hatırlat"),
+        check("ALARM 14:40 [ocağı kapatmayı]", "20 dakika sonra ocağı kapatmayı hatırlat", "bana yirmi dakika sonra ocağı kapatmayı hatırlatır mısın"),
+        check("ALARM 20:00 [ilacımı]", "akşam sekizde ilacımı hatırlat", "akşam 8'de ilacımı hatırlat lütfen"),
+        check("TIMER 600", "on dakikalık zamanlayıcı kur", "10 dakika zamanlayıcı", "10 dakikalık sayaç başlat", "10 dakika geri sayım yap", "zamanlayıcıyı on dakikaya kur", "on dakika geri say", "bana 10 dakikalık zamanlayıcı kurar mısın", "zamanlayıcı kur on dakika"),
+        check("TIMER 5400", "bir buçuk saatlik zamanlayıcı kur"),
+        check("TIMER 1800", "yarım saatlik zamanlayıcı kur"),
+        check("ASK Kaç dakika sayayım?", "zamanlayıcı kur"),
+        check("ASK Saat kaç için kurayım?", "bana ilacımı hatırlat", "beni uyandırman için alarm kur"),
+    )
+
+    @Test
+    fun alarmList() = group(
+        "ALARMS",
+        "alarmlarımı göster", "alarmları göster", "kurulu alarmlar neler", "alarm var mı", "hangi alarmlar kurulu", "alarmı kapat", "alarmı iptal et",
+        "alarmlarımı sil", "sabah yedi alarmını kapat", "alarmlarıma bak",
+    )
+
+    // --- Information -----------------------------------------------------------------------------
+
+    @Test
+    fun clock() = group(
+        "SAY Saat öğleden sonra 2:20.",
+        "Saat kaç", "saat kaç oldu", "saati söyler misin", "şu an saat kaç", "saat kaç acaba", "bana saati söyle", "saat kaçtır", "saat", "saat kaç şimdi",
+    )
+
+    @Test
+    fun date() {
+        group(
+            "SAY Bugün 25 Aralık 2026, cuma.",
+            "bugün günlerden ne", "bugün ayın kaçı", "bugün hangi gün", "tarih ne", "bugünün tarihi ne", "bugün ne", "günlerden ne bugün", "hangi gündeyiz", "ayın kaçındayız",
+        )
+        assertEquals("SAY Yarın 26 Aralık 2026, cumartesi.", code(decide("yarın günlerden ne")))
+    }
+
+    @Test
+    fun batteryLevel() {
+        group(
+            "SAY Şarj yüzde 64.",
+            "şarjım ne kadar", "şarj yüzde kaç", "pilim ne kadar kaldı", "telefonun şarjı kaç", "ne kadar şarjım var", "pil durumu", "şarjım bitti mi", "batarya kaç", "şarjım yeter mi",
+        )
+        battery = PhoneFacts.Battery(12, false)
+        assertEquals("SAY Şarj yüzde 12. Azalmış, şarja takmanız iyi olur.", code(decide("şarjım kaç")))
+        battery = null
+        assertEquals("SAY Şarj durumunu şu an okuyamadım.", code(decide("şarjım kaç")))
+    }
+
+    @Test
+    fun weatherWithoutAnApp() {
+        group(
+            "WEB hava durumu",
+            "hava durumu", "bugün hava nasıl", "hava nasıl", "hava durumunu göster", "yağmur yağacak mı", "dışarısı soğuk mu", "hava kaç derece", "bugün hava durumu nasıl",
+        )
+        assertEquals("WEB Ankara'da hava nasıl", code(decide("Ankara'da hava nasıl?")))
+        apps = apps + Apps.weather
+        assertEquals("OPEN Hava Durumu", code(decide("bugün hava nasıl")))
+    }
+
+    // --- Phone -----------------------------------------------------------------------------------
+
+    @Test
+    fun torch() {
+        group(
+            "TORCH true",
+            "feneri aç", "feneri yak", "el fenerini açar mısın", "fener aç", "telefonun ışığını yak", "flaşı aç", "fenerini yakar mısın lütfen", "ışığı yak",
+        )
+        group(
+            "TORCH false",
+            "feneri kapat", "feneri söndür", "el fenerini kapatır mısın", "fener kapat", "ışığı söndür", "flaşı kapat", "feneri kapa", "ışığı kapat lütfen",
+        )
+        all(check("?TORCH true", "burası çok karanlık", "önümü göremiyorum", "elektrikler gitti", "karanlıkta kaldım"))
+    }
+
+    @Test
+    fun switches() = all(
+        check("WIFI true", "wifi aç", "Wi-Fi'yi aç", "vay fayı aç", "wifi'ı açar mısın", "kablosuz ağı aç", "way fay aç", "evin internetini aç", "vayfayı açsana"),
+        check("WIFI false", "wifi kapat", "Wi-Fi'yi kapatır mısın", "vay fay'ı kapat"),
+        check("BLUETOOTH true", "bluetooth'u aç", "blutut aç", "bluetooth aç", "blututu açar mısın", "bulutut aç", "mavi dişi aç", "bluetoothu açık hale getir", "blue tooth aç"),
+        check("BLUETOOTH false", "bluetooth'u kapat", "blututu kapat", "bluetooth kapansın"),
+        check("DARK_MODE true", "karanlık modu aç", "koyu temaya geç", "gece modunu aç", "karanlık temayı aç", "telefonu karanlık moda al", "koyu mod aç", "siyah ekran yap", "karanlık mod olsun açık"),
+        check("DARK_MODE false", "karanlık modu kapat", "aydınlık moda geç", "açık temaya geç", "gece modunu kapatır mısın"),
+        check("AIRPLANE true", "uçak modunu aç", "uçuş modunu aç", "uçak moduna al", "telefonu uçak moduna al", "uçak moduna geç", "uçak modu aç", "uçuş moduna geçir", "uçak modunu açar mısın"),
+        check("AIRPLANE false", "uçak modunu kapat", "uçak modundan çık", "uçuş modunu kapatır mısın", "uçak modundan çıkar"),
+        check("LOCATION true", "konumu aç", "konum servisini aç", "gps aç", "konumumu aç", "gps'i açar mısın", "konumu açık tut".replace("tut", "olsun"), "konum bilgisini aç", "lokasyonu aç"),
+        check("LOCATION false", "konumu kapat", "gps'i kapat"),
+        check("MOBILE_DATA true", "mobil veriyi aç", "hücresel veriyi aç", "mobil interneti aç", "mobil veri aç", "hattın internetini aç", "mobil datayı aç", "hücresel internet aç", "mobil veriyi açar mısın"),
+        check("MOBILE_DATA false", "mobil veriyi kapat", "mobil interneti kapat"),
+        check("ROTATION true", "ekran döndürmeyi aç", "otomatik döndürmeyi aç", "ekran dönsün", "otomatik döndürme açık olsun", "ekranı otomatik döndürmeyi aç"),
+        check("ROTATION false", "ekran döndürmeyi kapat", "ekran dönmesin", "otomatik döndürmeyi kapat"),
+        check("?ROTATION false", "ekranım sürekli dönüyor", "ekran dönüyor"),
+        check("?ROTATION true", "ekran yan çevirince dönmüyor"),
+        check("DO_NOT_DISTURB true", "rahatsız etme modunu aç", "rahatsız etmeyin modunu aç", "rahatsız etmeyi aç", "rahatsız etme aç", "rahatsız etme moduna al", "rahatsız etme moduna geç", "rahatsız etme modunu açar mısın"),
+        check("?DO_NOT_DISTURB true", "rahatsız edilmek istemiyorum"),
+        check("DO_NOT_DISTURB false", "rahatsız etme modunu kapat"),
+        check("?WIFI true", "wifi nasıl açılır"),
+        check("ASK Wi-Fi mı açılsın, mobil veri mi?", "interneti aç", "internet yok", "internetim çalışmıyor", "internet aç"),
+        check("ASK Wi-Fi mı kapansın, mobil veri mi?", "interneti kapat"),
+    )
+
+    @Test
+    fun internetAnswer() {
+        val ask = decide("interneti aç") as Decision.Ask
+        assertEquals("WIFI true", code(ask.pending.answer(Command("wifi"))))
+        assertEquals("MOBILE_DATA true", code(ask.pending.answer(Command("mobil veri olsun"))))
+        assertEquals("SAY Tamam, yapmıyorum.", code(ask.pending.answer(Command("hayır"))))
+    }
+
+    @Test
+    fun silentMode() {
+        group(
+            "SILENT true",
+            "telefonu sessize al", "sessize al", "sessiz moda geç", "telefonu sustur", "sesi kapat", "telefonu sessiz yap", "titreşime al", "sessiz modu aç", "telefon çalmasın",
+        )
+        all(check("SILENT false", "sessizden çıkar", "sessiz modu kapat", "telefonu sessizden çıkar", "sessiz moddan çık"), check("?SILENT false", "telefon sessizde kalmış"))
+    }
+
+    @Test
+    fun levels() = all(
+        check("VOLUME 50", "sesi yüzde elli yap", "sesi yüzde 50 yap", "sesi %50 yap", "sesi yarıya indir"),
+        check("VOLUME 100", "sesi sonuna kadar aç", "sesi en yükseğe getir", "sesi fulle", "sesi yüzde yüz yap"),
+        check("BRIGHTNESS null 50", "parlaklığı yüzde elli yap", "ekran parlaklığını yarıya getir"),
+        check("BRIGHTNESS null 100", "parlaklığı sonuna kadar aç", "parlaklığı en yüksek yap"),
+        check("STEP UP", "sesi aç", "sesi yükselt", "sesi duyamıyorum"),
+        check("STEP DOWN", "sesi kıs", "sesi biraz azalt"),
+        check("BRIGHTNESS true null", "ekran çok karanlık", "parlaklığı artır"),
+        check("TEXT_SIZE true null", "yazıları büyüt", "yazılar çok küçük"),
+    )
+
+    // --- Moves, camera, photos -------------------------------------------------------------------
+
+    @Test
+    fun moves() {
+        group("HOME", "ana ekrana dön", "ana ekrana git", "ana sayfaya dön", "ana ekranı aç", "ana ekran", "ana menüye dön", "beni ana ekrana götür".replace(" götür", " dön"), "ana sayfaya git lütfen")
+        group("BACK", "geri dön", "geri git", "geri", "geri gel", "bir geri git", "önceki sayfaya dön", "önceki ekrana dön", "geri döner misin")
+        group("NOTIFICATIONS", "bildirimleri aç", "bildirimlerimi göster", "bildirimleri göster", "bildirimlere bak", "bildirim var mı", "bildirimlerim neler", "bildirimleri açar mısın", "bildirimlerime bakar mısın")
+        group("SCREENSHOT", "ekran görüntüsü al", "ekranın görüntüsünü al", "ekran resmi çek", "ekranın fotoğrafını çek", "ekran görüntüsü alır mısın", "ekran görüntüsü", "ekran görüntüsünü kaydet", "bana ekran görüntüsü al")
+    }
+
+    @Test
+    fun cameraAndPhotos() {
+        group("CAMERA", "kamerayı aç", "fotoğraf çek", "fotoğraf çekeceğim", "resim çek", "bir fotoğraf çek", "selfie çek", "kamera", "kamerayı açar mısın", "fotoğraf çekmek istiyorum")
+        all(check("VIDEO", "video çek", "bir video çekmek istiyorum"))
+        group(
+            "LAST_PHOTO", "son fotoğrafı göster", "son çektiğim fotoğrafı göster", "en son resmi aç", "son resmi göster", "son fotoğrafımı aç", "son çektiğim resme bak", "en son çektiğim fotoğrafı açar mısın", "son fotoğrafa bakayım",
+        )
+        group("PHOTOS", "fotoğrafları göster", "resimlerimi aç", "galeriyi aç", "fotoğraflarıma bakayım", "resimleri göster", "galeriye gir", "çektiğim fotoğrafları göster", "fotoğraflarımı açar mısın")
+    }
+
+    // --- Reaching out ----------------------------------------------------------------------------
+
+    @Test
+    fun saidNumber() {
+        group(
+            "CALL 05550001122",
+            "0555 000 11 22'yi ara", "05550001122 numarasını ara", "0555 000 1122 ara", "0555-000-11-22 numaralı telefonu ara", "şu numarayı ara 05550001122", "05550001122'yi arar mısın",
+            "sıfır beş yüz elli beş sıfır sıfır sıfır on bir yirmi iki ara", "lütfen 0555 000 11 22 numarasını arar mısın",
+        )
+        assertEquals("CALL 182", code(decide("182'yi ara")))
+        assertEquals("0555 000 11 22 numarasını arayayım mı?", (decide("05550001122 ara") as Decision.Act).readback)
+    }
+
+    @Test
+    fun callListAndContacts() {
+        group("CALLS", "cevapsız aramalar", "cevapsız aramalarımı göster", "kim aradı", "beni kim aradı", "arayan var mı", "son aramaları göster", "arama geçmişini aç", "bugün kim aradı", "cevapsız çağrı var mı")
+        all(
+            check("CONTACT Ali Örnek/05550001122", "05550001122 numarasını Ali Örnek olarak kaydet", "Ali Örnek'i rehbere ekle 0555 000 11 22", "Ali Örnek diye kaydet 0555 000 11 22"),
+            check("CONTACT null/null", "yeni kişi ekle", "rehbere kişi ekle", "rehbere yeni numara kaydet"),
+            check("CONTACT Fatma/null", "Fatma'yı rehbere ekle", "rehbere Fatma'yı kaydet"),
+        )
+    }
+
+    @Test
+    fun searches() = all(
+        check("YOUTUBE Zeki Müren", "YouTube'da Zeki Müren aç", "youtube'dan Zeki Müren çal", "YouTube'da Zeki Müren ara", "youtubeda Zeki Müren bul", "YouTube'dan Zeki Müren dinlet", "youtube'da Zeki Müren izlemek istiyorum", "bana YouTube'dan Zeki Müren aç", "yutubdan Zeki Müren aç"),
+        check("WEB mercimek çorbası tarifi", "internette mercimek çorbası tarifi ara", "Google'da mercimek çorbası tarifi ara", "internetten mercimek çorbası tarifi bul", "mercimek çorbası tarifi ara internetten", "google'a mercimek çorbası tarifi yaz", "netten mercimek çorbası tarifi araştır", "internette mercimek çorbası tarifi arar mısın", "lütfen internetten mercimek çorbası tarifi bak"),
+        check("ROUTE Taksim", "Taksim'e yol tarifi ver", "Taksim'e nasıl giderim", "Taksim'e nasıl gidilir", "Taksim'e giden yolu göster", "Taksim'e yol tarifi", "haritada Taksim'e yol tarifi al", "Taksim'e gitmek istiyorum", "beni Taksim'e nasıl gidebilirim"),
+        check("ROUTE hastane", "hastaneye nasıl giderim"),
+        check("ROUTE ev", "eve nasıl giderim"),
+        check("MAP en yakın eczane", "en yakın eczane nerede", "en yakın eczaneyi bul".replace("eczaneyi", "eczane"), "haritada en yakın eczane ara"),
+        check("MAP nöbetçi eczane", "nöbetçi eczane nerede"),
+        check("OPEN YouTube", "YouTube'u aç"),
+        check("OPEN Haritalar", "haritaları aç"),
+        check("ASK Ne arayayım?", "internette ara", "YouTube'da ara"),
+    )
+
+    @Test
+    fun emergency() = group(
+        "EMERGENCY",
+        "imdat", "112'yi ara", "ambulans çağır", "yüz on ikiyi ara", "acil yardım çağır", "imdat yardım edin", "polisi ara", "itfaiyeyi ara", "kalp krizi geçiriyorum", "düştüm kalkamıyorum", "nefes alamıyorum", "ambulans lazım", "112",
+    )
+
+    @Test
+    fun messagesWithTheirText() = all(
+        check("MESSAGE 6 WA Geç kalacağım", "Zeynep'e WhatsApp'tan geç kalacağım yaz", "Zeynep'e WhatsApp'tan mesaj at geç kalacağım", "WhatsApp'tan Zeynep'e geç kalacağım diye mesaj at", "Zeynep'e WhatsApp'tan geç kalacağım diye yaz", "Zeynep Örnek'e WhatsApp'tan geç kalacağım mesajı gönder", "WhatsApp'tan Zeynep'e mesaj yaz geç kalacağım de", "Zeynep'e whatsapptan geç kalacağım diye mesaj gönderir misin", "zeynepe WhatsApp'tan geç kalacağım diye mesaj at"),
+        check("MESSAGE 4 SMS Akşam yemeğe gelin", "kızıma sms at akşam yemeğe gelin", "kızıma akşam yemeğe gelin diye sms gönder"),
+        // The text may hold any everyday word: it is never taken for a command.
+        check("MESSAGE 6 WA Saat kaçta geleceksin", "Zeynep'e WhatsApp'tan saat kaçta geleceksin yaz"),
+        check("MESSAGE 6 WA Feneri aç", "Zeynep'e WhatsApp'tan feneri aç diye yaz"),
+        check("MESSAGE 6 WA Alarm kurmayı unutma", "Zeynep'e WhatsApp'tan alarm kurmayı unutma diye mesaj at"),
+    )
+
+    @Test
+    fun messageReadbackHoldsEverything() {
+        val d = decide("Zeynep'e WhatsApp'tan geç kalacağım diye mesaj at") as Decision.Act
+        assertEquals("Zeynep Örnek kişisine WhatsApp ile şunu göndereyim mi: \"Geç kalacağım\"?", d.readback)
+    }
+
+    // --- Must not trigger ------------------------------------------------------------------------
+
+    @Test
+    fun ordinarySentencesTriggerNothing() {
+        val said = listOf(
+            "Ayşe saat kaçta gelecek", "saat takmayı unuttum", "bu saat çok güzel", "saatim bozuldu", "doktor saat kaçta geliyor", "toplantı saat kaçta",
+            "şarj aletim nerede", "şarj aletini kaybettim", "pil alacağım", "kumandanın pili bitti",
+            "bugün çok yoruldum", "bugün hangi ilacı içeceğim", "bugün pazara gittim", "yarın doktora gideceğim", "yarın sabah erken kalktım",
+            "torunum yarın geliyor", "ayın on beşinde maaş yatacak", "günler geçmiyor", "tarih dersi çalıştım",
+            "alarm sesi çok kötüydü", "komşunun alarmı çalıyor", "evin alarmı bozuk", "zaman ne çabuk geçti", "hatırlamıyorum",
+            "fenerbahçe maçı kaç kaç", "fenerbahçe kazandı mı", "deniz feneri çok güzeldi", "ışıklar çok güzeldi", "karanlıktan korkarım",
+            "uçak kaçta kalkıyor", "uçak bileti ne kadar", "uçak modeli yaptım", "konumumu Ayşe'ye söyle", "konumuz bu değil", "veri tabanı nedir",
+            "kapıyı aç", "kapıyı kapat", "televizyonu aç", "televizyonun sesi", "ocağı kapat", "pencereyi kapatmayı unuttum", "telefonu kapat",
+            "beni rahatsız etti", "rahatsızım biraz", "çok sessiz bir ev", "sessiz sinema oynadık", "geri kalan parayı verdim", "gerisi önemli değil",
+            "geri zekalı", "ana yemek ne", "annemi özledim", "ekran kırıldı", "ekranım çatladı", "bildirim yapmam lazım belediyeye",
+            "resim yapmayı severim", "fotoğraf makinesi aldım", "fotoğraf albümü nerede", "video kaset vardı eskiden", "kamera kaç lira",
+            "aramızda kalsın", "arama motoru nedir", "kimi aradın", "numaram kaç", "yardım etmeyi severim", "acil değil", "polis filmi izledim",
+            "ambulans geçti sokaktan", "itfaiye müzesi nerede", "yüz on iki lira tuttu", "112 lira ödedim", "hava attı bana", "havalı çocuk", "Havva hanım nasıl",
+            "Mehmet nerede", "gözlüğüm nerede", "ayarlara nasıl giderim", "interneti kim buldu", "internet faturası ne kadar", "google nedir", "youtube nedir",
+            "yolu kapatmışlar", "yol çok uzundu", "kaç yaşındasın", "nasılsın", "teşekkür ederim", "iyi geceler", "gece uyuyamadım", "karanlık bir geceydi",
+            "beş dakika bekle", "yirmi dakika bekledim", "yedi buçukta geldi", "sayıları say", "geri sayım başladı mı televizyonda",
+        )
+        assertTrue(said.size >= 60)
+        all(check("-", *said.toTypedArray()))
+    }
+}

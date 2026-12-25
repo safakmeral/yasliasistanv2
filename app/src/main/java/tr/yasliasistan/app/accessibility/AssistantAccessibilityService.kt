@@ -32,6 +32,8 @@ import tr.yasliasistan.app.session.launchApp
 import tr.yasliasistan.app.typing.TypeCommandActivity
 import tr.yasliasistan.app.typing.TypedCommands
 import tr.yasliasistan.app.voice.AssistantVoice
+import tr.yasliasistan.app.device.AndroidPhoneFacts
+import tr.yasliasistan.core.clarify.DailyRule
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.decision.DecisionEngine
 import tr.yasliasistan.core.decision.InstalledApp
@@ -150,7 +152,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         }
         session = createSession()
         val readingScreen = {
-            session?.taskActive == true || screenActions?.debugTaskOpen == true || tr.yasliasistan.app.device.PhotoGuideTask.active ||
+            session?.taskActive == true || screenActions?.debugTaskOpen == true || screenActions?.pressTaskOpen == true || tr.yasliasistan.app.device.PhotoGuideTask.active ||
                 tr.yasliasistan.app.device.GuideTask.active
         }
         overlay?.readingScreen = readingScreen
@@ -200,6 +202,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             confirmer = confirmer,
         )
             .also { ScreenActions.runner = it }
+        ScreenActions.global = ::performGlobalAction
         TypedCommands.register(this)
         SafeLog.event(TAG, "service connected")
     }
@@ -210,9 +213,9 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         val apps = CachedAppsSource(PackageManagerAppsSource(this), SystemClock::elapsedRealtime)
         val contacts = AndroidContactAccess(this).also { contacts = it }
         // G-37: clarification rules (contacts, messaging apps, settings) first, then "open app".
-        val clarify = ClarificationEngine(ContactFinder(contacts), apps, ClarifyResourceTexts(this))
+        val clarify = ClarificationEngine(ContactFinder(contacts), apps, ClarifyResourceTexts(this), askText = true)
         // G-42 (FG-39): "sen yap" right after it ended a Settings guide does the rest first.
-        val rules = RuleLayer(listOf(Rule(::guideHandover), ClarificationRule(clarify), OpenAppRule(apps)))
+        val rules = RuleLayer(listOf(Rule(::guideHandover), DailyRule(AndroidPhoneFacts(this), apps), ClarificationRule(clarify), OpenAppRule(apps)))
         // G-39 context, shared with the fixed "neden" command of G-17.
         val conversation = ConversationContext(texts)
         // G-38: language model last (NFG-24); silent like before when no proxy or no consent (no call).
@@ -416,6 +419,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
     private fun tearDown() {
         TypedCommands.register(null)
         ScreenActions.runner = null
+        ScreenActions.global = null
         ScreenActions.guide = null
         ScreenActions.reader = null
         tr.yasliasistan.app.device.PhotoGuideTask.stop()

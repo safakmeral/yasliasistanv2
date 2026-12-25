@@ -1,0 +1,224 @@
+package tr.yasliasistan.core.clarify
+
+import tr.yasliasistan.core.asr.TurkishNumbers
+import tr.yasliasistan.core.decision.Command
+import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.Decision
+import tr.yasliasistan.core.decision.InstalledAppsSource
+import tr.yasliasistan.core.decision.SearchPlace
+import tr.yasliasistan.core.text.TurkishText
+
+/** Emergency, calling a said number, new contact, call list, searches and weather without an app (B2). */
+internal object ReachIntents {
+
+    fun decide(command: Command, apps: InstalledAppsSource): Decision? =
+        callNumber(command) ?: calls(command.tokens) ?: addContact(command) ?: search(command) ?: weather(command, apps)
+
+    // --- Emergency -------------------------------------------------------------------------------
+
+    private val help = setOf(
+        "yardim", "yardima", "acil", "acilen", "durum", "durumu", "var", "edin", "et", "eden", "yok", "mu", "ihtiyacim", "lazim", "gerek", "gerekiyor", "istiyorum",
+        "cagir", "cagirin", "cagirir", "cagirsana", "gonder", "gonderin", "gelsin", "ara", "arar", "arayin", "arayalim", "arasana", "cok", "kotuyum", "kotu", "servis", "servisi", "servisini", "hatti", "hattini", "numarasi", "numarasini",
+        "eve", "buraya", "kurtarin", "kurtar", "geciriyorum", "galiba", "allah", "askina",
+    )
+    private val rescuers = Regex("^(ambulans|cankurtaran|polis|polisi|itfaiye|itfaiyeyi|jandarma|jandarmayi|ambulansi|zabita)$")
+    private val danger = Regex(
+        "\\bkalp krizi gecir\\w*|\\bnefes al(amiyorum|amiyom)\\b|\\b(dustum|yere dustum)\\b.*\\bkalkami\\w*|\\bbayil(iyorum|acagim)\\b|\\bfelc gecir\\w*|\\bevde yangin\\b|\\byangin (var|cikti)\\b|\\b(eve|evime|iceri) hirsiz girdi\\b|\\bgogsum (cok )?(agriyor|sikisiyor)\\b",
+    )
+
+    /** A help call opens the emergency page at once; it never dials by itself. */
+    fun emergency(t: List<String>): Decision? {
+        val text = TurkishNumbers.toDigits(t).joinToString(" ").replace(Regex("\\b1 12\\b|\\b11 2\\b|\\b100 12\\b"), "112")
+        val words = text.split(' ')
+        fun known(w: String) = w in help || Daily.isPolite(w)
+        val number = words.any { it in setOf("112", "155", "110", "156") }
+        val cry = words.any { it.startsWith("imdat") }
+        val rescue = words.any(rescuers::matches)
+        val hit = when {
+            danger.containsMatchIn(text) -> words.size <= 8
+            cry -> words.all { known(it) || it.startsWith("imdat") }
+            number -> words.all { known(it) || it in setOf("112", "155", "110", "156") || rescuers.matches(it) } &&
+                (words.size == 1 || words.any { it.startsWith("ara") || it.startsWith("cagir") || it == "yardim" || it == "acil" })
+            rescue -> words.all { known(it) || rescuers.matches(it) } &&
+                words.any { it.startsWith("ara") || it.startsWith("cagir") || it in setOf("lazim", "gelsin", "gonder", "gonderin", "gerek", "gerekiyor", "ihtiyacim", "imdat", "yardim") }
+            else -> words.all(::known) && (("yardim" in words && words.any { it == "acil" || it == "edin" || it == "cagir" || it == "cagirin" || it == "imdat" }) || (("acil" in words || "acilen" in words) && ("servis" in words || "servisi" in words || "durum" in words)))
+        }
+        return if (hit) Daily.act(DailyAction.Emergency, DailyTexts.emergency(), DailyTexts.confirmEmergency()) else null
+    }
+
+    // --- Numbers ---------------------------------------------------------------------------------
+
+    private val writtenNumber = Regex("(?<![\\p{L}\\d])\\+?\\d[\\d ()./-]*\\d")
+
+    /** The digits said or written in the command, with the words left; null = no number of 3+ digits. */
+    private fun numberIn(raw: String): Pair<String, String>? {
+        writtenNumber.findAll(raw).maxByOrNull { it.value.count(Char::isDigit) }?.let { m ->
+            val digits = m.value.filter(Char::isDigit)
+            if (digits.length >= MIN_DIGITS) return (if (m.value.startsWith("+")) "+$digits" else digits) to raw.removeRange(m.range).replace(Regex("['’]\\p{L}+"), " ")
+        }
+        // "sıfır beş yüz otuz iki ..." said in words.
+        val digits = TurkishNumbers.toDigits(TurkishText.tokens(raw))
+        val from = digits.indexOfFirst { it.all(Char::isDigit) }
+        if (from < 0) return null
+        val run = digits.drop(from).takeWhile { it.all(Char::isDigit) }
+        val number = run.joinToString("")
+        return if (number.length >= MIN_DIGITS) number to (digits.take(from) + digits.drop(from + run.size)).joinToString(" ") else null
+    }
+
+    private fun isNumberWord(w: String) = w.startsWith("numara") || w.startsWith("telefon") || w == "nolu" || w == "no" || w == "hatti" || w == "hattini"
+
+    private fun callNumber(command: Command): Decision? {
+        if (command.tokens.none(CommandWords::isCallVerb)) return null
+        val (number, rest) = numberIn(command.raw) ?: return null
+        val left = TurkishText.tokens(rest).filterNot { CommandWords.isCallVerb(it) || Daily.isPolite(it) || isNumberWord(it) || it in setOf("i", "u", "yi", "yu", "e", "a", "ye", "ya") }
+        if (left.isNotEmpty() || number.length > MAX_DIGITS) return null
+        return Daily.act(DailyAction.CallNumber(number), DailyTexts.callingNumber(), DailyTexts.confirmCallNumber(number))
+    }
+
+    private fun calls(t: List<String>): Decision? {
+        val text = t.joinToString(" ")
+        val thing = Regex("\\b(cevapsiz|kacan|kacirdigim|gelen|giden|son|arama|telefon)? ?(arama gecmis\\w*|arama kay\\w*|arama(lar|larim|larimi|lari|lara|larima)?|cagri(lar|larim|larimi|lari)?)\\b")
+        val who = Regex("\\b(kim|kimler) (beni |bizi )?(aradi|aramis|ariyor)\\b|\\b(beni|bizi) (kim|kimler) (aradi|aramis)\\b|\\barayan (var|oldu|olmus|kim|kimdi)\\b")
+        val m = who.find(text) ?: thing.find(text)?.takeIf { it.value.trim() !in setOf("arama", "telefon arama") } ?: return null
+        val glue = setOf("goster", "gosterir", "ac", "acar", "bak", "bakar", "listele", "var", "bakayim", "kimden", "kim", "neler", "oldu", "gormek", "bugun", "telefonda", "gecmisi", "gecmisini", "kayitlari", "kayitlarini", "listesi", "listesini", "az", "once", "demin")
+        val ok = text.removeRange(m.range).split(' ').all { it.isEmpty() || Daily.isPolite(it) || it in glue }
+        return if (ok) Daily.act(DailyAction.ShowCalls, DailyTexts.calls(), DailyTexts.confirmCalls()) else null
+    }
+
+    private fun addContact(command: Command): Decision? {
+        val t = command.tokens
+        val save = t.any { CommandWords.isVerbOf(it, "kaydet", "ekle", "yaz") || it == "kayit" }
+        val book = t.any { it.startsWith("rehber") || it.startsWith("kisi") }
+        val found = numberIn(command.raw)
+        val number = found?.first?.takeIf { it.trimStart('+').length in 7..MAX_DIGITS }
+        val noun = t.any(::isNumberWord)
+        if (!save || !(book || (number != null) || (noun && t.any { CommandWords.isVerbOf(it, "kaydet") }))) return null
+        if (t.any { CommandWords.isVerbOf(it, "yaz") } && !book) return null
+        val name = SpokenWords.of(found?.second ?: command.raw).words.filterNot { w ->
+            w.norm.split(' ').any {
+                CommandWords.isVerbOf(it, "kaydet", "ekle", "yaz") || it.startsWith("rehber") || it.startsWith("kisi") || isNumberWord(it) || Daily.isPolite(it) ||
+                    it in setOf("kayit", "et", "eder", "yeni", "olarak", "diye", "adiyla", "ismiyle", "adi", "ismi", "listesine", "listeme", "i", "u", "yi", "yu", "ni", "nu")
+            }
+        }.joinToString(" ") { it.stem }.trim().take(MAX_NAME)
+        if (name.split(' ').size > 4) return null
+        val n = name.takeIf(String::isNotEmpty)
+        return Daily.act(DailyAction.AddContact(n, number), DailyTexts.addContact(n), DailyTexts.confirmAddContact())
+    }
+
+    // --- Searches --------------------------------------------------------------------------------
+
+    private fun isYouTube(w: String) = w.startsWith("youtub") || w.startsWith("yutub") || w.startsWith("yutup") || w.startsWith("youtup")
+    private fun isMap(w: String) = w.startsWith("harita") || w == "maps" || w == "mapste" || w == "navigasyon" || w == "navigasyonda"
+    private fun isWeb(w: String) = w.startsWith("internet") || w.startsWith("google") || w.startsWith("gogil") || w.startsWith("gugil") || w.startsWith("gugl") || w == "netten" || w == "nette" || w.startsWith("chrome")
+    private fun isSearchVerb(w: String) = CommandWords.isVerbOf(w, "ara", "bul", "arat", "arastir", "bak", "sorgula", "goster") || w == "aratir" || w == "bakar" || w == "buluver"
+    private fun isPlayVerb(w: String) = isSearchVerb(w) || CommandWords.isVerbOf(w, "ac", "cal", "oynat", "izle", "dinle", "koy", "izlet", "dinlet") || w in setOf("izlemek", "dinlemek", "izleyeyim", "izleyelim", "dinleyeyim", "dinleyelim")
+
+    private val places = Regex("^(eczane|hastane|market|cami|postane|ptt|park|bakkal|durak|duragi|otobus|metro|benzinlik|benzinci|restoran|lokanta|atm|karakol|firin|manav|kasap|berber|kuafor|saglik|ocagi|banka|noter|kafe|tuvalet|taksi|pastane|belediye|muhtarlik|avm|otopark|okul|kutuphane|disci|doktor)\\w*$")
+
+    private fun search(command: Command): Decision? {
+        val t = command.tokens
+        val words = SpokenWords.of(command.raw).words
+        if (t.any(::isYouTube)) {
+            if (t.none(::isPlayVerb)) return null
+            val q = query(words) { isYouTube(it) || isPlayVerb(it) || it == "videosu" && false }
+            // "YouTube'u aç" is an app; "YouTube'da ara" lacks the subject.
+            if (q.isEmpty()) return if (t.any { CommandWords.isVerbOf(it, "ara", "bul") }) ask(SearchPlace.YOUTUBE) else null
+            return act(SearchPlace.YOUTUBE, q)
+        }
+        route(command, words)?.let { return it }
+        if (t.any(::isMap)) {
+            if (t.none(::isSearchVerb) && t.none { it == "nerede" || it == "nerde" }) return null
+            val q = query(words) { isMap(it) || isSearchVerb(it) || it == "nerede" || it == "nerde" || it == "google" || it == "yerini" }
+            if (q.isEmpty()) return if (t.any { CommandWords.isVerbOf(it, "ara", "bul") }) ask(SearchPlace.MAP) else null
+            return act(SearchPlace.MAP, q)
+        }
+        val near = "en yakin" in command.normalized || "yakinlarda" in t || "yakinimda" in t || "yakindaki" in t || "nobetci" in t
+        val where = t.any { it == "nerede" || it == "nerde" || it == "nerededir" || it == "neresi" || it == "var" } || t.any { CommandWords.isVerbOf(it, "bul", "goster", "ara") }
+        if (t.any(places::matches) && where && (near || t.any { it == "nerede" || it == "nerde" })) {
+            val q = query(words) { it == "nerede" || it == "nerde" || it == "nerededir" || it == "neresi" || it == "var" || CommandWords.isVerbOf(it, "bul", "goster", "ara") }
+            return if (q.isEmpty() || t.size > 9) null else act(SearchPlace.MAP, q)
+        }
+        if (t.any(::isWeb)) {
+            if (t.none { CommandWords.isVerbOf(it, "ara", "bul", "arat", "arastir", "bak", "sorgula", "yaz") || it == "aratir" }) return null
+            val q = query(words) { isWeb(it) || isSearchVerb(it) || CommandWords.isVerbOf(it, "yaz") }
+            return if (q.isEmpty()) ask(SearchPlace.WEB) else act(SearchPlace.WEB, q)
+        }
+        return null
+    }
+
+    private val routeTail = Regex("\\b(yol tarif\\w*( (ver|al|goster|ac)\\w*)?|yolu(nu)? (tarif et|goster|bul|ac)\\w*|nasil (giderim|gidebilirim|gidilir|gidecegim|gideriz|gidiyoruz|varirim)|gitmek istiyorum|yolu goster\\w*|navigasyon\\w* (ac|baslat)\\w*|beni gotur\\w*|gotur beni)\\b")
+
+    private fun route(command: Command, words: List<SpokenWords.Word>): Decision? {
+        val m = routeTail.find(command.normalized) ?: return null
+        val tail = m.value.split(' ').toSet()
+        val used = tail + setOf("giden", "nasil", "haritada", "haritadan", "ver", "goster", "al", "ac", "istiyorum", "oraya")
+        val left = words.filterNot { w -> w.norm.split(' ').all { it in used || Daily.isPolite(it) || isMap(it) } }
+        if (left.isEmpty()) return ask(SearchPlace.ROUTE)
+        if (left.size > 6) return null
+        // "ayarlara nasıl giderim" is about the phone.
+        if (left.any { it.norm.startsWith("ayar") || it.norm.startsWith("menu") || it.norm.startsWith("ekran") }) return null
+        return act(SearchPlace.ROUTE, (left.dropLast(1).map { it.raw } + undative(left.last())).joinToString(" "))
+    }
+
+    /** "Taksim'e" -> "Taksim", "hastaneye" -> "hastane": maps look for the bare name. */
+    private fun undative(w: SpokenWords.Word): String {
+        if (w.stem != w.raw) return w.stem
+        val raw = w.raw
+        val n = w.norm
+        return when {
+            n.length > 4 && (n.endsWith("ye") || n.endsWith("ya")) && n[n.length - 3] in "aeiou" -> raw.dropLast(2)
+            n == "eve" -> "ev"
+            n.length > 4 && (n.endsWith("e") || n.endsWith("a")) && n[n.length - 2] !in "aeiou" -> raw.dropLast(1)
+            else -> raw
+        }
+    }
+
+    /** The words to look for: everything except [drop] words, and polite words at the edges. */
+    private fun query(words: List<SpokenWords.Word>, drop: (String) -> Boolean): String =
+        words.filterNot { w -> w.norm.split(' ').any(drop) }
+            .dropWhile { Daily.isPolite(it.norm) }
+            .dropLastWhile { Daily.isPolite(it.norm) }
+            .joinToString(" ") { it.raw }.take(MAX_QUERY)
+
+    private fun act(place: SearchPlace, query: String): Decision {
+        val s = DailyAction.Search(place, query)
+        return Daily.act(s, DailyTexts.search(s), DailyTexts.confirmSearch(s))
+    }
+
+    private fun ask(place: SearchPlace) = Decision.Ask(DailyTexts.askQuery(place), { answer(it, place) }, 0)
+
+    private fun answer(answer: Command, place: SearchPlace): Decision? {
+        if (Daily.rejected(answer)) return Daily.CANCELLED
+        val words = SpokenWords.of(answer.raw).words.dropWhile { Daily.isPolite(it.norm) }
+            .dropLastWhile { Daily.isPolite(it.norm) || isSearchVerb(it.norm) || it.norm == "gitmek" }
+        if (words.isEmpty()) return null
+        val q = if (place == SearchPlace.ROUTE) (words.dropLast(1).map { it.raw } + undative(words.last())).joinToString(" ") else words.joinToString(" ") { it.raw }
+        return act(place, q.take(MAX_QUERY))
+    }
+
+    // --- Weather ---------------------------------------------------------------------------------
+
+    private val sky = Regex("\\bhava(lar|si)? (durum\\w*|nasil\\w*|tahmin\\w*|kac derece|sicak mi|soguk mu|guzel mi|yagmurlu mu)|\\bhava (bugun|yarin) \\w+|\\b(yagmur|kar) (yagacak|yagar|yagiyor|var|yagicak)\\b|\\bdisari(si)? (soguk|sicak|nasil|kac derece)\\b|\\b(semsiye|mont) (alayim|almam|lazim)\\b")
+
+    /** A weather app if there is one; otherwise the web's own forecast (the A15 has no such app). */
+    private fun weather(command: Command, apps: InstalledAppsSource): Decision? {
+        val text = command.normalized
+        val m = sky.find(text) ?: return null
+        val rest = text.removeRange(m.range).split(' ').filter { it.isNotEmpty() && !Daily.isPolite(it) }
+        val known = setOf("bugun", "yarin", "nasil", "olacak", "durumu", "gosterir", "goster", "soyle", "soyler", "ac", "acar", "hafta", "sonu", "bu", "kac", "derece", "aksam", "sabah", "gece", "bak", "bakar", "ogren", "merak", "disarida", "disari", "kadar", "yagmur", "yagacak", "var", "gerekir")
+        val strangers = rest.filterNot { it in known }
+        if (strangers.size > 2) return null
+        val installed = apps.launchableApps().filter { CommandWords.isWeatherApp(TurkishText.tokens(it.label)) }.distinctBy { it.packageName }
+        if (installed.isNotEmpty() && strangers.isEmpty()) {
+            return if (installed.size == 1) Decision.Act(tr.yasliasistan.core.decision.Action.OpenApp(installed.single()), certain = true) else null
+        }
+        val q = if (strangers.isEmpty() && "yarin" !in text) "hava durumu" else command.raw.trim().trimEnd('?', '.', '!')
+        val s = DailyAction.Search(SearchPlace.WEB, q.take(MAX_QUERY))
+        return Daily.act(s, "Hava durumunu internette açıyorum.", "Hava durumunu internette açayım mı?")
+    }
+
+    private const val MIN_DIGITS = 3
+    private const val MAX_DIGITS = 15
+    private const val MAX_NAME = 40
+    private const val MAX_QUERY = 100
+}

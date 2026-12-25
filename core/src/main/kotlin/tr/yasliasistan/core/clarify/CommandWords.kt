@@ -25,6 +25,9 @@ internal object CommandWords {
         token.startsWith(stem) && token.substring(stem.length) in (if (stem.last() in VOWELS) vowelEndings else consonantEndings)
     }
 
+    /** Any of these verb stems in a request form ("aç", "açar", "açabilir", "açsana"); used by the everyday rules. */
+    fun isVerbOf(token: String, vararg stems: String) = isVerb(token, stems.asList())
+
     fun isCallVerb(token: String) = isVerb(token, listOf("ara"))
 
     fun isMessageVerb(token: String) = isVerb(token, listOf("yaz", "gonder", "yolla", "at", "cek", "ilet"))
@@ -35,7 +38,7 @@ internal object CommandWords {
 
     /** "fotoğraf", "fotoğrafı", "foto", "resim", "resmi", "resmimi" (demo: send a photo). */
     fun isPhotoNoun(token: String) =
-        token.startsWith("fotograf") || token.startsWith("foto") || token.startsWith("resim") || token.startsWith("resmi")
+        token.startsWith("fotograf") || token.startsWith("foto") || token.startsWith("resim") || token.startsWith("resmi") || token == "resme"
 
     /** "son fotoğrafı", "en son çektiğim resmi", "galeriden": words around the photo, never a name. */
     private val photoFillers = setOf("son", "sonu", "en", "cektigim", "cektigimi", "galeri", "galeriden", "yeni", "yeniden")

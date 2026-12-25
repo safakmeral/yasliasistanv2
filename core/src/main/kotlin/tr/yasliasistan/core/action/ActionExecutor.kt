@@ -197,6 +197,7 @@ class ActionExecutor(
         is ScreenAction.Tap -> performer.tap(element)
         is ScreenAction.LongPress -> performer.longPress(element)
         is ScreenAction.TypeText -> performer.type(element, action.text)
+        is ScreenAction.SetSlider -> performer.setSlider(element, action.to, action.by)
     }
 
     private sealed interface Resolved {

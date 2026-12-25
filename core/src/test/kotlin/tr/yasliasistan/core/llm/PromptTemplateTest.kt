@@ -36,12 +36,12 @@ class PromptTemplateTest {
 
     @Test
     fun templateAllowsExactlyTheSchemaActions() {
-        ActionKind.entries.forEach { assertTrue(it.wireName, "- ${it.wireName}" in system || "| ${it.wireName}" in system || " ${it.wireName}:" in system) }
+        ActionKind.MODEL_KINDS.forEach { assertTrue(it.wireName, "- ${it.wireName}" in system || "| ${it.wireName}" in system || " ${it.wireName}:" in system) }
         ScrollDirection.entries.forEach { assertTrue(it.wireName in system) }
         ScrollLength.entries.forEach { assertTrue(it.wireName in system) }
         HandOverReason.entries.forEach { assertTrue(it.wireName in system) }
         val kinds = (stepProperties()["eylem"] as JsonObject)["enum"] as JsonArray
-        assertEquals(ActionKind.entries.map { it.wireName }, kinds.map { (it as JsonPrimitive).content })
+        assertEquals(ActionKind.MODEL_KINDS.map { it.wireName }, kinds.map { (it as JsonPrimitive).content })
     }
 
     @Test

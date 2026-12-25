@@ -126,6 +126,26 @@ class AppPolicy(private val allowed: Set<String> = DEFAULT_ALLOWED) : PackageGat
             "com.sec.android.app.clockpackage",
             "com.google.android.deskclock",
             "com.android.deskclock",
+            // Everyday apps of the final plan (B5); the bank block still wins over this list.
+            // YouTube, Haritalar, Chrome
+            "com.google.android.youtube",
+            "com.google.android.apps.maps",
+            "com.android.chrome",
+            // Takvim
+            "com.samsung.android.calendar",
+            "com.google.android.calendar",
+            "com.android.calendar",
+            // Hesap Makinesi
+            "com.sec.android.app.popupcalculator",
+            "com.google.android.calculator",
+            "com.miui.calculator",
+            "com.coloros.calculator",
+            // Notlar
+            "com.samsung.android.app.notes",
+            "com.google.android.keep",
+            // Dosyalarım
+            "com.sec.android.app.myfiles",
+            "com.google.android.apps.nbu.files",
             // Hava durumu
             "com.sec.android.daemonapp",
         )

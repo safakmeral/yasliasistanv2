@@ -32,6 +32,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!--
+      Final plan B2: "yarın sabah yedide alarm kur" and "10 dakikalık zamanlayıcı" are handed to the
+      phone's own clock app with the standard AlarmClock intents. Install-time permission; it can only
+      set an alarm or timer in the clock app, nothing is read.
+    -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!--
       G-10/G-11: "open app" sees only apps that have a launcher icon. This is package visibility,
       not a permission (no QUERY_ALL_PACKAGES); the list stays on the device (NFG-71).
     -->
@@ -84,6 +91,14 @@
             android:name=".privacy.PrivacyActivity"
             android:exported="false"
             android:label="@string/privacy_title" />
+
+        <!-- B2: "imdat": one large "112'yi ara" button; nobody is called without the user's own press. -->
+        <activity
+            android:name=".emergency.EmergencyActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:label="@string/emergency_title" />
 
         <!-- G-34: proxy address + access code, entered at the end of setup (cloud off until then). -->
         <activity

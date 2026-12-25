@@ -31,6 +31,8 @@ class ClarificationEngine(
     private val contacts: ContactFinder,
     private val apps: InstalledAppsSource,
     private val phrases: ClarifyPhrases,
+    /** B2: ask "Ne yazmamı istersiniz?" when the person and the app are known but no text was said. */
+    private val askText: Boolean = false,
 ) {
     sealed interface Result {
         data class Resolved(val decision: Decision) : Result
@@ -41,6 +43,7 @@ class ClarificationEngine(
 
     fun clarify(command: Command): Result {
         val tokens = command.tokens
+        dictated(command)?.let { return forPerson(it) }
         when (val person = PersonIntent.parse(tokens)) {
             null -> Unit
             PersonIntent.UNSUPPORTED -> return Result.Unresolved
@@ -50,6 +53,18 @@ class ClarificationEngine(
     }
 
     // --- Call / message ---
+
+    /** "Ayşe'ye geç kalacağım diye mesaj at": the person and the text, each in its place (B2). */
+    private fun dictated(command: Command): PersonIntent? {
+        if (!MessageWords.isToPerson(command.raw) || !contacts.hasPermission()) return null
+        val parsed = PersonIntent.parse(command.tokens)
+        if (parsed != null && parsed.kind == PersonIntent.Kind.PHOTO) return null
+        val split = MessageWords.split(command.raw) { name ->
+            (contacts.find(name.joinToString(" ")) as? ContactLookup.Matched)?.match.let { it != null && it != ContactMatch.None } && !hasExtraWords(name)
+        } ?: return null
+        val channel = PersonIntent.channelOf(command.tokens.take(split.person.size + 3) + command.tokens.takeLast(5))
+        return PersonIntent(PersonIntent.Kind.MESSAGE, split.person, channel, text = split.text)
+    }
 
     private fun forPerson(intent: PersonIntent): Result {
         if (!contacts.hasPermission()) return Result.Resolved(askPermission())
@@ -131,21 +146,27 @@ class ClarificationEngine(
         if (options.size > 1 && questionLeft) {
             return Decision.Ask(
                 phrases.chooseMessageApp(options.map(::labelOf)),
-                { answerChannel(it, contact, exact, options) },
+                { answerChannel(it, contact, exact, options, intent.text) },
                 options.size,
             )
         }
         // One option, or the question was already used: the phone's own messaging app (named in the readback).
-        return message(contact, exact, options.singleOrNull() ?: MessageChannel.Sms)
+        val channel = options.singleOrNull() ?: MessageChannel.Sms
+        if (askText && intent.text == null && questionLeft) {
+            return Decision.Ask(DailyTexts.askMessageText(), { answerText(it, contact, exact, channel) }, 0)
+        }
+        return message(contact, exact, channel, intent.text)
     }
 
-    private fun message(contact: ContactName, exact: Boolean, channel: MessageChannel): Decision {
+    private fun message(contact: ContactName, exact: Boolean, channel: MessageChannel, text: String? = null): Decision {
         val name = contact.displayName
         val app = labelOf(channel)
         return Decision.Act(
-            Action.MessageContact(contact, channel),
+            Action.MessageContact(contact, channel, text),
             certain = exact,
-            readback = if (exact) phrases.confirmMessage(name, app) else phrases.confirmMessageInexact(name, app),
+            readback = if (text != null) {
+                if (exact) DailyTexts.confirmMessageText(name, app, text) else DailyTexts.confirmMessageTextInexact(name, app, text)
+            } else if (exact) phrases.confirmMessage(name, app) else phrases.confirmMessageInexact(name, app),
             announcement = phrases.messageAnnouncement(name),
         )
     }
@@ -193,7 +214,7 @@ class ClarificationEngine(
                 if (isNewCommand(answer)) null else Decision.Say(phrases.stillNotFound())
         }
 
-    private fun answerChannel(answer: Command, contact: ContactName, exact: Boolean, options: List<MessageChannel>): Decision? {
+    private fun answerChannel(answer: Command, contact: ContactName, exact: Boolean, options: List<MessageChannel>, text: String?): Decision? {
         rejectedOrNew(answer)?.let { return it.decision }
         val tokens = answer.tokens
         val whatsApps = options.filterIsInstance<MessageChannel.WhatsApp>()
@@ -205,7 +226,15 @@ class ClarificationEngine(
             tokens.any { CommandWords.isSms(it) || CommandWords.isMessageNoun(it) || it == "normal" } -> MessageChannel.Sms
             else -> ordinal(tokens)?.let(options::getOrNull)
         } ?: return null
-        return message(contact, exact, picked)
+        return message(contact, exact, picked, text)
+    }
+
+    /** The answer is the message itself, whatever words it holds; only a plain "no" stops it. */
+    private fun answerText(answer: Command, contact: ContactName, exact: Boolean, channel: MessageChannel): Decision? {
+        val short = answer.tokens.size <= 2
+        if (short && ConfirmationParser.parse(answer.raw) == ConfirmationParser.Answer.NO) return Decision.Say(phrases.cancelled())
+        val text = answer.raw.trim().take(MAX_TEXT)
+        return if (text.isEmpty()) null else message(contact, exact, channel, text)
     }
 
     private class Early(val decision: Decision?)
@@ -234,6 +263,7 @@ class ClarificationEngine(
     }
 
     internal companion object {
+        const val MAX_TEXT = 500
         const val WHATSAPP_PACKAGE = "com.whatsapp"
         const val WHATSAPP_BUSINESS_PACKAGE = "com.whatsapp.w4b"
         const val WHATSAPP_LABEL = "WhatsApp"

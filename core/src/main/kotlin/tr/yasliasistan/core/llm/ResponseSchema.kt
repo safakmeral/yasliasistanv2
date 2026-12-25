@@ -72,7 +72,7 @@ object ResponseSchema {
     private fun step(): JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
-            put(KIND, enumOf(*ActionKind.entries.map { it.wireName }.toTypedArray()))
+            put(KIND, enumOf(*ActionKind.MODEL_KINDS.map { it.wireName }.toTypedArray()))
             put(ELEMENT, type("integer", "null"))
             put(DIRECTION, type("string", "null"))
             put(LENGTH, type("string", "null"))

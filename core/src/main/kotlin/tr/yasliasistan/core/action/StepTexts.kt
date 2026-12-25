@@ -13,6 +13,9 @@ interface StepTexts {
     fun tapped(name: String?): String
     fun longPressed(name: String?): String
     fun typed(name: String?): String
+
+    /** A slider was moved. */
+    fun moved(name: String?): String = tapped(name)
     fun scrolled(direction: ScrollDirection): String
     fun wentBack(): String
     fun wentHome(): String

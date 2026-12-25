@@ -41,6 +41,8 @@ internal object SettingsIntents {
         val up = CommandWords.direction(tokens)
         // M-2b: "sesi kız" / "sesi biz" (a misheard verb): the direction was said but not understood,
         // so one question instead of the panel. A plain "ses" / "ses ayarı" still shows the panel (FG-102).
+        // "Televizyonun sesi", "alarm sesi çok kötüydü": talk about another sound, not a slip of the verb.
+        if (up == null && (tokens.any { it.startsWith("televizyon") || it.startsWith("radyo") } || tokens.count(::isUnclearVolumeWord) > 2)) return null
         if (up == null && tokens.any(::isUnclearVolumeWord)) {
             return Decision.Ask(phrases.askVolumeDirection(), { answerVolume(it, phrases) }, 2)
         }

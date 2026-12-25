@@ -17,9 +17,16 @@ class ActionSchemaTest {
 
     private fun action(wire: WireAction) = (parse(wire) as WireResult.Ok).action
 
+    /** B2: moving a slider belongs to our own recipes; a model can neither see nor ask for it. */
+    @Test
+    fun theSliderStepIsNotOfferedToAModel() {
+        assertEquals(null, ActionKind.ofWire("set_slider"))
+        assertEquals(false, ActionKind.SET_SLIDER in ActionKind.MODEL_KINDS)
+    }
+
     @Test
     fun everyKindHasAUniqueWireName() {
-        val names = ActionKind.entries.map { it.wireName }
+        val names = ActionKind.MODEL_KINDS.map { it.wireName }
         assertEquals(names.size, names.toSet().size)
         assertEquals(1, ActionSchema.VERSION)
     }
@@ -81,7 +88,7 @@ class ActionSchemaTest {
             ScreenAction.Wait(500),
             ScreenAction.HandOver(HandOverReason.SECRET_FIELD),
         )
-        assertEquals(ActionKind.entries.toSet(), actions.map { it.kind }.toSet())
+        assertEquals(ActionKind.MODEL_KINDS.toSet(), actions.map { it.kind }.toSet())
         for (a in actions) assertEquals(a, action(ActionSchema.toWire(a)))
     }
 

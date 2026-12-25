@@ -45,7 +45,9 @@ class AppPolicyTest {
 
     @Test
     fun appsOutsideTheListAndUnknownWindowsAreRefused() {
-        assertEquals(AppVerdict.NOT_ALLOWED, policy.verdict("com.google.android.apps.maps"))
+        // Final plan B5: maps, YouTube, Chrome ... are allowed by default now; a game or a shop is not.
+        assertEquals(AppVerdict.ALLOWED, policy.verdict("com.google.android.apps.maps"))
+        assertEquals(AppVerdict.NOT_ALLOWED, policy.verdict("com.example.shop"))
         assertEquals(AppVerdict.NOT_ALLOWED, policy.verdict("com.example.game"))
         assertEquals(AppVerdict.NOT_ALLOWED, policy.verdict(null))
         assertFalse(policy.allows("com.example.game"))

@@ -6,7 +6,6 @@ import tr.yasliasistan.app.listen.VoiceInputUi
 import tr.yasliasistan.app.listen.VoiceNotice
 import tr.yasliasistan.app.overlay.OverlayState
 import tr.yasliasistan.core.decision.Action
-import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.dialog.DialogEffect
@@ -246,10 +245,9 @@ class AssistantSession(
         metrics.executionStarted()
         var error: ErrorCode? = null
         val taken = decisions.takeAction(requestId)
-        val textSizeTask = taken is Action.OpenSystemScreen && taken.screen == SystemScreen.TEXT_SIZE && !taken.guide
-        if (taken is Action.SendPhoto || taken is Action.RunPlan || textSizeTask) {
-            // U-4: "Sen yap" text size follows the Settings route step by step (several screen steps).
-            // Demo photo task / G-38 model plan: several "Sen yap" screen steps; the result comes later on the main thread.
+        if (taken != null && taken !is Action.OpenApp) {
+            // Device work (B2, G-37, G-38, U-4): one system call or several "Sen yap" screen steps; the
+            // result comes on the main thread, at once or later.
             devices.runAsync(taken) { outcome ->
                 val ok = outcome is DeviceResult.Done
                 metrics.executionFinished(success = ok, error = if (ok) null else ErrorCode.DEVICE_ACTION_FAILED)
@@ -262,25 +260,18 @@ class AssistantSession(
             }
             return
         }
-        val result = when (val action = taken) {
-            is Action.OpenApp ->
+        val action = taken as? Action.OpenApp
+        val result = when {
+            action != null ->
                 if (ports.launch(action.app)) {
                     DialogEvent.ExecutionSucceeded(requestId, texts.appOpened(action.spokenName))
                 } else {
                     error = ErrorCode.APP_LAUNCH_FAILED
                     DialogEvent.ExecutionFailed(requestId, null)
                 }
-            null -> {
+            else -> {
                 error = ErrorCode.ACTION_MISSING
                 DialogEvent.ExecutionFailed(requestId, null)
-            }
-            // G-37: dialer, message screen, volume, settings screen, contacts permission screen.
-            else -> when (val outcome = devices.run(action)) {
-                is DeviceResult.Done -> DialogEvent.ExecutionSucceeded(requestId, outcome.text)
-                is DeviceResult.Failed -> {
-                    error = ErrorCode.DEVICE_ACTION_FAILED
-                    DialogEvent.ExecutionFailed(requestId, outcome.text)
-                }
             }
         }
         metrics.executionFinished(success = error == null, error = error)

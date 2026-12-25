@@ -29,6 +29,8 @@ class ManifestPermissionTest {
         "android.permission.INTERNET",
         // G-15: Wi-Fi or mobile data? Mobile data use is said before the model download.
         "android.permission.ACCESS_NETWORK_STATE",
+        // Final plan B2: alarms and timers in the phone's own clock app (AlarmClock intents); reads nothing.
+        "com.android.alarm.permission.SET_ALARM",
     )
 
     /** Must never appear, whatever later tasks add. */

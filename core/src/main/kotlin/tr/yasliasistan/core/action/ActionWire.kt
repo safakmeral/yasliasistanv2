@@ -62,6 +62,7 @@ object ActionSchema {
             ActionKind.HAND_OVER -> HandOverReason.ofWire(wire.reason)
                 ?.let { WireResult.Ok(ScreenAction.HandOver(it)) } ?: invalid(WireError.BAD_REASON)
             ActionKind.DONE -> WireResult.Ok(ScreenAction.Done)
+            ActionKind.SET_SLIDER -> invalid(WireError.UNKNOWN_KIND)
         }
     }
 
@@ -76,6 +77,7 @@ object ActionSchema {
             length = action.length.wireName,
         )
         is ScreenAction.TypeText -> WireAction(action.kind.wireName, element = action.target.id, text = action.text)
+        is ScreenAction.SetSlider -> WireAction(action.kind.wireName, element = action.target.id)
         ScreenAction.Back, ScreenAction.Home, ScreenAction.Done -> WireAction(action.kind.wireName)
         is ScreenAction.OpenApp -> WireAction(action.kind.wireName, app = action.app.packageName)
         is ScreenAction.Wait -> WireAction(action.kind.wireName, waitMs = action.millis)

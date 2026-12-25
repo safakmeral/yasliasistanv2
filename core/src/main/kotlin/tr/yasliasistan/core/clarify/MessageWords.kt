@@ -1,0 +1,80 @@
+package tr.yasliasistan.core.clarify
+
+import tr.yasliasistan.core.text.TurkishText
+
+/** Splits a spoken message command into the person and the words to write (B2). */
+internal object MessageWords {
+
+    private fun isSay(w: String) = CommandWords.isMessageVerb(w) || CommandWords.isVerbOf(w, "soyle") || w in setOf("yazar", "atar", "yazip", "soyler")
+
+    /** A message or photo for someone: its text may hold any word, so no everyday rule may read it. */
+    fun isToPerson(raw: String): Boolean {
+        val t = TurkishText.tokens(raw)
+        if ("diye" in t && t.any(::isSay) && t.none { it.startsWith("hatirlat") }) return true
+        val p = PersonIntent.parse(t) ?: return false
+        return when (p.kind) {
+            PersonIntent.Kind.MESSAGE -> true
+            // "Fotoğraf çek" is the camera; "çek" sends only next to a messaging word or a person.
+            PersonIntent.Kind.PHOTO -> !isCamera(t)
+            PersonIntent.Kind.CALL -> p === PersonIntent.UNSUPPORTED
+        }
+    }
+
+    /** "Fotoğraf çek", "bir resmimi çek": the only verb is "çek", nothing is sent anywhere. */
+    fun isCamera(t: List<String>): Boolean =
+        t.any(CommandWords::isPhotoNoun) && t.any { CommandWords.isVerbOf(it, "cek") } &&
+            t.none { CommandWords.isWhatsApp(it) || CommandWords.isSendStem(it) || CommandWords.isVerbOf(it, "at", "yolla", "ilet", "gonder") }
+
+    class Split(val person: List<String>, val text: String)
+
+    /**
+     * "Ayşe'ye geç kalacağım diye mesaj at" -> [ayse], "geç kalacağım". [knownName]: do these words
+     * name a saved contact. null = no person at the start or no message text.
+     */
+    fun split(raw: String, knownName: (List<String>) -> Boolean): Split? {
+        val all = SpokenWords.of(raw).words
+        if (all.none { w -> w.norm.split(' ').any(::isSay) }) return null
+        val words = all.dropWhile { isLead(it.norm) }
+        val n = personLength(words, knownName)
+        if (n == 0) return null
+        val person = words.take(n).flatMap { it.norm.split(' ') }
+        var rest = words.drop(n).dropWhile { isLead(it.norm) || it.norm == "diye" }
+        // "... mesaj at, geç kalıyorum (de)": the verb comes first, the text after it.
+        if (rest.isNotEmpty() && isSay(rest.first().norm)) {
+            rest = rest.drop(1).dropWhile { it.norm in politeVerbs || it.norm == "ki" || it.norm == "de" || it.norm == "lutfen" }
+            rest = rest.dropLastWhile { it.norm == "de" || it.norm == "yaz" || it.norm == "diye" || it.norm == "lutfen" }
+        } else {
+            rest = rest.dropLastWhile { it.norm in politeVerbs || it.norm == "lutfen" }
+            if (rest.isEmpty() || !isSay(rest.last().norm)) return null
+            // "geleceğimi söyle" reports a sentence instead of dictating it: not ours without "diye".
+            val said = CommandWords.isVerbOf(rest.last().norm, "soyle") || rest.last().norm == "soyler"
+            rest = rest.dropLast(1).dropLastWhile { isLead(it.norm) }
+            if (said && rest.lastOrNull()?.norm != "diye") return null
+            if (rest.lastOrNull()?.norm == "diye") rest = rest.dropLast(1)
+        }
+        if (rest.isEmpty() || rest.all { CommandWords.isFiller(it.norm) || CommandWords.isPhotoNoun(it.norm) }) return null
+        val text = rest.joinToString(" ") { it.raw }.trim()
+        return Split(person, text.replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() }.take(MAX_TEXT))
+    }
+
+    private val politeVerbs = setOf("misin", "misiniz", "musun", "musunuz", "abilir", "olur", "mu")
+
+    /** Channel and joining words around the person: "WhatsApp'tan", "bir mesaj", "kısa". */
+    private fun isLead(w: String) =
+        CommandWords.isWhatsApp(w) || CommandWords.isBusiness(w) || CommandWords.isSms(w) || CommandWords.isMessageNoun(w) ||
+            w in setOf("lutfen", "bir", "bana", "hemen", "simdi", "uzerinden", "ile", "icin", "kisa", "app", "hadi", "sunu", "yardimci", "hey", "tane")
+
+    private fun personLength(words: List<SpokenWords.Word>, known: (List<String>) -> Boolean): Int {
+        // An apostrophe ending marks where the name stops: "Ayşe Yılmaz'a".
+        val marked = words.take(MAX_NAME_WORDS + 1).indexOfFirst { it.ending in setOf("e", "a", "ye", "ya", "ne", "na") && !CommandWords.isWhatsApp(it.norm) }
+        if (marked >= 0) return marked + 1
+        for (n in minOf(MAX_NAME_WORDS, words.size - 1) downTo 1) {
+            val name = words.take(n).flatMap { it.norm.split(' ') }
+            if (name.last().last() in "ea" && name.none { isSay(it) || isLead(it) } && known(name)) return n
+        }
+        return 0
+    }
+
+    private const val MAX_NAME_WORDS = 3
+    private const val MAX_TEXT = 500
+}

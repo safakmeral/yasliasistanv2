@@ -15,6 +15,7 @@ import tr.yasliasistan.core.contacts.ContactMatch
 import tr.yasliasistan.core.context.ConversationContext
 import tr.yasliasistan.core.context.TestExplainPhrases
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.decision.DecisionEngine
@@ -186,6 +187,7 @@ class NiyetAdOlcumuTest {
         is Action.OpenSystemScreen -> "EKRAN:" + action.screen + if (action.guide) ":REHBER" else ""
         is Action.RunPlan -> "PLAN"
         Action.RequestContactsPermission -> "IZIN"
+        is DailyAction -> "GUNLUK"
     }
 
     private fun fixedName(c: VoiceCommand) = when (c) {

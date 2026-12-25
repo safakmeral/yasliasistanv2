@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="emergency_title">Acil yardım mı lazım?</string>
+    <string name="emergency_call">112\'yi ara</string>
+    <string name="emergency_note">Düğmeye basmadan kimse aranmaz.</string>
+    <string name="emergency_close">Kapat</string>
+</resources>
