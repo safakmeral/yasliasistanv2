@@ -82,6 +82,9 @@ object DailyTexts {
     fun notUnderstoodTime() = "Saati anlayamadım. \"Yarın sabah yedide alarm kur\" gibi söyleyebilirsiniz."
     fun showAlarms() = "Alarmlarınızı açıyorum."
     fun cancelAlarm() = "Alarmlarınızı açıyorum. Kapatmak istediğiniz alarmın yanındaki düğmeye dokunun."
+    fun shifted(a: DailyAction.SetAlarm) =
+        "Yeni alarmı ${time(a.hour, a.minute)} için kuruyorum. Eski alarm da duruyor; isterseniz Saat uygulamasından kapatın."
+
     fun timer(seconds: Int) = "${cap(length(seconds))} sayıyorum."
     fun confirmTimer(seconds: Int) = "${cap(length(seconds))} için zamanlayıcı kurayım mı?"
     fun askTimer() = "Kaç dakika sayayım?"
@@ -212,8 +215,9 @@ object DailyTexts {
 
     fun askWhatToTeach() = "Neyi öğretmemi istersiniz?"
     fun teach() = "Peki, birlikte yapalım."
+    fun teachStart() = "Ben göstereceğim, siz dokunun."
     fun confirmTeach() = "Bunu size adım adım göstereyim mi?"
-    fun cannotTeach() = "Bunu adım adım göstermeyi bilmiyorum. İsterseniz \"sen yap\" deyin, ben yapmayı deneyeyim."
+    fun cannotTeach() = "Bunu adım adım göstermeyi bilmiyorum. İsterseniz ne istediğinizi söyleyin, ben yapmayı deneyeyim."
 
     // --- Message text ----------------------------------------------------------------------------
 

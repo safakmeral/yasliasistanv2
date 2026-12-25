@@ -276,9 +276,10 @@ class GuideExecutorTest {
         val engine = tr.yasliasistan.core.clarify.Harness().engine
         fun action(text: String) = ((engine.clarify(tr.yasliasistan.core.decision.Command(text)) as ClarificationEngine.Result.Resolved)
             .decision as tr.yasliasistan.core.decision.Decision.Act).action as tr.yasliasistan.core.decision.Action.OpenSystemScreen
-        assertTrue(action("bana yazıların boyutunu göster").guide)
+        assertTrue(action("bana yazıların boyutunu öğret").guide)
+        assertFalse(action("bana yazıların boyutunu göster").guide) // B3: "öğret" is the word of the mode
         assertEquals(SystemScreen.TEXT_SIZE, action("yazıların boyutunu nasıl büyütürüm").screen)
-        assertTrue(action("yazıların boyutunu nasıl büyütürüm").guide)
+        assertFalse(action("yazıların boyutunu nasıl büyütürüm").guide)
         assertFalse(action("yazıları büyüt").guide)
     }
 }

@@ -71,7 +71,7 @@ internal object TimeIntents {
     private fun isSet(w: String) =
         CommandWords.isVerbOf(w, "kur", "ayarla", "koy", "ekle", "olustur", "yap", "baslat", "ac", "tut", "say", "ver") || w == "kurar" || w == "kurulsun" || w == "calsin" || w == "olsun" || w == "kurun" || w == "kurabilir" || w == "gur" || w == "kurmani" || w == "lazim" || w == "gerek" || w == "kuralim"
     private fun isOff(w: String) = CommandWords.isVerbOf(w, "kapat", "iptal", "sil", "durdur", "kaldir") || w == "iptal" || w == "kapa"
-    private fun isShow(w: String) = w.startsWith("goster") || w.startsWith("listele") || w == "neler" || w == "hangi" || w == "hangileri" || w == "bak" || w == "var" || w == "kacta" || w == "kaca" || w == "kurulu"
+    private fun isShow(w: String) = w.startsWith("goster") || w.startsWith("listele") || w == "neler" || w == "hangi" || w == "hangileri" || w == "bak" || w == "var" || w == "kacta" || w == "kaca" || w == "kurulu" || w == "gor" || w == "gorebilir"
 
     /** Words of an alarm command that are neither time nor label. */
     private fun isGlue(w: String) = Daily.isPolite(w) || isSet(w) || w in setOf("saat", "saati", "saatini", "adet", "tane", "etmek", "et", "eder", "edin", "zaman", "bana", "diye", "kalsin", "gelince", "olunca", "gore", "telefon", "telefonu", "telefona", "telefonun")

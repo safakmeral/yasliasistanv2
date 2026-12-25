@@ -21,12 +21,14 @@ class M2bFixesTest {
 
     @Test
     fun k31AndK32AreSelfMode() {
-        assertEquals(GuideCommand.SELF, GuideCommands.match("Bu nasıl yapılır, bana göster"))
+        // B3 (final plan): "nasıl" / "göster" alone no longer switch the mode; "öğret" does.
+        assertNull(GuideCommands.match("Bu nasıl yapılır, bana göster"))
+        assertEquals(GuideCommand.SELF, GuideCommands.match("Bunu bana öğret"))
         assertEquals(GuideCommand.SELF, GuideCommands.match("Ben yapayım, sen bana yol göster"))
         assertEquals(GuideCommand.SELF, GuideCommands.match("bana yol göster"))
         // Existing meanings unchanged.
         assertEquals(GuideCommand.DO_IT, GuideCommands.match("Sen yap"))
-        assertEquals(GuideCommand.SELF, GuideCommands.match("bana göster"))
+        assertNull(GuideCommands.match("bana göster"))
         // Never "sen yap" by accident, never inside a longer command.
         assertNull(GuideCommands.match("Bu nasıl yapılır, bana göster ve Ayşe'yi ara"))
         assertNull(GuideCommands.match("Kızıma yol göster"))

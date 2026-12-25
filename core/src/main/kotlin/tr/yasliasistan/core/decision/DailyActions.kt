@@ -6,6 +6,9 @@ enum class PhoneToggle { WIFI, BLUETOOTH, DARK_MODE, AIRPLANE, LOCATION, MOBILE_
 /** Accessibility global actions a user can ask for. */
 enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT }
 
+/** Lessons that need no person, number or query. */
+enum class TeachTopic { CALL, MESSAGE, WHATSAPP, WEB_SEARCH, YOUTUBE_SEARCH, MAP_SEARCH }
+
 /** Where a search or a way description is opened. */
 enum class SearchPlace { WEB, MAP, ROUTE, YOUTUBE }
 
@@ -103,8 +106,16 @@ sealed interface DailyAction : Action {
         override val spokenName get() = "112"
     }
 
-    /** "Öğret": [task] is shown step by step; the user does it (B3). */
-    data class Teach(val task: Action) : DailyAction {
-        override val spokenName get() = task.spokenName
+    /**
+     * "Öğret": shown step by step; the user does it (B3). One of: [task] = a job the assistant can do
+     * itself, [topic] = a general lesson, [goal] = the user's own words (only a route question can help).
+     */
+    data class Teach(val task: Action? = null, val topic: TeachTopic? = null, val goal: String? = null) : DailyAction {
+        init {
+            require(listOfNotNull(task, topic, goal).size == 1) { "one thing to teach" }
+        }
+
+        override val spokenName get() = task?.spokenName ?: "öğretme"
+        override fun toString() = "Teach(task=$task, topic=$topic, goal=${goal != null})"
     }
 }

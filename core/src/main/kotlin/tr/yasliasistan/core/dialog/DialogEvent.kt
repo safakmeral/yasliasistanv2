@@ -75,7 +75,13 @@ sealed interface DialogEvent {
      * The decision engine answers without an action: either a question that needs an answer
      * ([expectsAnswer], e.g. choosing between matches) or a final sentence ("Bunu henüz yapamıyorum").
      */
-    data class Replied(val requestId: Int, val text: String, val expectsAnswer: Boolean) : DialogEvent {
+    data class Replied(
+        val requestId: Int,
+        val text: String,
+        val expectsAnswer: Boolean,
+        /** false: nothing was understood, so no next command is waited for (B4; room noise must not loop). */
+        val followUp: Boolean = true,
+    ) : DialogEvent {
         override fun toString() = "Replied(requestId=$requestId, expectsAnswer=$expectsAnswer)"
     }
 
@@ -88,7 +94,12 @@ sealed interface DialogEvent {
      */
     data object TypingStarted : DialogEvent
 
-    data class ExecutionSucceeded(val requestId: Int, val doneText: String?) : DialogEvent {
+    data class ExecutionSucceeded(
+        val requestId: Int,
+        val doneText: String?,
+        /** false: a call, camera, message or lesson is on the screen; the microphone must stay closed (B4). */
+        val followUp: Boolean = true,
+    ) : DialogEvent {
         override fun toString() = "ExecutionSucceeded(requestId=$requestId)"
     }
 
@@ -102,6 +113,17 @@ sealed interface DialogEvent {
      */
     data class Explained(val token: Int, val text: String?) : DialogEvent {
         override fun toString() = "Explained(token=$token, text=${text != null})"
+    }
+
+    /** B4: live words arrive while waiting for the next command; the wait is extended. */
+    data object UserSpeaking : DialogEvent
+
+    /**
+     * B4: during a running job the user said another command the rules know for certain: the old job
+     * stops and [text] is decided. Anything else heard meanwhile is ignored.
+     */
+    data class NewCommand(val text: String) : DialogEvent {
+        override fun toString() = "NewCommand(<${text.length} chars>)"
     }
 
     /** Text-to-speech finished (or was interrupted) for the utterance with this id. */

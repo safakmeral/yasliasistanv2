@@ -25,6 +25,8 @@ class TaskStep(
     val approved: Boolean = false,
     /** false: not narrated (a one-step job whose closing sentence says the same thing). */
     val told: Boolean = true,
+    /** B3: what the user does by hand before this step's tap ("Önce saati 07.00 yapın."); guides only. */
+    val hint: String? = null,
 ) {
     override fun toString() = "TaskStep(inPackage=$inPackage, explore=$explore)"
 }

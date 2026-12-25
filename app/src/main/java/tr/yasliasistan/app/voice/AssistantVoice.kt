@@ -95,4 +95,11 @@ object AssistantVoice {
     }
 
     fun stop() = captioned.stop()
+
+    /** B4: a sentence is being said. */
+    val busy: Boolean get() = ::captioned.isInitialized && captioned.busy
+
+    fun setBeforeSpeak(action: (() -> Unit)?) {
+        if (::captioned.isInitialized) captioned.beforeSpeak = action
+    }
 }

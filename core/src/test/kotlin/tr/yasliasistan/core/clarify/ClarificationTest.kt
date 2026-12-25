@@ -175,7 +175,8 @@ class ClarificationTest {
             val action = c.takeAction(i + 1)
             assertTrue("$phrase -> $action", action is Action.OpenSystemScreen && action.screen == SystemScreen.TEXT_SIZE && !action.guide)
         }
-        listOf("yazı boyutunu büyütmeyi göster", "yazı tipi boyutunu büyütmeyi göster", "harfleri nasıl büyütürüm").forEachIndexed { i, phrase ->
+        // B3 (final plan): only "öğret" / "ben yapayım" open the teaching mode; "nasıl" and "göster" no longer do.
+        listOf("yazı boyutunu büyütmeyi öğret", "yazı tipi boyutunu büyütmeyi öğret", "harfleri büyütmeyi öğretir misin").forEachIndexed { i, phrase ->
             val c = Harness().coordinator
             c.decide(i + 1, phrase)
             val action = c.takeAction(i + 1)

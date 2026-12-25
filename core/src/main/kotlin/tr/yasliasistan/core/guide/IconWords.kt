@@ -66,6 +66,8 @@ object IconWords {
 
     /** Normalized labels / view-id words of common symbol buttons -> their spoken shape. */
     private val SHAPES: List<Pair<List<String>, String>> = listOf(
+        // Before "menu": the A15 Clock's button is "Alarm ekle" with the id menu_alarm_add.
+        listOf("alarm ekle", "kisi ekle", "yeni kisi", "yeni alarm", "add alarm", "create contact", "menu alarm add") to "artı işareti",
         listOf("diger secenekler", "daha fazla secenek", "more options", "secenekler", "overflow", "menu overflow", "action menu") to "üç nokta",
         listOf("menu", "menuyu ac", "gezinme cekmecesi", "navigation drawer", "open navigation drawer", "hamburger") to "üç çizgi",
         listOf("ara", "arama", "search", "menuitem search", "search button") to "büyüteç",

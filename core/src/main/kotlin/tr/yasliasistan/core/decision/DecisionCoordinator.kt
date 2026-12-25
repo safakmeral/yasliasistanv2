@@ -93,6 +93,16 @@ class DecisionCoordinator(
     }
 
     /**
+     * B4: [text] heard while a job runs is a command the device rules know for certain (then the old
+     * job gives way). Nothing is remembered and nothing leaves the phone.
+     */
+    @Synchronized
+    fun isCertainCommand(text: String): Boolean {
+        val act = engine.resolveByRules(Command(text))?.decision as? Decision.Act ?: return false
+        return act.certain && (act.action as? DailyAction.Teach)?.goal == null
+    }
+
+    /**
      * A new command with its G-39 context: "tekrar" reuses the last action; a command with filled-in
      * references is tried on the rules only, otherwise the user's own words go through all layers.
      */
@@ -201,7 +211,7 @@ class DecisionCoordinator(
             DialogEvent.Replied(requestId, decision.text, expectsAnswer = true)
         }
         is Decision.Say -> DialogEvent.Replied(requestId, decision.text, expectsAnswer = false)
-        Decision.CannotDo -> DialogEvent.Replied(requestId, phrases.cannotDoYet(), expectsAnswer = false)
+        Decision.CannotDo -> DialogEvent.Replied(requestId, phrases.cannotDoYet(), expectsAnswer = false, followUp = false)
     }
 
     // Other actions always carry their own sentences (Decision.Act init check).

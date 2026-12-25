@@ -35,11 +35,14 @@ class CloudRouteAsker(
     private val newMasking: () -> MaskingSession,
 ) : RouteAsker, ScreenStepAsker {
 
-    override fun route(goal: RouteGoal, device: DeviceInfo): List<String>? {
+    override fun route(goal: RouteGoal, device: DeviceInfo): List<String>? = route(goal.goalText, device)
+
+    /** B3: a goal in the user's own words; masked like every command. */
+    fun route(goalText: String, device: DeviceInfo): List<String>? {
         if (client.precheck() != null) return null
         val masking = newMasking()
         try {
-            val command = when (val m = masking.maskCommand(goal.goalText, InputSource.TYPED)) {
+            val command = when (val m = masking.maskCommand(goalText, InputSource.TYPED)) {
                 is CommandMaskResult.Blocked -> return null
                 is CommandMaskResult.Masked -> m.text
             }
@@ -62,11 +65,13 @@ class CloudRouteAsker(
         }
     }
 
-    override fun next(goal: RouteGoal, screen: ScreenSnapshot): String? {
+    override fun next(goal: RouteGoal, screen: ScreenSnapshot): String? = next(goal.goalText, screen)
+
+    fun next(goalText: String, screen: ScreenSnapshot): String? {
         if (client.precheck() != null) return null
         val masking = newMasking()
         try {
-            val command = when (val m = masking.maskCommand(goal.goalText, InputSource.TYPED)) {
+            val command = when (val m = masking.maskCommand(goalText, InputSource.TYPED)) {
                 is CommandMaskResult.Blocked -> return null
                 is CommandMaskResult.Masked -> m.text
             }

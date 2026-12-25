@@ -132,11 +132,14 @@ class SessionMetrics(
     // --- Dialog transitions ---
 
     override fun onTransition(event: DialogEvent, before: DialogState, after: DialogState) {
-        if (!before.sessionOpen && after.sessionOpen) startSession(event)
+        // B4: waiting for a next command is no session of its own; it becomes one when a command comes.
+        val wasOpen = before.sessionOpen && before != DialogState.FollowUp
+        val isOpen = after.sessionOpen && after != DialogState.FollowUp
+        if (!wasOpen && isOpen) startSession(event)
         confirmation(event, before, after)?.let {
             emit(MetricRecord(MetricKind.CONFIRMATION, wallClock(), outcome = it))
         }
-        if (before.sessionOpen && !after.sessionOpen) endSession(endOutcome(event, before))
+        if (wasOpen && !isOpen) endSession(endOutcome(event, before))
     }
 
     private fun startSession(event: DialogEvent) {

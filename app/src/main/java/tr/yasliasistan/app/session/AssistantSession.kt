@@ -13,6 +13,8 @@ import tr.yasliasistan.core.dialog.DialogEvent
 import tr.yasliasistan.core.dialog.DialogMachine
 import tr.yasliasistan.core.dialog.DialogSession
 import tr.yasliasistan.core.dialog.DialogState
+import tr.yasliasistan.core.dialog.DialogTimings
+import tr.yasliasistan.core.decision.FollowUpPolicy
 import tr.yasliasistan.core.dialog.Scheduler
 import tr.yasliasistan.core.dialog.Utterance
 import tr.yasliasistan.core.dialog.Phrase
@@ -47,6 +49,10 @@ class AssistantSession(
     private val devices: DeviceActions = DeviceActions.NONE,
     /** G-17 "neden": the G-39 layered explanation of the last answer (on the device); null = none. */
     private val explain: () -> String? = { null },
+    /** B4: wait for the next command after an answer (0 = off). */
+    followUpMs: Long = 0,
+    /** B4: a sentence is being said; null = not known, then nothing is listened for while a job runs. */
+    private val voiceBusy: (() -> Boolean)? = null,
 ) {
     private val metrics = SessionMetrics(metricsSink, clock)
 
@@ -60,7 +66,7 @@ class AssistantSession(
     @Volatile
     var taskActive: Boolean = false
         private set
-    private val dialog = DialogSession(DialogMachine(), scheduler, ::perform).also { it.observer = metrics }
+    private val dialog = DialogSession(DialogMachine(DialogTimings(followUpMs = followUpMs)), scheduler, ::perform).also { it.observer = metrics }
     private val microphone: Microphone = microphoneFactory(VoiceEvents())
 
     private val speech = SpeechTracker()
@@ -200,7 +206,7 @@ class AssistantSession(
                 cancelCommandListening()
                 microphone.stop()
             }
-            DialogEffect.ListenForCommands -> if (!typing && LISTEN_WHILE_SPEAKING) listenForCommandsSoon()
+            DialogEffect.ListenForCommands -> if (typing) Unit else if (LISTEN_WHILE_SPEAKING) listenForCommandsSoon() else listenInSilenceSoon()
             is DialogEffect.Explain -> background.run(work = explain, deliver = { send(DialogEvent.Explained(effect.token, it)) })
             DialogEffect.SlowDown -> ports.slowDown()
             // G-22: "Sen yap" steps done so far are told again from the first one.
@@ -253,7 +259,7 @@ class AssistantSession(
                 metrics.executionFinished(success = ok, error = if (ok) null else ErrorCode.DEVICE_ACTION_FAILED)
                 send(
                     when (outcome) {
-                        is DeviceResult.Done -> DialogEvent.ExecutionSucceeded(requestId, outcome.text)
+                        is DeviceResult.Done -> DialogEvent.ExecutionSucceeded(requestId, outcome.text, FollowUpPolicy.allows(taken))
                         is DeviceResult.Failed -> DialogEvent.ExecutionFailed(requestId, outcome.text)
                     },
                 )
@@ -264,7 +270,7 @@ class AssistantSession(
         val result = when {
             action != null ->
                 if (ports.launch(action.app)) {
-                    DialogEvent.ExecutionSucceeded(requestId, texts.appOpened(action.spokenName))
+                    DialogEvent.ExecutionSucceeded(requestId, texts.appOpened(action.spokenName), FollowUpPolicy.allows(action))
                 } else {
                     error = ErrorCode.APP_LAUNCH_FAILED
                     DialogEvent.ExecutionFailed(requestId, null)
@@ -287,6 +293,31 @@ class AssistantSession(
                 microphone.startCommandTurn(speech::echoReference)
             }
         }
+    }
+
+    /**
+     * B4: "dur" or a new command during a longer job. Opening the microphone silences the voice on the
+     * A15 ([LISTEN_WHILE_SPEAKING]), so it opens only in the quiet between two sentences and closes
+     * before the next one ([onBeforeSpeech]).
+     */
+    private fun listenInSilenceSoon() {
+        val busy = voiceBusy ?: return
+        commandListen?.cancel()
+        commandListen = scheduler.schedule(QUIET_LISTEN_DELAY_MS) {
+            commandListen = null
+            when {
+                closed || typing || !dialog.state.listensForCommands() -> Unit
+                busy() || stepQuestionOpen -> listenInSilenceSoon()
+                else -> microphone.startCommandTurn { "" }
+            }
+        }
+    }
+
+    /** B4: the assistant is about to say something: a microphone opened in the quiet closes first. */
+    fun onBeforeSpeech() {
+        if (closed || LISTEN_WHILE_SPEAKING || voiceBusy == null || !dialog.state.listensForCommands()) return
+        microphone.stopCommandTurn()
+        listenInSilenceSoon()
     }
 
     private fun cancelCommandListening() {
@@ -331,7 +362,7 @@ class AssistantSession(
     /** States in which a typed command or answer is useful. */
     private fun DialogState.acceptsInput() = this == DialogState.Listening ||
         this is DialogState.ReadingBack || this is DialogState.AwaitingConfirmation ||
-        this is DialogState.Replying
+        this is DialogState.Replying || this == DialogState.FollowUp
 
     private inner class VoiceEvents : VoiceInputUi {
         override fun showMic(state: MicIndicator) {
@@ -340,7 +371,18 @@ class AssistantSession(
             render()
         }
 
-        override fun onPartialHeard() = metrics.partialHeard()
+        override fun onPartialHeard() {
+            metrics.partialHeard()
+            if (dialog.state == DialogState.FollowUp) send(DialogEvent.UserSpeaking)
+        }
+
+        override fun onOtherWords(text: String) {
+            if (dialog.state !is DialogState.Working) return onNothingHeard()
+            background.run(
+                work = { decisions.isCertainCommand(text) },
+                deliver = { known -> send(if (known) DialogEvent.NewCommand(text) else DialogEvent.ListenFailed) },
+            )
+        }
 
         override fun onHeard(text: String, partialOnly: Boolean) {
             val answer = stepAnswer
@@ -414,6 +456,9 @@ class AssistantSession(
 
 /** G-26: how often the step-answer microphone reopens after silence within one question. */
 internal const val MAX_STEP_ANSWER_REOPENS = 2
+
+/** B4: quiet time before the microphone opens during a job; quick jobs end before it. */
+internal const val QUIET_LISTEN_DELAY_MS = 1_200L
 
 /** Delay before command listening opens (G-17); instant actions finish before it. */
 internal const val COMMAND_LISTEN_DELAY_MS = 400L

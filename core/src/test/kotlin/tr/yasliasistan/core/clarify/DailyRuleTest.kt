@@ -68,7 +68,7 @@ class DailyRuleTest {
         is DailyAction.ShowPhotos -> if (a.latest) "LAST_PHOTO" else "PHOTOS"
         is DailyAction.Search -> "${a.place} ${a.query}"
         DailyAction.Emergency -> "EMERGENCY"
-        is DailyAction.Teach -> "TEACH " + action(a.task)
+        is DailyAction.Teach -> "TEACH " + action(a.task!!)
         is Action.OpenApp -> "OPEN ${a.app.label}"
         is Action.CallContact -> "CALL_PERSON ${a.contact.id}"
         is Action.MessageContact -> "MESSAGE ${a.contact.id} ${if (a.channel is MessageChannel.Sms) "SMS" else "WA"} ${a.text}"

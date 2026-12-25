@@ -42,7 +42,7 @@ internal class PersonIntent(
                 // Demo (18.11.2026): photos go through WhatsApp only.
                 photo -> PersonIntent(
                     Kind.PHOTO,
-                    personWords(tokens).filterNot { CommandWords.isSendStem(it) || CommandWords.isGuideWord(it) || it == "ben" },
+                    personWords(tokens).filterNot { CommandWords.isSendStem(it) || CommandWords.isGuideWord(it) || it == "ben" || it == "nasil" || it.startsWith("goster") },
                     ChannelRequest.WHATSAPP,
                     guide = tokens.any(CommandWords::isGuideWord),
                 )

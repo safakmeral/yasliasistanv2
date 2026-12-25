@@ -139,6 +139,81 @@ class VoiceCommandSessionTest {
         assertTrue(ports.last.confirmVisible)
     }
 
+    // --- B4: follow-up listening and the quiet microphone during a job ---
+
+    /** A session as on the phone: nothing is listened for while the assistant speaks. */
+    private inner class Quiet {
+        var busy = false
+        var running: ((DeviceResult) -> Unit)? = null
+        val torch = tr.yasliasistan.core.decision.DailyAction.Torch(true)
+        val rule = tr.yasliasistan.core.decision.Rule { c ->
+            if ("fener" !in c.normalized) null else tr.yasliasistan.core.decision.Decision.Act(torch, true, "Açayım mı?", "Feneri açıyorum.")
+        }
+        val session = AssistantSession(
+            scheduler = timers,
+            decisions = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(rule, OpenAppRule { listOf(settings, maps) }))), Phrases),
+            background = background,
+            speaker = speaker,
+            texts = Texts,
+            ports = ports,
+            microphoneFactory = { ui -> VoiceInputCoordinator(engine, { true }, ui).also { it.prepare() } },
+            clock = { 0L },
+            devices = object : DeviceActions {
+                override fun run(action: tr.yasliasistan.core.decision.Action): DeviceResult = DeviceResult.Failed(null)
+                override fun runAsync(action: tr.yasliasistan.core.decision.Action, done: (DeviceResult) -> Unit) { running = done }
+            },
+            followUpMs = 8_000,
+            voiceBusy = { busy },
+        )
+        init { LISTEN_WHILE_SPEAKING = false }
+    }
+
+    @Test
+    fun afterTheAnswerTheNextCommandNeedsNoTap() {
+        val q = Quiet()
+        q.session.onBubbleTapped()
+        say("feneri aç")
+        q.running!!(DeviceResult.Done("Fener yanıyor."))
+        assertEquals("closed while speaking", 1, engine.starts)
+        speaker.finishAll()
+        assertEquals("open again", 2, engine.starts)
+        engine.listener!!.onListening()
+        assertTrue(ports.last.listening && ports.last.sessionActive)
+        engine.finish(SpeechOutcome.Heard("ayarları aç"))
+        assertEquals(listOf(settings), ports.launched)
+        speaker.finishAll()
+        timers.fire(8_000)
+        assertFalse(ports.last.sessionActive)
+        assertFalse(ports.last.listening)
+        assertEquals("closes without a word", "Ayarlar açıldı.", speaker.said.last())
+    }
+
+    @Test
+    fun aNewCommandDuringAJobReplacesItAndOtherTalkDoesNot() {
+        val q = Quiet()
+        q.session.onBubbleTapped()
+        say("feneri aç")
+        q.busy = true
+        timers.fire(QUIET_LISTEN_DELAY_MS)
+        assertEquals("not while the assistant speaks", 1, engine.starts)
+        q.busy = false
+        timers.fire(QUIET_LISTEN_DELAY_MS)
+        assertEquals(2, engine.starts)
+        q.session.onBeforeSpeech() // a step is about to be told
+        assertFalse(ports.last.listening)
+        timers.fire(QUIET_LISTEN_DELAY_MS)
+        assertEquals(3, engine.starts)
+        say("bugün pazara gittim domates aldım")
+        assertTrue(ports.launched.isEmpty())
+        timers.fire(QUIET_LISTEN_DELAY_MS)
+        say("ayarları aç")
+        assertEquals(listOf(settings), ports.launched)
+        assertTrue("the old job was stopped", ports.actionStops > 0)
+        val said = speaker.said.toList()
+        q.running!!(DeviceResult.Done("Fener yanıyor.")) // late result of the old job
+        assertEquals(said, speaker.said)
+    }
+
     // --- Fakes ---
 
     private class FakeEngine : SpeechEngine {
@@ -171,6 +246,12 @@ class VoiceCommandSessionTest {
         override fun speak(utteranceId: Int, text: String) {
             said += text
             queue += utteranceId
+        }
+
+        fun finishAll() {
+            val all = queue.toList()
+            queue.clear()
+            all.forEach { listener?.onSpeechDone(it) }
         }
 
         fun startPlaying() = queue.lastOrNull()?.let { listener?.onSpeechStarted(it) }
@@ -225,8 +306,10 @@ class VoiceCommandSessionTest {
         }
 
         /** Fires only the G-17 command-listening delay (dialog progress timers stay pending). */
-        fun fireAll() {
-            val due = pending.filter { it.first == COMMAND_LISTEN_DELAY_MS }
+        fun fireAll() = fire(COMMAND_LISTEN_DELAY_MS)
+
+        fun fire(delayMs: Long) {
+            val due = pending.filter { it.first == delayMs }
             pending.removeAll(due)
             due.forEach { it.second() }
         }

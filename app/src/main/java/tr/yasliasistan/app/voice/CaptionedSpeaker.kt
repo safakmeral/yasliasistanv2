@@ -16,6 +16,13 @@ class CaptionedSpeaker(
 ) : Speaker {
 
     private var outer: Speaker.Listener? = null
+
+    /** B4: called before any sentence starts, so a microphone opened meanwhile closes first. */
+    var beforeSpeak: (() -> Unit)? = null
+
+    /** A sentence is being said or waits to be said. */
+    val busy: Boolean get() = queue.isNotEmpty()
+
     private val queue = ArrayDeque<Pair<Int, String>>()
 
     /** UD-3: called once when a sentence's speech is over (done, interrupted or stopped). */
@@ -59,6 +66,7 @@ class CaptionedSpeaker(
 
     override fun speak(utteranceId: Int, text: String) {
         timer.cancel()
+        beforeSpeak?.invoke()
         queue += utteranceId to text
         if (queue.size == 1) show(text)
         inner.speak(utteranceId, text)

@@ -56,6 +56,8 @@ class GuideExecutor(
      * Called on the guide's worker thread; at most [MAX_MODEL_ASKS] times, once per page.
      */
     private val stepAsker: ((ScreenSnapshot) -> String?)? = null,
+    /** B3: said at the end instead of the congratulations when the user had nothing to do. */
+    private val alreadyLine: String? = null,
     /** U-4: the goal's control is on the screen; [taken] = route labels really tapped (null = search used). */
     private val onGoal: (taken: List<String>?) -> Unit = {},
 ) {
@@ -148,6 +150,11 @@ class GuideExecutor(
     private val taken = ArrayList<String>()
     private var goalReported = false
 
+    /** B3: the user really did a step of the task; steps whose hint was said. */
+    private var didSomething = false
+    private val hinted = HashSet<Int>()
+    private val ringed = HashSet<Int>()
+
     /** A new screen read (the guide polls while it runs). */
     fun onScreen(screen: ScreenSnapshot, now: Long): GuideOutput {
         if (ended) return GuideOutput(ended = true)
@@ -171,6 +178,7 @@ class GuideExecutor(
             // step of its own: the screen tells what comes next.
             if (cue.key.kind in NOT_STEPS) return after?.let { onScreen(it, now) } ?: GuideOutput()
             val step = cue.key.step
+            didSomething = true
             index = maxOf(index, step + 1)
             if (after != null) confirmedOn[step] = page(after)
             return after?.let { onScreen(it, now) } ?: GuideOutput()
@@ -225,6 +233,7 @@ class GuideExecutor(
             if (d == page) return Cue(Key("detour", index), texts.wrongPage())
             detour = null
         }
+        (steps.getOrNull(index)?.planner as? QuickTile)?.let { t -> return tile(t, screen, page) }
         val front = screen.frontPackage()
         // U-5 (device finding, A15): a Settings sub-page opens in a new window; in between no app
         // window is on the screen. Nothing is judged there (it is not "Settings was left").
@@ -295,7 +304,23 @@ class GuideExecutor(
                 // U-5: an item half under a floating bar (the A15 Settings search box, a pinned title)
                 // is not ringed there: first the list is moved so the user sees it whole.
                 GuideGeometry.hiddenUnder(raw.target.bounds, raw.target.windowId, screen, size(screen).second)?.let { return scroll(it, screen) }
-                return target(raw, screen, label = (step.planner as? LabelTap)?.let { step.name })
+                return target(raw, screen, label = (step.planner as? LabelTap)?.let { step.name }, name = step.name?.takeIf { step.planner is StateStep })
+            }
+            // Device finding (A15 Clock tabs): some buttons report no click; one that was ringed and is no
+            // longer a button of this page was used. Only where nothing is scrolled, so it cannot just be out of view.
+            // A tab that is open already is not a button either.
+            if (inApp && raw == null && step.explore == null && step.hint == null && step.planner is LabelTap &&
+                (index in ringed || screen.elements.any(step.planner::matches))
+            ) {
+                if (index in ringed) didSomething = true
+                confirmedOn[index] = page
+                index++
+                return@repeat
+            }
+            // The user first sets something by hand; the button to press may not even be ready yet.
+            if (inApp && step.hint != null && reachedStep(index, screen)) {
+                hinted += index
+                return Cue(Key("hint", index), step.hint)
             }
             if (inApp && step.explore != null && !LauncherView.isLauncher(front)) {
                 startSearch(step, page, now, screen)?.let { return it }
@@ -322,8 +347,15 @@ class GuideExecutor(
      * title shows it was opened), or an earlier step whose element is here again (the user went back).
      */
     private fun locate(screen: ScreenSnapshot, page: Int) {
+        // B3: the current step says it is done (the last step, or a switch in the wanted state).
+        if (steps.getOrNull(index)?.planner?.plan(screen) == ScreenAction.Done) return
         for (j in steps.indices.reversed()) {
             if (j < index) break
+            val step = steps[j]
+            if (step.planner is StateStep && GuideRecipes.samePlace(screen.frontPackage(), step.inPackage) && step.planner.plan(screen) == ScreenAction.Done) {
+                index = j
+                return
+            }
             if (arrived(j, screen)) {
                 passed(index, j + 1)
                 index = j + 1
@@ -367,9 +399,33 @@ class GuideExecutor(
         return screen.elements.any { e -> !e.clickable && tap.matches(e) && (e.heading || e.bounds.top < top) }
     }
 
+    /** The step before [j] is behind the user: its button is no longer on the screen. */
+    private fun reachedStep(j: Int, screen: ScreenSnapshot): Boolean = j == 0 || confirmedOn[j - 1] != null || targetOf(j - 1, screen) == null
+
+    /**
+     * Newer phones (One UI on the A15, HyperOS, Android 16) split the panel: a pull on the left shows
+     * the notifications, on the right the quick settings with the gear. The right side serves both kinds.
+     */
+    private fun shadeSwipe(w: Int, h: Int) = Swipe(Point(w * 85 / 100, h * 2 / 100), Point(w * 85 / 100, h * 45 / 100))
+
+    /** B3: a quick-settings tile: the panel is pulled down first, then the tile is ringed. */
+    private fun tile(t: QuickTile, screen: ScreenSnapshot, page: Int): Cue {
+        when (val a = t.plan(screen)) {
+            ScreenAction.Done -> return finish()
+            is ScreenAction.Tap -> if (confirmedOn[index] != page) return target(a, screen, name = steps[index].name)
+            else -> Unit
+        }
+        val (w, h) = size(screen)
+        val open = GuideRecipes.shadeOpen(screen)
+        return Cue(
+            Key(SHADE, index), texts.pullShade(open),
+            swipe = shadeSwipe(w, h), page = if (open) 2 else 3,
+        )
+    }
+
     // --- Cues ------------------------------------------------------------------------------------
 
-    private fun target(action: ScreenAction.Targeted, screen: ScreenSnapshot, kind: String = "target", label: String? = null): Cue {
+    private fun target(action: ScreenAction.Targeted, screen: ScreenSnapshot, kind: String = "target", label: String? = null, name: String? = null): Cue {
         val e = screen.element(action.target.id) ?: screen.elements.firstOrNull { it.bounds == action.target.bounds }
         // U-5 (device finding): a list still gliding after the user's swipe gives a place that is
         // gone a moment later; the ring waits until the item stood still for one read.
@@ -380,7 +436,8 @@ class GuideExecutor(
         val (w, h) = size(screen)
         // U-5: a route item ("Yazı tipi ve boyutu") is a menu name the route looked for, not personal
         // text: it is said even when the list-text rule (at most three words) would keep it quiet.
-        val words = e?.let { IconWords.of(it, w, h) }
+        // B3: a switch is called by what it switches ("Konum"), not by its state ("Açık").
+        val words = name?.let(IconWords.Words::Named) ?: e?.let { IconWords.of(it, w, h) }
             ?.let { if (it == IconWords.Words.Unnamed && label != null) routeName(e) ?: it else it }
             ?: IconWords.Words.Unnamed
         val sentence = when (action) {
@@ -400,7 +457,11 @@ class GuideExecutor(
         }
         // U-5: the route keeps the name the phone really shows (saved for next time).
         val shownLabel = label?.let { e?.label?.substringBefore(',')?.trim()?.takeIf(String::isNotEmpty) ?: it }
-        return Cue(Key(kind, index), sentence, ring = e?.bounds ?: action.target.bounds, target = e, label = shownLabel)
+        // The panel does not always report the tap on a tile; once it was shown, a reached state is the user's work.
+        if (steps.getOrNull(index)?.planner is StateStep) didSomething = true
+        if (kind == "target") ringed += index
+        val hint = steps.getOrNull(index)?.hint?.takeIf { kind == "target" && index !in hinted }
+        return Cue(Key(kind, index), if (hint != null) "$hint $sentence" else sentence, ring = e?.bounds ?: action.target.bounds, target = e, label = shownLabel)
     }
 
     /**
@@ -417,7 +478,7 @@ class GuideExecutor(
         if (giveUp && now - since > SHADE_GIVE_UP_MS) return null
         val (w, h) = size(screen)
         val open = GuideRecipes.shadeOpen(screen)
-        val swipe = Swipe(Point(w / 2, h * 2 / 100), Point(w / 2, h * 40 / 100))
+        val swipe = shadeSwipe(w, h)
         return Cue(Key(SHADE, step), texts.pullShade(open), swipe = swipe, page = if (open) 2 else 3)
     }
 
@@ -586,7 +647,8 @@ class GuideExecutor(
         return Cue(Key("scroll", index), texts.scroll(direction), swipe = swipe)
     }
 
-    private fun finish() = Cue(Key("done", index), texts.done(finalLine), ends = true)
+    private fun finish() =
+        Cue(Key("done", index), if (alreadyLine != null && !didSomething) alreadyLine else texts.done(finalLine), ends = true)
 
     private fun present(cue: Cue, screen: ScreenSnapshot, now: Long): GuideOutput {
         if (cue.ends) {

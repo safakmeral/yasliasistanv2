@@ -66,6 +66,10 @@ class ConversationContext(
             SafeLog.event(TAG, "repeat found=${last != null}")
             return Prepared.Ready(last ?: Decision.Say(phrases.nothingRecent()), Reason.Repeat)
         }
+        AlarmShift.of(command, memory.lastExecuted()?.action)?.let {
+            SafeLog.event(TAG, "alarm shifted")
+            return Prepared.Ready(it, Reason.Direct)
+        }
         val rewrite = References.rewrite(command, focus::current, memory.lastContact(), memory.lastApp())
         if (rewrite != null) {
             SafeLog.event(TAG, "reference=${rewrite.reason.code}")

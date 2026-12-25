@@ -37,6 +37,9 @@ interface Microphone {
      */
     fun startCommandTurn(spokenText: () -> String): Boolean = false
 
+    /** Closes a running [startCommandTurn] without an outcome (the assistant is about to speak). */
+    fun stopCommandTurn() = Unit
+
     /**
      * G-26: listens once for the spoken answer to a "Sen yap" step question, after the question has
      * been said. The text comes back through [VoiceInputUi.onHeard], silence or any problem through
@@ -109,6 +112,10 @@ class VoiceInputCoordinator(
         bargeIn = turn
         openMicrophone(ListenConfig(duringSpeech = true), turn)
         return true
+    }
+
+    override fun stopCommandTurn() {
+        if (bargeIn?.commandsOnly == true) dropBargeInTurn()
     }
 
     override fun startAnswerTurn(): Boolean {
@@ -256,6 +263,8 @@ class VoiceInputCoordinator(
                 if (userText != null && VoiceCommands.match(userText) != null) {
                     SafeLog.event(TAG, "command turn: command heard")
                     ui.onHeard(userText, outcome.partialOnly)
+                } else if (userText != null && !outcome.partialOnly) {
+                    ui.onOtherWords(userText) // B4: maybe a new command; the session decides
                 } else {
                     ui.onNothingHeard() // not a command (or own voice): the dialog listens again
                 }
@@ -379,6 +388,9 @@ interface VoiceInputUi {
 
     /** Silence or noise: no command (NFG-18). */
     fun onNothingHeard()
+
+    /** B4: words that are no fixed command, heard while a job runs. */
+    fun onOtherWords(text: String) = onNothingHeard()
 
     /** G-16: the user talked while the assistant spoke; cut the speech now (FG-14). */
     fun onUserInterrupted() = Unit

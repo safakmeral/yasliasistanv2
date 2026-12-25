@@ -35,7 +35,10 @@ sealed interface DialogState {
     data class Working(val requestId: Int) : DialogState
 
     /** Speaking the closing sentence (done, cancelled, failed); session already ended. */
-    data class Done(val utteranceId: Int) : DialogState {
+    data class Done(val utteranceId: Int, val followUp: Boolean = false) : DialogState {
         override val sessionOpen get() = false
     }
+
+    /** B4: after a finished job the microphone stays open a little for the next command. */
+    data object FollowUp : DialogState
 }

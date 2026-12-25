@@ -45,9 +45,9 @@ internal object CommandWords {
 
     fun isPhotoFiller(token: String) = token in photoFillers
 
-    /** "Ben yapayım" mode words: "göster", "nasıl", "öğret", "ben yapayım/basayım", "yol göster". */
+    /** "Öğret" mode words (B3): "öğret", "ben yapayım/basayım". "Nasıl" and "göster" alone do not start it. */
     fun isGuideWord(token: String) =
-        token.startsWith("goster") || token == "nasil" || token.startsWith("ogret") ||
+        (token.startsWith("ogret") && !token.startsWith("ogretmen")) ||
             token == "yapayim" || token == "basayim" || token == "kendim"
 
     /** Send verbs also in passive/question forms ("gönderilir", "gönderebilirim"). */

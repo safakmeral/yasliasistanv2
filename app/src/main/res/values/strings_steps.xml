@@ -123,8 +123,8 @@
     <string name="guide_final_text_size">Çubuğu sağa çekerseniz yazılar büyür.</string>
     <string name="guide_final_brightness">Ekran ayarlarındasınız. Parlaklık çubuğunu sağa çekerseniz ekran aydınlanır.</string>
     <!-- U-4: Settings from the notification panel, the slider as the last step, the Settings search. -->
-    <string name="guide_pull_shade">Parmağınızı ekranın en üstünden aşağı çekin; ok gösteriyor.</string>
-    <string name="guide_pull_shade_again">Biraz daha aşağı çekin.</string>
+    <string name="guide_pull_shade">Parmağınızı ekranın sağ üst köşesinden aşağı çekin; ok gösteriyor.</string>
+    <string name="guide_pull_shade_again">Sağ üst köşeden bir kez daha aşağı çekin.</string>
     <string name="guide_tap_gear">Sarı halkadaki dişliye dokunun.</string>
     <string name="guide_slide_text">Çubuğu sağa kaydırın; yazılar büyür.</string>
     <string name="guide_slide_brightness">Parlaklık çubuğu sarı halkada. Çubuğu sağa kaydırırsanız ekran aydınlanır.</string>

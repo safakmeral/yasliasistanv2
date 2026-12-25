@@ -72,6 +72,17 @@ object VoiceCommands {
      */
     private val stopSoundAlikes = setOf("buz", "duz")
 
+    private val farewells = setOf(
+        "tesekkurler", "tesekkur", "tesekkur ederim", "cok tesekkurler", "cok tesekkur ederim", "sag ol", "sagol", "sag olun", "sagolun",
+        "cok sagol", "cok sag ol", "eyvallah", "tamam", "tamam bu kadar", "bu kadar", "hepsi bu", "hepsi bu kadar", "tamam tesekkurler",
+        "tamam tesekkur ederim", "tamam sag ol", "tamam sagol", "yok", "yok sagol", "yok sag ol", "yok tesekkurler", "yok bu kadar",
+        "baska yok", "hayir", "hayir tesekkurler", "hayir tesekkur ederim", "gerek yok", "istemiyorum", "kapat", "gorusuruz", "allah razi olsun",
+    )
+
+    /** B4: "teşekkürler", "tamam bu kadar": the user needs nothing more. Whole utterance only. */
+    fun isFarewell(text: String): Boolean =
+        TurkishText.tokens(text).filterNot { it in setOf("lutfen", "simdilik", "artik", "canim", "yavrum", "evladim", "kizim", "oglum") }.joinToString(" ") in farewells
+
     fun match(text: String): VoiceCommand? {
         val all = TurkishText.tokens(text)
         if (all.size == 1 && all[0] in stopSoundAlikes) return VoiceCommand.STOP

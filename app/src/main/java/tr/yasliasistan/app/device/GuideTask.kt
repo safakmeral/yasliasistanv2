@@ -69,6 +69,10 @@ internal object GuideTask {
         val key: String? = null,
         /** G-42: the Settings screen this guide leads to; "sen yap" hands the rest to the task runner (FG-39). */
         val screen: SystemScreen? = null,
+        /** B3: said when nothing was left to do ("Bluetooth zaten açık."). */
+        val already: String? = null,
+        /** B3: the same job done by the assistant, for "sen yap" during the lesson; null = none. */
+        val action: tr.yasliasistan.core.decision.Action? = null,
     )
 
     fun start(context: Context, steps: List<TaskStep>, finalLine: String?, key: String? = null, screen: SystemScreen? = null) =
@@ -93,6 +97,12 @@ internal object GuideTask {
     var handoverScreen: SystemScreen? = null
         private set
 
+    /** B3: the job of the lesson a "sen yap" just ended (taken once), or null. */
+    @Volatile
+    private var handoverAction: tr.yasliasistan.core.decision.Action? = null
+
+    fun takeHandoverAction() = handoverAction.also { handoverAction = null }
+
     /** The user tapped the bubble and is talking: the guide keeps quiet until then (FG-39, FG-37). */
     @Volatile
     private var pausedUntil = 0L
@@ -100,7 +110,13 @@ internal object GuideTask {
     @Volatile
     private var helpPending = false
 
-    private class Running(val steps: List<TaskStep>, val executor: GuideExecutor, val texts: LeveledGuideTexts, val key: String?) {
+    private class Running(
+        val steps: List<TaskStep>,
+        val executor: GuideExecutor,
+        val texts: LeveledGuideTexts,
+        val key: String?,
+        val action: tr.yasliasistan.core.decision.Action?,
+    ) {
         @Volatile
         var helped = false
     }
@@ -135,6 +151,8 @@ internal object GuideTask {
                     // FG-39: the steps the user has not done yet; the slider stays the user's own move.
                     handover = ModeSwitch.remaining(r.steps, r.executor.index) { it.planner !is SliderAdjust }
                     handoverScreen = s
+                } else {
+                    handoverAction = r?.action
                 }
                 stop()
                 null
@@ -189,12 +207,13 @@ internal object GuideTask {
                 map = GuideMemory.launcherMap(),
                 searchWords = s.searchWords,
                 stepAsker = s.stepAsker,
+                alreadyLine = s.already,
                 onGoal = s.onGoal,
                 // U-5 (user report "too much talking"): a step is said once and reminded once at most.
                 guard = tr.yasliasistan.core.guide.GuideLoopGuard(maxShows = 2, repeatMs = 40_000L),
             )
             if (!active) return@Thread
-            val r = Running(s.steps, executor, texts, s.key)
+            val r = Running(s.steps, executor, texts, s.key, s.action)
             running = r
             screen = s.screen
             run(reader, r, finished, res)

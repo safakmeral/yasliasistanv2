@@ -127,7 +127,7 @@ class RiskClassifier : RiskAssessor {
             else -> low()
         }
         // Showing how changes nothing: the user does every step.
-        is DailyAction.Teach -> low()
+        is DailyAction.Teach -> (action.task as? Action.OpenApp)?.let { if (BankBlock.isBlocked(it.app.packageName, it.app.label)) high(RiskReason.BANK_APP) else null } ?: low()
         is DailyAction.SetAlarm, DailyAction.ShowAlarms, is DailyAction.StartTimer, is DailyAction.Torch, is DailyAction.Silence,
         is DailyAction.SetVolumeLevel, is DailyAction.AddContact, DailyAction.ShowCalls, is DailyAction.Move, is DailyAction.OpenCamera,
         is DailyAction.ShowPhotos, is DailyAction.Search, DailyAction.Emergency,

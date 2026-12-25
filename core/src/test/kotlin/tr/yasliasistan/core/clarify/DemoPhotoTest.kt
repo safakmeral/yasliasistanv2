@@ -30,11 +30,12 @@ class DemoPhotoTest {
 
     @Test
     fun guideWordsChooseBenYapayim() {
+        // B3 (final plan): "nasıl" and "göster" alone no longer open this mode, "öğret" does.
         listOf(
-            "Şafak'a fotoğraf göndermeyi göster",
-            "şafağa nasıl fotoğraf gönderilir",
+            "Şafak'a fotoğraf göndermeyi öğret",
+            "şafağa nasıl fotoğraf gönderilir öğret",
             "bana şafağa fotoğraf göndermeyi öğret",
-            "şafağa fotoğrafı ben göndereyim göster",
+            "şafağa fotoğraf göndermeyi ben yapayım",
             "bana WhatsApp'tan Şafak'a fotoğraf atmayı öğret",
         ).forEachIndexed { i, spoken ->
             val h = Harness(contacts = People.all + safak, apps = listOf(Apps.settings, Apps.whatsapp))

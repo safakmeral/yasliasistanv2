@@ -5,6 +5,15 @@ package tr.yasliasistan.core
  * Changing a value here changes the behaviour everywhere; keep the V-xx reference next to it.
  */
 object Defaults {
+    /**
+     * After an answer the assistant keeps listening this long for the next command (final plan, B4),
+     * only in a session the user started by voice; silence closes it without a word.
+     */
+    const val FOLLOW_UP_MS = 8_000L
+
+    /** Once the user is heard talking in that time, the turn may take this long. */
+    const val FOLLOW_UP_SPEAKING_MS = 12_000L
+
     /** V-07, V-12: how long a confirmation question waits; silence after this means "no". */
     const val CONFIRM_TIMEOUT_MS: Long = 10_000
 

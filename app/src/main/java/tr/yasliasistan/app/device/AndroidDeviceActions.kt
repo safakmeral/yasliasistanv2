@@ -55,6 +55,7 @@ class AndroidDeviceActions(
     private val switches = SwitchTask(this.context)
     private val sliders = SliderTask(this.context)
     private val press = ApprovedPressTask(this.context)
+    private val lessons = TeachTask(this.context) { CloudRouteAsker(AppCloud.client, masking) }
 
     override fun run(action: Action): DeviceResult = when (action) {
         is DailyAction -> daily.run(action)
@@ -96,6 +97,7 @@ class AndroidDeviceActions(
                 is DeviceResult.Done -> done(direct)
                 is DeviceResult.Failed -> SoundModeTask(context).run(action.on, done)
             }
+            is DailyAction.Teach -> lessons.run(action, done)
             is DailyAction.SetSwitch -> switches.run(action, done)
             is DailyAction.CallNumber -> press.call(action.number, done)
             is Action.CallContact -> {

@@ -134,10 +134,12 @@ object GuideCommands {
             "sen yap", "siz yapin", "sen yapar misin", "siz yapar misiniz", "sen hallet", "sen yapiver",
         ),
         GuideCommand.SELF to listOf(
-            "ben yapayim", "ben yaparim", "kendim yapayim", "kendim yaparim", "ben yapacagim", "bana goster",
+            "ben yapayim", "ben yaparim", "kendim yapayim", "kendim yaparim", "ben yapacagim",
             "ben yapayim sen goster",
-            // M-2b (k31, k32): "Bu nasıl yapılır, bana göster", "Ben yapayım, sen bana yol göster".
-            "bu nasil yapilir bana goster", "nasil yapilir bana goster", "nasil yapilir goster",
+            // B3: "öğret" is the word of this mode; "göster" and "nasıl" alone are not (a normal question).
+            "ogret", "bana ogret", "bunu ogret", "bunu bana ogret", "ogretir misin", "bana ogretir misin", "bunu ogretir misin",
+            "bana bunu ogret", "bana bunu ogretir misin", "ogretin", "ogretir misiniz", "bana ogretir misiniz",
+            // M-2b (k32): "Ben yapayım, sen bana yol göster".
             "ben yapayim sen bana yol goster", "ben yapayim bana yol goster", "ben yapayim yol goster",
             "sen bana yol goster", "bana yol goster", "yol goster",
         ),

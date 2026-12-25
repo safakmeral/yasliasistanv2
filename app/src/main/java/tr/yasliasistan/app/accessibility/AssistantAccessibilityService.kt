@@ -34,6 +34,7 @@ import tr.yasliasistan.app.typing.TypedCommands
 import tr.yasliasistan.app.voice.AssistantVoice
 import tr.yasliasistan.app.device.AndroidPhoneFacts
 import tr.yasliasistan.core.clarify.DailyRule
+import tr.yasliasistan.core.clarify.TeachRule
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.decision.DecisionEngine
 import tr.yasliasistan.core.decision.InstalledApp
@@ -215,7 +216,9 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         // G-37: clarification rules (contacts, messaging apps, settings) first, then "open app".
         val clarify = ClarificationEngine(ContactFinder(contacts), apps, ClarifyResourceTexts(this), askText = true)
         // G-42 (FG-39): "sen yap" right after it ended a Settings guide does the rest first.
-        val rules = RuleLayer(listOf(Rule(::guideHandover), DailyRule(AndroidPhoneFacts(this), apps), ClarificationRule(clarify), OpenAppRule(apps)))
+        val jobs = listOf(DailyRule(AndroidPhoneFacts(this), apps), ClarificationRule(clarify), OpenAppRule(apps))
+        // B3: "öğret" reads the job with the same rules and shows it instead.
+        val rules = RuleLayer(listOf(Rule(::guideHandover), TeachRule(jobs)) + jobs)
         // G-39 context, shared with the fixed "neden" command of G-17.
         val conversation = ConversationContext(texts)
         // G-38: language model last (NFG-24); silent like before when no proxy or no consent (no call).
@@ -240,7 +243,9 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             metricsSink = AppMetrics.store, // G-18: numbers and codes only, kept on the device
             devices = AndroidDeviceActions(this, plans = ::runPlan, masking = { MaskingSession(contacts.book().maskingIndex) }),
             explain = conversation::explain,
-        )
+            followUpMs = Defaults.FOLLOW_UP_MS,
+            voiceBusy = AssistantVoice::busy,
+        ).also { AssistantVoice.setBeforeSpeak(it::onBeforeSpeech) }
     }
 
     /**
@@ -274,8 +279,16 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
      * Low-risk action); the task runner takes only the steps the user had not done yet.
      */
     private fun guideHandover(command: Command): Decision? {
-        val screen = tr.yasliasistan.app.device.GuideTask.handoverScreen ?: return null
         if (GuideCommands.match(command.raw) != GuideCommand.DO_IT) return null
+        val screen = tr.yasliasistan.app.device.GuideTask.handoverScreen
+            ?: return tr.yasliasistan.app.device.GuideTask.takeHandoverAction()?.let { job ->
+                Decision.Act(
+                    job,
+                    certain = true,
+                    readback = getString(tr.yasliasistan.app.R.string.guide_handover_readback),
+                    announcement = getString(tr.yasliasistan.app.R.string.guide_handover_announcement),
+                )
+            }
         return Decision.Act(
             Action.OpenSystemScreen(screen, raise = null, guide = false),
             certain = true,
@@ -428,6 +441,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         screenActions = null
         touchTrace?.release()
         touchTrace = null
+        AssistantVoice.setBeforeSpeak(null)
         session?.close()
         session = null
         planLayer = null
