@@ -12,6 +12,7 @@ import tr.yasliasistan.app.voice.AssistantVoice
 import tr.yasliasistan.core.action.HandOverReason
 import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.TaskStep
+import tr.yasliasistan.core.action.isBlank
 import tr.yasliasistan.core.guide.AppIconSearch.Move
 import tr.yasliasistan.core.guide.FolderPlace
 import tr.yasliasistan.core.guide.FolderStore
@@ -251,6 +252,7 @@ internal object GuideTask {
         // (the user may still be scrolling); until then no ring, and the screen is read again soon.
         var pendingRing: Bounds? = null
         var pendingSince = 0L
+        var waited = 0
         lastSwipe = null
         try {
             while (active && SystemClock.elapsedRealtime() - started < MAX_MS) {
@@ -261,7 +263,7 @@ internal object GuideTask {
                 var out: GuideOutput = if (tap != null) {
                     Thread.sleep(SETTLE_MS) // let the tapped page open before it is read
                     taps.clear() // a double tap counts once
-                    seen = reader.snapshot()
+                    seen = opened(reader)
                     executor.onTap(tap, seen, SystemClock.elapsedRealtime())
                 } else if (asked) {
                     // FG-37: "yardım": the step in full, with the ring, right after the short "Gösteriyorum".
@@ -274,6 +276,16 @@ internal object GuideTask {
                     executor.help(seen, SystemClock.elapsedRealtime())
                 } else {
                     seen = reader.snapshot() ?: continue
+                    // Tapped while the screen was being read: the tap is judged first, against the ring it met.
+                    // A new page while a ring was shown is mostly the result of a tap whose event comes a
+                    // moment later: it is waited for shortly, so a wrong tap is not taken for a moved list.
+                    if (taps.isNotEmpty()) continue
+                    if (executor.leftRingedPage(seen) && waited < TAP_WAITS) {
+                        waited++
+                        settling = true
+                        continue
+                    }
+                    waited = 0
                     executor.onScreen(seen, SystemClock.elapsedRealtime())
                 }
                 val at = SystemClock.elapsedRealtime()
@@ -343,6 +355,17 @@ internal object GuideTask {
         return out.ring
     }
 
+    /** The page after a tap; a page still empty while it opens cannot tell a right tap from a wrong one. */
+    private fun opened(reader: ScreenReader): ScreenSnapshot? {
+        var s = reader.snapshot()
+        var tries = 0
+        while (s != null && s.isBlank() && tries++ < OPEN_READS) {
+            Thread.sleep(SETTLE_POLL_MS)
+            s = reader.snapshot()
+        }
+        return s
+    }
+
     private fun say(text: String) = main.post { AssistantVoice.sayNow(text) }
 
     /** The guide arrow on the screen now (guide thread only). */
@@ -357,7 +380,13 @@ internal object GuideTask {
     private const val TAG = "Guide"
     private const val POLL_MS = 600L
     private const val SETTLE_POLL_MS = 300L
+
+    /** Reads of a page that is still empty after a tap (about a second). */
+    private const val OPEN_READS = 4
     private const val SETTLE_MS = 450L
+
+    /** Short reads a page change waits for the tap event that caused it (device: up to 0.4 s late). */
+    private const val TAP_WAITS = 2
     private const val RING_STABLE_MS = 250L
     private const val MAX_MS = 5 * 60_000L
     private const val PAUSE_MS = 12_000L

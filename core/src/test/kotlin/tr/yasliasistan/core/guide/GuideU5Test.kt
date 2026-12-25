@@ -10,6 +10,7 @@ import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.core.guide.GuideFixtures.el
 import tr.yasliasistan.core.guide.GuideFixtures.screen
+import tr.yasliasistan.core.action.isBlank
 import tr.yasliasistan.core.screen.Bounds
 import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.LabelSource
@@ -93,6 +94,8 @@ class GuideU5Test {
         assertFalse("one word is exact", LabelTap(listOf("Ekran")).matches(row("Ekran modu", 0)))
         assertFalse("one shared word is not enough", LabelTap(listOf("Ekran modu")).matches(row("Ekran zaman aşımı", 0)))
         assertFalse("another first word", LabelTap(listOf("Kalın yazı tipi")).matches(row("Yazı tipi stili", 0)))
+        // Device finding (25.12.2026): the font page was open, "Yazı tipi stili" was tapped and the size did not change.
+        for (n in listOf("Yazı tipi ve boyutu", "Yazı tipi boyutu ve stili", "Yazı boyutu ve stili")) assertFalse(n, LabelTap(listOf(n)).matches(row("Yazı tipi stili", 0)))
     }
 
     @Test
@@ -169,6 +172,30 @@ class GuideU5Test {
     }
 
     // --- Window gaps (1 and 2) ----------------------------------------------------------------------
+
+    /** Device finding (25.12.2026): the new window was there but empty, and "yukarı kaydırın" was said on it. */
+    @Test
+    fun anEmptyWindowThatIsStillOpeningIsNotJudged() {
+        val empty = ScreenSnapshot(settingsMain.windows, emptyList(), truncated = false)
+        assertTrue(empty.isBlank())
+        assertFalse(settingsMain.isBlank())
+        val g = textSize()
+        g.onScreen(settingsMain, 0)
+        val out = g.onScreen(empty, 500)
+        assertTrue(out.say == null && out.swipe == null && !out.ended)
+    }
+
+    @Test
+    fun `a wrong tap whose page was first read empty is still judged`() {
+        val empty = ScreenSnapshot(settingsMain.windows, emptyList(), truncated = false)
+        val g = textSize()
+        g.onScreen(settingsMain, 0)
+        assertFalse(g.leftRingedPage(settingsMain))
+        assertTrue(g.leftRingedPage(empty))
+        g.onScreen(empty, 500)
+        val other = screen(row("Artırılmış Kilit Açma", 600), pkg = set)
+        assertTrue(g.onTap(UserTap(set, Bounds(0, 2000, 1080, 2100), "Kilit ekranı", null), other, 900).wrong)
+    }
 
     @Test
     fun `no app window - nothing is judged or said, the step stays`() {

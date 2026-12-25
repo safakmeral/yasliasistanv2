@@ -6,6 +6,7 @@ import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.Swipe
 import tr.yasliasistan.core.action.TaskStep
 import tr.yasliasistan.core.action.frontPackage
+import tr.yasliasistan.core.action.isBlank
 import tr.yasliasistan.core.screen.Bounds
 import tr.yasliasistan.core.screen.ScreenAlert
 import tr.yasliasistan.core.screen.ScreenAlerts
@@ -216,6 +217,9 @@ class GuideExecutor(
         return out.copy(ring = c.ring, swipe = c.swipe, say = c.sentence)
     }
 
+    /** A ring is shown but [screen] is another page than the one it was shown on. */
+    fun leftRingedPage(screen: ScreenSnapshot): Boolean = shown?.target != null && page(screen) != shownPage
+
     /** Identity of the step shown now (changes when the guide moves on); for the idle timer. */
     val shownKey: Any? get() = shown?.key
 
@@ -239,7 +243,8 @@ class GuideExecutor(
         val front = screen.frontPackage()
         // U-5 (device finding, A15): a Settings sub-page opens in a new window; in between no app
         // window is on the screen. Nothing is judged there (it is not "Settings was left").
-        if (front == null && GuideRecipes.settingsGear(screen) == null) return Cue(Key("between", index), "", hold = true)
+        // 25.12.2026: the new window may also be there but still empty; "yukarı kaydırın" was said on it.
+        if (screen.isBlank() && GuideRecipes.settingsGear(screen) == null) return Cue(Key(BETWEEN, index), "", hold = true)
         if (GuideRecipes.isSettings(front)) wasInSettings = true
         searchMode?.let { m -> searchCue(m, screen, front, now)?.let { return it } }
         locate(screen, page)
@@ -659,7 +664,9 @@ class GuideExecutor(
             return GuideOutput(say = cue.sentence, ended = true)
         }
         if (cue.hold) {
-            shown = null // a tap meanwhile is not judged against an old ring
+            // A tap meanwhile is not judged against an old ring; but an empty page that is just opening
+            // is the result of a tap whose event may still be on its way (device finding, 25.12.2026).
+            if (cue.key.kind != BETWEEN) shown = null
             return GuideOutput(settling = true)
         }
         shown = cue
@@ -714,6 +721,7 @@ class GuideExecutor(
         const val SHADE = "shade"
         const val SLIDER = "slider"
         const val SEARCH = "search"
+        const val BETWEEN = "between"
         const val IMPROVISED = "improvised"
         val NOT_STEPS = setOf(LAUNCHER, SHADE, SLIDER, SEARCH, IMPROVISED)
         const val SEARCH_GIVE_UP_MS = 40_000L

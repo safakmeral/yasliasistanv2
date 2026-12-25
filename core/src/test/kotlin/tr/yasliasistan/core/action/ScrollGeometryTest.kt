@@ -77,4 +77,21 @@ class ScrollGeometryTest {
         assertEquals(500, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.MEDIUM, listOf(stop)).start.x)
         assertEquals(500, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.LONG, listOf(area)).start.x)
     }
+
+    /** Device finding (720 px wide): "Dur" took nearly the whole width and the list did not move. */
+    @Test
+    fun aWideStopButtonShortensThePathInsteadOfBeingTouched() {
+        val list = Bounds(0, 190, 720, 1520)
+        val stop = Bounds(50, 1090, 669, 1338)
+        val down = ScrollGeometry.swipe(list, ScrollDirection.DOWN, ScrollLength.LONG, listOf(stop))
+        assertTrue(down.start.y < stop.top && down.start.y > down.end.y)
+        assertTrue(down.start.y - down.end.y > 500)
+        val up = ScrollGeometry.swipe(list, ScrollDirection.UP, ScrollLength.LONG, listOf(stop))
+        assertTrue(up.end.y < stop.top && up.end.y > up.start.y)
+        // Everything covered: the middle, as before.
+        assertEquals(
+            ScrollGeometry.swipe(list, ScrollDirection.DOWN, ScrollLength.LONG),
+            ScrollGeometry.swipe(list, ScrollDirection.DOWN, ScrollLength.LONG, listOf(list)),
+        )
+    }
 }

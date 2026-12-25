@@ -1,7 +1,5 @@
 package tr.yasliasistan.app.overlay
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PixelFormat
@@ -45,7 +43,12 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
     private val radius = res.getDimensionPixelSize(R.dimen.trace_ring_radius)
     private val pad = res.getDimensionPixelSize(R.dimen.trace_stroke) / 2 + res.getDimensionPixelSize(R.dimen.trace_edge) + 1
     private val head = res.getDimensionPixelSize(R.dimen.trace_arrow_head)
-    private val shown = LinkedHashMap<TouchTraceView, ValueAnimator>()
+    /**
+     * Marks on the screen with their moving picture; null when the phone's "remove animations" is on.
+     * How long a mark stays is never left to the animator: with animations off it ends at once, before
+     * the window is attached, and the mark stayed on the screen for ever (device finding, 25.12.2026).
+     */
+    private val shown = LinkedHashMap<TouchTraceView, ValueAnimator?>()
     private var released = false
 
     override fun showTap(at: Point) {
@@ -129,6 +132,11 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
             val mark = TouchTrace.swipe(swipe, head) ?: return@post
             guideSwipe = show(TouchTrace.box(mark, pad)) { origin -> TouchTraceView(context, origin, null, mark) }
                 ?.also { view ->
+                    shown[view] = null
+                    if (!ValueAnimator.areAnimatorsEnabled()) {
+                        view.progress = 1f // the whole arrow, standing still
+                        return@also
+                    }
                     val animator = ValueAnimator.ofFloat(0f, 1f).apply {
                         duration = GUIDE_SWIPE_CYCLE_MS
                         repeatCount = ValueAnimator.INFINITE
@@ -153,14 +161,12 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
     private fun removeGuideSwipeNow() {
         guideSwipe?.let { v ->
             guideSwipe = null
-            shown.remove(v)?.let { a -> a.removeAllListeners(); a.cancel() }
             remove(v)
         }
     }
 
     private fun removeGuideNow(notify: Boolean = true) {
         guide?.let { v ->
-            shown.remove(v)?.let { a -> a.removeAllListeners(); a.cancel() }
             if (!notify) guide = null
             remove(v)
         }
@@ -174,7 +180,6 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
     fun release() {
         released = true
         main.removeCallbacksAndMessages(null)
-        shown.values.toList().forEach(ValueAnimator::cancel)
         shown.keys.toList().forEach(::remove)
     }
 
@@ -192,6 +197,12 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
 
     /** Draws the mark in [drawMs], keeps it, then fades it out so it is gone after [totalMs]. */
     private fun animate(view: TouchTraceView, drawMs: Long, totalMs: Long) {
+        shown[view] = null
+        main.postDelayed({ remove(view) }, totalMs)
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            view.progress = 1f
+            return
+        }
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = totalMs
             interpolator = DecelerateInterpolator()
@@ -201,22 +212,25 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
                 val fadeFrom = totalMs - FADE_MS
                 view.alpha = if (elapsed <= fadeFrom) 1f else 1f - (elapsed - fadeFrom).toFloat() / FADE_MS
             }
-            addListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) = remove(view)
-            })
         }
         shown[view] = animator
         animator.start()
     }
 
+    /** Main thread; a second call for the same mark does nothing. */
     private fun remove(view: TouchTraceView) {
+        if (view !in shown) return
+        shown.remove(view)?.cancel()
         if (view === guide) {
             guide = null
             onGuideRing?.invoke(null)
         }
-        if (shown.remove(view) == null && !view.isAttachedToWindow) return
         OwnOverlayWindows.unregister(view)
-        if (view.isAttachedToWindow) windowManager.removeViewImmediate(view)
+        try {
+            windowManager.removeViewImmediate(view)
+        } catch (_: IllegalArgumentException) {
+            // already gone with the service
+        }
     }
 
     private fun params(box: Bounds) = WindowManager.LayoutParams(

@@ -39,8 +39,38 @@ object ScrollGeometry {
                 swipe(area, direction, length, area.centerX, area.top + (area.height * f).roundToInt())
             }
         }
-        return lines.firstOrNull { line -> avoid.none { crosses(line, it) } } ?: swipe(area, direction, length)
+        return lines.firstOrNull { line -> avoid.none { crosses(line, it) } }
+            ?: lines.mapNotNull { shortened(it, direction, avoid) }.maxByOrNull(::travelled)
+            ?: swipe(area, direction, length)
     }
+
+    /**
+     * On a narrow screen "Dur" covers nearly the whole width, so no line is free: the longest free part
+     * of [line] is used. null when what is left is too short to scroll anything.
+     */
+    private fun shortened(line: Swipe, direction: ScrollDirection, avoid: List<Bounds>): Swipe? {
+        val vertical = direction.vertical
+        val from = if (vertical) min(line.start.y, line.end.y) else min(line.start.x, line.end.x)
+        val to = if (vertical) max(line.start.y, line.end.y) else max(line.start.x, line.end.x)
+        val taken = avoid.filter { crosses(line, it) }
+            .map { if (vertical) it.top to it.bottom else it.left to it.right }.sortedBy { it.first }
+        var at = from
+        var best = 0 to 0
+        for ((a, b) in taken + (to + 1 to to + 1)) {
+            if (a - 1 - at > best.second - best.first) best = at to a - 1
+            at = max(at, b + 1)
+        }
+        if (best.second - best.first < (to - from) * SHORTEST) return null
+        val (low, high) = best
+        val back = if (vertical) line.start.y > line.end.y else line.start.x > line.end.x
+        val (s, e) = if (back) high to low else low to high
+        return if (vertical) Swipe(Point(line.start.x, s), Point(line.start.x, e)) else Swipe(Point(s, line.start.y), Point(e, line.start.y))
+    }
+
+    private fun travelled(s: Swipe) = kotlin.math.abs(s.start.x - s.end.x) + kotlin.math.abs(s.start.y - s.end.y)
+
+    /** A free part shorter than this share of the wanted path is not worth a gesture. */
+    private const val SHORTEST = 0.25f
 
     /** Middle first, then towards the sides, never on the edge gestures. */
     private val LINES = listOf(0.5f, 0.15f, 0.85f, 0.3f, 0.7f)

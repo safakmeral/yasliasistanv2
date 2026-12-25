@@ -2,6 +2,7 @@ package tr.yasliasistan.app.overlay
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -38,7 +39,7 @@ class PanelView(
 
     private val status = line(20f, bold = true, lines = 1)
     private val heard = line(20f, bold = false, lines = 2)
-    private val said = line(26f, bold = true, lines = 6)
+    private val said = line(SAID_SP, bold = true, lines = 6)
     private val answers = row()
     private val buttons = row()
     private val typeButton = button(R.string.type_button, R.string.type_button_description, R.color.panel_plain, R.color.panel_ink) { onType() }
@@ -89,6 +90,21 @@ class PanelView(
         visibility = if (value.isNullOrBlank()) View.GONE else View.VISIBLE
     }
 
+    /** A long Turkish word is never cut in two on a narrow screen or with large text: the sentence shrinks a little instead. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val room = MeasureSpec.getSize(widthMeasureSpec) - 2 * resources.getDimensionPixelSize(R.dimen.panel_padding)
+        if (room > 0) fitWords(said, SAID_SP, room)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    private fun fitWords(view: TextView, fullSp: Float, room: Int) {
+        val full = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, fullSp, resources.displayMetrics)
+        val paint = Paint(view.paint).apply { textSize = full }
+        val widest = view.text.split(' ').maxOfOrNull { paint.measureText(it) } ?: return
+        val size = if (widest <= room) full else maxOf(full * MIN_SHARE, full * room / widest)
+        if (kotlin.math.abs(view.textSize - size) > 0.5f) view.setTextSize(TypedValue.COMPLEX_UNIT_PX, size)
+    }
+
     private fun line(sp: Float, bold: Boolean, lines: Int) = TextView(context).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         setTextColor(context.getColor(R.color.panel_ink))
@@ -129,5 +145,12 @@ class PanelView(
             performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             onClick()
         }
+    }
+
+    private companion object {
+        const val SAID_SP = 26f
+
+        /** Never smaller than this share of the full size. */
+        const val MIN_SHARE = 0.6f
     }
 }

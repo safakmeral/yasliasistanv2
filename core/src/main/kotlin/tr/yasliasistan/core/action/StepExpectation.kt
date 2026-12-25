@@ -83,6 +83,15 @@ object StepVerifier {
     )
 }
 
+/**
+ * The app in front shows nothing yet: a page that is just opening (no app window, or an empty one).
+ * Nothing can be judged on such a read.
+ */
+fun ScreenSnapshot.isBlank(): Boolean {
+    val front = frontPackage() ?: return true
+    return elements.none { it.packageName == front }
+}
+
 /** Package of the app window in front (the active one, else the first app window). */
 fun ScreenSnapshot.frontPackage(): String? {
     val apps = windows.filter { it.kind == WindowKind.APPLICATION }

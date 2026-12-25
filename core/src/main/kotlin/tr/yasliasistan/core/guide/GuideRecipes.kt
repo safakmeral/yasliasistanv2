@@ -41,6 +41,8 @@ class LabelTap(names: List<String>) : StepPlanner {
         /** Joining words that do not tell two menu names apart ("Yazı tipi ve boyutu"). */
         val GLUE = setOf("ve", "ile", "and", "&")
 
+        private fun isSize(word: String) = word.startsWith("boyut") || word == "size"
+
         fun words(s: String) = s.split(' ', '-', '/').filter { it.isNotEmpty() && it !in GLUE }.toSet()
 
         /**
@@ -54,6 +56,8 @@ class LabelTap(names: List<String>) : StepPlanner {
             val b = words(label)
             if (a.size < 2 || b.size < 2) return false
             if (want.substringBefore(' ') != label.substringBefore(' ')) return false
+            // Device finding: on the font page "Yazı tipi stili" was taken for "Yazı tipi ve boyutu".
+            if (a.any(::isSize) && b.none(::isSize)) return false
             val shared = a.count { it in b }
             return shared >= 2 && shared >= minOf(a.size, b.size) - 1
         }
