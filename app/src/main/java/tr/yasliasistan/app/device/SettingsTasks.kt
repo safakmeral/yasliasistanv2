@@ -3,6 +3,7 @@ package tr.yasliasistan.app.device
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -17,6 +18,7 @@ import tr.yasliasistan.core.action.TaskStep
 import tr.yasliasistan.core.clarify.DailyTexts
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.guide.GuideRecipes
+import tr.yasliasistan.core.guide.LabelTap
 import tr.yasliasistan.core.guide.SettingsPage
 import tr.yasliasistan.core.guide.SliderAdjust
 import tr.yasliasistan.core.guide.SliderSet
@@ -89,6 +91,34 @@ internal class SwitchTask(private val context: Context) {
         const val TAG = "SwitchTask"
         const val START_MS = 350L
         const val OPEN_WAIT_MS = 700L
+    }
+}
+
+/**
+ * Ringer mode through the phone's own sound page, for phones that do not let an app leave or enter
+ * full silence (B2, seen on the A15): the "Ses / Titreşim / Sessiz" choice is tapped by name.
+ */
+internal class SoundModeTask(private val context: Context) {
+    private val main = Handler(Looper.getMainLooper())
+
+    fun run(silent: Boolean, done: (DeviceResult) -> Unit) {
+        val failed = DeviceResult.Failed(if (silent) "Telefonu sessize alamadım. Ses ayarları açık." else "Telefonun sesini açamadım. Ses ayarları açık.")
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        if (!context.openSettingsPage(SettingsPage.SOUND)) return done(failed)
+        val names = if (silent) listOf("Sessiz", "Sessize al", "Silent", "Mute") else listOf("Ses", "Sesli", "Zil sesi açık", "Sound", "Ring")
+        val steps = listOf(
+            TaskStep(StepPlanner.fixed(ScreenAction.Wait(900)), explore = null),
+            TaskStep(LabelTap(names), explore = null, verify = false, told = false),
+            TaskStep(StepPlanner.fixed(ScreenAction.Wait(500)), explore = null),
+        )
+        val audio = context.getSystemService(AudioManager::class.java)
+        main.postDelayed({
+            runner.runTask(steps) { outcome ->
+                SafeLog.event("SoundModeTask", "sound mode $outcome")
+                val reached = if (silent) audio.ringerMode != AudioManager.RINGER_MODE_NORMAL else audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
+                done(if (reached) DeviceResult.Done(if (silent) "Telefon sessizde." else "Telefon artık sesli çalacak.") else failed)
+            }
+        }, 350)
     }
 }
 

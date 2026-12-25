@@ -15,6 +15,7 @@ import tr.yasliasistan.core.action.Point
 import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.ScrollGeometry
 import tr.yasliasistan.core.action.ScrollLength
+import tr.yasliasistan.core.action.Swipe
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.screen.Bounds
 import tr.yasliasistan.core.screen.ScreenElement
@@ -72,7 +73,7 @@ internal class AndroidActionPerformer(
         }
     }
 
-    override fun setSlider(target: ScreenElement, to: Float?, by: Float): Boolean {
+    override fun setSlider(target: ScreenElement, to: Float?, by: Float, touch: Boolean): Boolean {
         if (target.secret) return false
         center(target)?.let(indicator::showTap)
         val node = finder.find(target.windowId, target.bounds, NodeNeed.RANGE) ?: return false
@@ -86,6 +87,16 @@ internal class AndroidActionPerformer(
             if (span >= 2f) value = kotlin.math.round(value)
             value = value.coerceIn(range.min, range.max)
             if (value == range.current) return true // already at the end
+            if (touch) {
+                val bar = ScrollGeometry.visible(target.bounds, screenBounds())
+                // The track starts a little inside the bar (about half a thumb on each side).
+                val pad = minOf(bar.height / 2, bar.width / 10)
+                fun at(v: Float) = Point(bar.left + pad + ((bar.width - 2 * pad) * (v - range.min) / span).toInt(), bar.centerY)
+                if (bar.isEmpty) return false
+                // Down: the wanted place is touched. Up: dragged from the thumb, because a floating button
+                // may lie over the far end of the bar and would take a touch there.
+                return if (value < range.current) gestures.tap(at(value)) else gestures.swipe(Swipe(at(range.current), at(value)))
+            }
             node.performAction(
                 AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
                 Bundle().apply { putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value) },

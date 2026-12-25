@@ -130,14 +130,29 @@ object SwitchRecipes {
      */
     fun steps(toggle: PhoneToggle, on: Boolean, page: SettingsPage): List<TaskStep> {
         val to = SwitchTo(SwitchFinder(toggle), on, SwitchFinder.isOwnPage(toggle, page))
-        fun look(explore: ScrollDirection?) = TaskStep(to, expect = StepExpectation(), explore = explore, name = SwitchFinder(toggle).shownName, verify = false, told = false)
+        fun look(explore: ScrollDirection?, planner: StepPlanner = to) =
+            TaskStep(planner, expect = StepExpectation(), explore = explore, name = SwitchFinder(toggle).shownName, verify = false, told = false)
+        fun wait(ms: Long) = TaskStep(StepPlanner { s -> if (to.plan(s) == ScreenAction.Done) ScreenAction.Done else ScreenAction.Wait(ms) }, explore = null)
         return listOf(
             look(ScrollDirection.DOWN),
             TaskStep(StepPlanner.fixed(ScreenAction.Wait(REACT_MS)), explore = null),
-            TaskStep(StepPlanner { s -> if (to.plan(s) == ScreenAction.Done) ScreenAction.Done else ScreenAction.Wait(SLOW_MS) }, explore = null),
+            // Some phones ask once more ("Rahatsız etmeyin: ... İptal / Aç"): the same wish, so its own button is pressed.
+            look(null) { s -> confirmButton(s, on)?.let { ScreenAction.Tap(ElementRef.of(it)) } ?: if (to.plan(s) == ScreenAction.Done) ScreenAction.Done else ScreenAction.Wait(REACT_MS) },
+            wait(REACT_MS),
+            wait(SLOW_MS),
+            wait(SLOW_MS), // Bluetooth goes off only seconds after the tap
             TaskStep(StepPlanner { ScreenAction.Done }, explore = null),
         )
     }
+
+    /** The positive button of a small question about this switch: "Aç" when turning on, "Kapat" when turning off. */
+    private fun confirmButton(screen: ScreenSnapshot, on: Boolean): ScreenElement? = screen.elements.firstOrNull { e ->
+        e.clickable && e.enabled && e.role == ElementRole.BUTTON && e.viewId?.endsWith("id/button1") == true &&
+            TurkishText.normalize(e.label.orEmpty()) in (if (on) ON_WORDS else OFF_WORDS)
+    }
+
+    private val ON_WORDS = setOf("ac", "etkinlestir", "turn on", "tamam", "ok", "kabul et")
+    private val OFF_WORDS = setOf("kapat", "devre disi birak", "turn off", "tamam", "ok")
 
     fun reached(toggle: PhoneToggle, on: Boolean, page: SettingsPage, screen: ScreenSnapshot?): Boolean =
         screen != null && SwitchTo(SwitchFinder(toggle), on, SwitchFinder.isOwnPage(toggle, page)).plan(screen) == ScreenAction.Done
@@ -149,5 +164,5 @@ object SwitchRecipes {
 /** Moves a Settings slider: to a share of its range ([to]) or by a share ([by]) (B2, brightness and text size). */
 class SliderSet(private val slider: SliderAdjust, private val to: Float?, private val by: Float) : StepPlanner {
     override fun plan(screen: ScreenSnapshot): ScreenAction? =
-        slider.find(screen)?.let { ScreenAction.SetSlider(ElementRef.of(it).copy(rowName = "çubuk"), to, if (to == null) by else 0f) }
+        slider.find(screen)?.let { ScreenAction.SetSlider(ElementRef.of(it).copy(rowName = "çubuk"), to, if (to == null) by else 0f, touch = slider.kind == SliderKind.BRIGHTNESS) }
 }

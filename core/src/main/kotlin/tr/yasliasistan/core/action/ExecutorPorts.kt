@@ -21,7 +21,7 @@ interface ActionPerformer {
     fun type(target: ScreenElement, text: String): Boolean
 
     /** Moves a slider with its own accessibility action (no permission needed); false = it has none. */
-    fun setSlider(target: ScreenElement, to: Float?, by: Float): Boolean = false
+    fun setSlider(target: ScreenElement, to: Float?, by: Float, touch: Boolean): Boolean = false
     fun back(): Boolean
     fun home(): Boolean
     fun openApp(app: InstalledApp): Boolean

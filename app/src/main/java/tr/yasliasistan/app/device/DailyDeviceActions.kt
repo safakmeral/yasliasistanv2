@@ -135,7 +135,8 @@ internal class DailyDeviceActions(private val context: Context) {
         } catch (e: SecurityException) {
             false
         }
-        if (!on) return if (mode(AudioManager.RINGER_MODE_NORMAL)) DeviceResult.Done("Telefon artık sesli çalacak.") else DeviceResult.Failed(null)
+        if (!on) return if (mode(AudioManager.RINGER_MODE_NORMAL)) DeviceResult.Done(LOUD) else DeviceResult.Failed(null)
+        if (audio.ringerMode == AudioManager.RINGER_MODE_SILENT) return DeviceResult.Done("Telefon zaten sessizde.")
         val mayGoSilent = context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
         return when {
             mayGoSilent && mode(AudioManager.RINGER_MODE_SILENT) -> DeviceResult.Done("Telefon sessizde.")
@@ -214,6 +215,7 @@ internal class DailyDeviceActions(private val context: Context) {
     }
 
     private companion object {
+        const val LOUD = "Telefon artık sesli çalacak."
         const val TAG = "DailyAction"
         const val NO_TORCH = "Bu telefonda fener bulamadım."
         const val SCREENSHOT_DELAY_MS = 600L

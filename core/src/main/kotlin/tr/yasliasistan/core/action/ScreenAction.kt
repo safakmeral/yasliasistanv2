@@ -136,8 +136,12 @@ sealed interface ScreenAction {
         override fun toString() = "TypeText(target=$target, chars=${text.length})"
     }
 
-    /** Move a slider to [to] (share of its range, 0..1) or, when null, by [by] (at least one notch). */
-    data class SetSlider(override val target: ElementRef, val to: Float?, val by: Float = 0f) : Targeted {
+    /**
+     * Move a slider to [to] (share of its range, 0..1) or, when null, by [by] (at least one notch).
+     * [touch]: with a finger's touch on the bar; One UI's brightness bar moves but changes nothing
+     * when only its accessibility action is used (seen on the A15).
+     */
+    data class SetSlider(override val target: ElementRef, val to: Float?, val by: Float = 0f, val touch: Boolean = false) : Targeted {
         override val kind get() = ActionKind.SET_SLIDER
 
         init {

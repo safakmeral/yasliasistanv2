@@ -149,4 +149,18 @@ class SwitchRecipesTest {
             assertEquals(SettingsPage.MAIN, SwitchFinder.PAGES.getValue(t).last())
         }
     }
+
+    /** One UI asks "how long?" before Do Not Disturb goes on (seen on the A15). */
+    @Test
+    fun aQuestionAboutTheSwitchIsAnsweredWithTheSameWish() {
+        fun shot(vararg buttons: String) = screen(
+            el(1, "Rahatsız etmeyin", Bounds(0, 200, 1080, 340)),
+            el(2, null, Bounds(900, 230, 1040, 310), role = ElementRole.SWITCH).copy(checkable = true),
+            *buttons.mapIndexed { i, l -> el(3 + i, l, Bounds(100 + 400 * i, 2000, 400 + 400 * i, 2100)).copy(viewId = "android:id/button${2 - i}") }.toTypedArray(),
+        )
+        val third = { on: Boolean -> SwitchRecipes.steps(PhoneToggle.DO_NOT_DISTURB, on, SettingsPage.DO_NOT_DISTURB)[2].planner }
+        assertEquals(4, (third(true).plan(shot("İptal", "Aç")) as ScreenAction.Tap).target.id)
+        assertTrue(third(true).plan(shot("İptal", "Sil")) is ScreenAction.Wait)
+        assertTrue(third(true).plan(shot()) is ScreenAction.Wait)
+    }
 }

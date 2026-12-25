@@ -92,6 +92,10 @@ class AndroidDeviceActions(
                     sliders.brightness(action.percent, action.raise ?: true, done, onMissing = { done(run(action)) })
                 else -> done(run(action))
             }
+            is DailyAction.Silence -> when (val direct = daily.run(action)) {
+                is DeviceResult.Done -> done(direct)
+                is DeviceResult.Failed -> SoundModeTask(context).run(action.on, done)
+            }
             is DailyAction.SetSwitch -> switches.run(action, done)
             is DailyAction.CallNumber -> press.call(action.number, done)
             is Action.CallContact -> {
