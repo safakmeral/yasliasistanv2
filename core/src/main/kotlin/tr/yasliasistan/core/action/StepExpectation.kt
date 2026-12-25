@@ -1,5 +1,6 @@
 package tr.yasliasistan.core.action
 
+import tr.yasliasistan.core.risk.AppPolicy
 import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.screen.WindowKind
@@ -70,9 +71,16 @@ object StepVerifier {
 
     /** B5 (device): "Cihaz bakımı" and "Erişilebilirlik" are Settings pages, but packages of their own on Samsung. */
     private fun samePlace(front: String?, expected: String) =
-        front == expected || (front in SETTINGS_PARTS && expected in SETTINGS_PARTS)
+        front == expected || (expected in AppPolicy.SETTINGS_PARTS && (front in AppPolicy.SETTINGS_PARTS || front in OPENED_BY_SETTINGS || front == null))
 
-    private val SETTINGS_PARTS = setOf("com.android.settings", "com.samsung.android.lool", "com.samsung.accessibility")
+    /**
+     * Pages a Settings row opens in another app: "Depolama" (Dosyalarım) and "Varsayılan uygulamalar"
+     * (the permission app). Android hides the second one from this service altogether (device: no app window
+     * at all, front = null). Only the arrival is accepted; touching there still needs the allowed list.
+     */
+    private val OPENED_BY_SETTINGS = setOf(
+        "com.sec.android.app.myfiles", "com.google.android.permissioncontroller", "com.android.permissioncontroller",
+    )
 }
 
 /** Package of the app window in front (the active one, else the first app window). */

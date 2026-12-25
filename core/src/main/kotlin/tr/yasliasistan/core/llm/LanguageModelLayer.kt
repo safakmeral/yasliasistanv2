@@ -34,6 +34,7 @@ import tr.yasliasistan.core.risk.StepConfirmRequest
 import tr.yasliasistan.core.risk.StepConfirmer
 import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenSnapshot
+import tr.yasliasistan.core.text.TurkishText
 
 /** Sentences of the language-model layer; the app implements them with strings.xml. */
 interface LlmPhrases {
@@ -84,6 +85,12 @@ interface LlmPhrases {
 
     /** B5: it could not go on; [after] = the last thing it touched. Says where it stopped and offers "öğret". */
     fun planStuck(after: String?): String = planBudgetExceeded()
+
+    /**
+     * The job's last touch opened a page the assistant may not read or touch (a permission page, an app
+     * outside the allowed list): the page stays open and the user goes on. [after] = what was touched.
+     */
+    fun pageHandedOver(after: String?): String = planBudgetExceeded()
 
     /** B5: the connection was lost in the middle of a job: "İnternet kesildi, iş yarım kaldı." */
     fun connectionLost(): String = unavailable()
@@ -170,7 +177,25 @@ class LanguageModelLayer(
 
     override fun decide(command: Command): Decision = ask(command.raw, Mode.FIRST)
 
-    private fun ask(text: String, mode: Mode): Decision = when (val c = call(text, mode)) {
+    private fun ask(text: String, mode: Mode): Decision {
+        val first = call(text, mode)
+        if (!asksForScreenDetail(first)) return decided(first, text, mode)
+        // Device finding (backup model): "Depolama hangi satır numarasında?" Nobody can answer that; asked once more.
+        SafeLog.event(TAG, "question about the screen itself, asked again")
+        val second = call(text, mode, plainStart = true)
+        return if (asksForScreenDetail(second)) Decision.Say(phrases.notUnderstood()) else decided(second, text, mode)
+    }
+
+    /** A question about row numbers or places in a menu, instead of about what the user wants. */
+    private fun asksForScreenDetail(c: Called): Boolean {
+        val question = ((c as? Called.Reply)?.reply as? DecodedReply.Question)?.text ?: return false
+        val words = TurkishText.tokens(question)
+        val number = words.any { it.startsWith("numara") }
+        return words.any { it == "numarada" || it == "numaradadir" } ||
+            (number && words.any { w -> SCREEN_WORDS.any(w::startsWith) })
+    }
+
+    private fun decided(c: Called, text: String, mode: Mode): Decision = when (c) {
         is Called.Ended -> offer(c) ?: Decision.Say(c.text)
         is Called.Reply -> {
             (c.reply as? DecodedReply.Plan)?.let { firstPlan = it.task to c.on }
@@ -186,12 +211,16 @@ class LanguageModelLayer(
     }
 
     /** One model call; the masking session is cleared before anything is executed. */
-    private fun call(text: String, mode: Mode, history: List<String> = emptyList(), recovery: Recovery? = null): Called {
+    private fun call(text: String, mode: Mode, history: List<String> = emptyList(), recovery: Recovery? = null, touched: String? = null, plainStart: Boolean = false): Called {
         client.precheck()?.let { return Called.Ended(sentence(it), it) }
         val masking = newMasking()
         try {
             val prepared = prepare(masking, text) ?: return Called.Ended(phrases.privateData())
-            val extras = PromptExtras(prepared.apps, followUp = mode != Mode.FIRST, replan = mode == Mode.REPLAN, history = history, recovery = recovery)
+            // Asked with an empty page the model starts over and leaves the page the user wanted.
+            if (touched != null && prepared.sentScreen?.elements.isNullOrEmpty() && prepared.outsidePage) {
+                return Called.Ended(phrases.pageHandedOver(touched))
+            }
+            val extras = PromptExtras(prepared.apps, followUp = mode != Mode.FIRST, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart)
             val answer = when (val outcome = client.generate(prepared.request, extras)) {
                 is CloudOutcome.Failed -> return Called.Ended(sentence(outcome.failure), outcome.failure)
                 is CloudOutcome.Answer -> outcome.result
@@ -215,6 +244,8 @@ class LanguageModelLayer(
         val snapshot: ScreenSnapshot,
         val sentScreen: MaskedScreen?,
         val apps: List<InstalledApp>,
+        /** The app in front is one the assistant may not read, or Android hides it (no app window at all). */
+        val outsidePage: Boolean,
     )
 
     /** Masks and audits; null when anything must not leave the phone (nothing is sent then). */
@@ -236,7 +267,8 @@ class LanguageModelLayer(
             is AuditResult.Passed -> a.request
         }
         val apps = installedApps().filter { it.packageName in currentScope.allowedPackages }
-        return Prepared(request, snapshot ?: ScreenSnapshot.EMPTY, masked, apps)
+        val front = snapshot?.frontPackage()
+        return Prepared(request, snapshot ?: ScreenSnapshot.EMPTY, masked, apps, front == null || front !in currentScope.allowedPackages)
     }
 
     private fun toDecision(reply: DecodedReply, text: String, mode: Mode): Decision = when (reply) {
@@ -316,7 +348,8 @@ class LanguageModelLayer(
             while (true) {
                 if (left <= 0 || replans <= 0 || clock() >= until) return stuck(plan, job) // FG-27
                 replans--
-                val next = replan(plan.command, job.history(), recovery)
+                val tapped = previous?.let(::counted)?.lastOrNull() is ScreenAction.Tap
+                val next = replan(plan.command, job.history(), recovery, if (tapped) job.lastTouched.orEmpty() else null)
                 val unusable = (next as? Called.Ended)?.badAnswer == true ||
                     ((next as? Called.Reply)?.reply is DecodedReply.Rejected)
                 // A badly formed answer is asked for once more; nothing was done with it.
@@ -435,8 +468,8 @@ class LanguageModelLayer(
     }
 
     /** The same command, masked again, with the fresh screen (FG-24 "ekranı yeniden oku"). */
-    private fun replan(command: String, history: List<String>, recovery: Recovery?): Called =
-        call(command, Mode.REPLAN, history, recovery)
+    private fun replan(command: String, history: List<String>, recovery: Recovery?, touched: String?): Called =
+        call(command, Mode.REPLAN, history, recovery, touched)
 
     /** FG-82 mid-task: an unsure new plan runs only after the user's explicit yes. */
     private fun confirmUnsure(task: PlannedTask): Boolean =
@@ -501,6 +534,9 @@ class LanguageModelLayer(
 
         /** Badly formed answers asked for again in one task. */
         const val MAX_BAD_ANSWERS = 1
+
+        /** With "numara" in the same question: it asks about the screen, not about the wish. */
+        val SCREEN_WORDS = listOf("satir", "oge", "menu", "secene", "bolum")
 
         val CONNECTION = setOf(CloudFailure.NETWORK, CloudFailure.TIMEOUT, CloudFailure.UNAVAILABLE)
 

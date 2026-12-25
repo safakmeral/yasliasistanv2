@@ -55,6 +55,7 @@ class LanguageModelPlanLoopTest {
         override fun planDone() = "BITTI"
         override fun planStopped() = "DURDUM"
         override fun planBudgetExceeded() = "BUTCE"
+        override fun pageHandedOver(after: String?) = "SIZDE"
     }
 
     /** Records every run; [outcome] answers run n (1-based) and may change the screen. */
@@ -551,5 +552,53 @@ class LanguageModelPlanLoopTest {
         assertEquals("BUTCE", l.run((l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan))
         assertEquals(1, executor.runs.size)
         assertTrue(Recovery.SETTINGS_SEARCH.note in userText(transport, transport.requests.size - 1))
+    }
+
+    /** Device finding: "Varsayılan uygulamalar" belongs to the permission app; the model went back to Settings. */
+    @Test
+    fun aTapThatOpensAPageOutsideTheAllowedAppsLeavesItOpenForTheUser() {
+        val transport = FakeTransport { FakeTransport.ok(plan(TAP_2)) }
+        val executor = FakeExecutor {
+            snapshot = CloudFixtures.screen(CloudFixtures.el(1, "Tarayıcı", pkg = CloudFixtures.OTHER), pkg = CloudFixtures.OTHER)
+            completed()
+        }
+        val l = layer(transport, executor)
+        assertEquals("SIZDE", l.run((l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan))
+        assertEquals(1, executor.runs.size)
+        assertEquals(1, transport.requests.size) // nothing about that page was sent
+    }
+
+    @Test
+    fun aHomePageAfterAnotherStepIsPlannedAgain() {
+        val transport = FakeTransport { FakeTransport.ok(if (it == 1) plan(SCROLL) else plan(DONE_STEP)) }
+        val executor = FakeExecutor {
+            snapshot = CloudFixtures.screen(pkg = CloudFixtures.OTHER)
+            completed()
+        }
+        val l = layer(transport, executor)
+        assertEquals("BITTI", l.run((l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan))
+        assertEquals(2, transport.requests.size)
+    }
+
+    /** Device finding: the backup model asked the user for a row number. Such a question is never read out. */
+    @Test
+    fun aQuestionAboutRowNumbersIsNotReadToTheUser() {
+        fun question(text: String) = """{"geri_okuma":"","netlestirme_sorusu":"$text","yapamam":null,"guven":"dusuk","adimlar":[]}"""
+        for (text in listOf("Depolama seçeneği hangi numarada?", "Depolama bölümünün satır numarasını söyleyebilir misiniz?")) {
+            val transport = FakeTransport { FakeTransport.ok(if (it == 1) question(text) else plan(TAP_2)) }
+            val act = layer(transport, FakeExecutor { completed() }).decide(Command("depolama sayfasını aç")) as Decision.Act
+            assertTrue(act.action is Action.RunPlan)
+            assertEquals(2, transport.requests.size)
+            assertTrue("numarası bilemez" in userText(transport, 1))
+            val stubborn = FakeTransport { FakeTransport.ok(question(text)) }
+            assertEquals(Decision.Say("ANLAMADIM"), layer(stubborn, FakeExecutor { completed() }).decide(Command("depolama sayfasını aç")))
+            assertEquals(2, stubborn.requests.size)
+        }
+        // A real question still reaches the user.
+        for (text in listOf("Hangi numarayı arayayım?", "Hangi menüyü açayım?")) {
+            val asks = FakeTransport { FakeTransport.ok(question(text)) }
+            assertTrue(layer(asks, FakeExecutor { completed() }).decide(Command("depolama sayfasını aç")) is Decision.Ask)
+            assertEquals(1, asks.requests.size)
+        }
     }
 }

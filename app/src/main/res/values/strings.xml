@@ -299,6 +299,7 @@
     <string name="cloud_plan_stopped">Durdum.</string>
     <string name="cloud_plan_budget">Bu iş beklediğimden uzun sürdü. Buradan sonrasını siz yapabilirsiniz.</string>
     <string name="cloud_plan_stuck">Bu işin yolunu bulamadım, durdum. Birlikte yapmak isterseniz “öğret” deyin.</string>
+    <string name="cloud_page_handed_over">Sayfayı açtım. Burada ben dokunamıyorum, buradan sonrasını siz yapabilirsiniz.</string>
     <string name="cloud_plan_stuck_after">“%1$s” sayfasına kadar geldim, sonrasını bulamadım. Birlikte yapmak isterseniz “öğret” deyin.</string>
     <string name="cloud_connection_lost">İnternet kesildi, iş yarım kaldı. Bağlantı gelince yeniden söyleyin.</string>
     <string name="cloud_offer_internet">İnternete ulaşamadım. İnternet ayarını açayım mı?</string>

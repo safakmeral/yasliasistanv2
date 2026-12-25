@@ -3,6 +3,7 @@ package tr.yasliasistan.core.action
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.action.ActionFixtures.SETTINGS
 import tr.yasliasistan.core.action.ActionFixtures.display
 import tr.yasliasistan.core.action.ActionFixtures.displayPage
@@ -76,5 +77,19 @@ class StepVerifierTest {
     fun aSettingsPageInAPackageOfItsOwnIsStillSettings() {
         val care = screen(el(1, "Depolama", Bounds(0, 300, 1080, 420), pkg = "com.samsung.android.lool"), pkg = "com.samsung.android.lool")
         assertEquals(StepVerdict.MATCH, StepVerifier.verify(StepExpectation(packageName = SETTINGS), home, care, changed = true))
+    }
+
+    @Test
+    fun aSettingsRowMayOpenItsPageInAnotherAppButNotTheOtherWayRound() {
+        for (pkg in listOf("com.sec.android.app.myfiles", "com.google.android.permissioncontroller")) {
+            val page = screen(el(1, "Sayfa", Bounds(0, 300, 1080, 420), pkg = pkg), pkg = pkg)
+            assertEquals(StepVerdict.MATCH, StepVerifier.verify(StepExpectation(packageName = SETTINGS), home, page, changed = true))
+            assertEquals(StepVerdict.UNEXPECTED_PAGE, StepVerifier.verify(StepExpectation(packageName = pkg), page, home, changed = true))
+        }
+        val hidden = ScreenSnapshot(emptyList(), emptyList(), truncated = false)
+        assertEquals(StepVerdict.MATCH, StepVerifier.verify(StepExpectation(packageName = SETTINGS), home, hidden, changed = true))
+        assertEquals(StepVerdict.UNEXPECTED_PAGE, StepVerifier.verify(StepExpectation(packageName = "com.whatsapp"), home, hidden, changed = true))
+        val shop = screen(el(1, "Sayfa", Bounds(0, 300, 1080, 420), pkg = "com.example.shop"), pkg = "com.example.shop")
+        assertEquals(StepVerdict.UNEXPECTED_PAGE, StepVerifier.verify(StepExpectation(packageName = SETTINGS), home, shop, changed = true))
     }
 }

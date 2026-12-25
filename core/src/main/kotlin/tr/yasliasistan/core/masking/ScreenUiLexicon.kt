@@ -46,7 +46,7 @@ data class ScreenUiLexicon(
             "Bildirim titreşimi", "Sistem titreşimi", "Titreşim yoğunluğu", "Ses kalitesi ve efektler", "Ayrı uygulama sesi",
             "Telefon alındığında uyar", "Duyma desteği", "Ana ekran uygulaması", "Arayan kimliği ve spam uygulaması",
             "Dijital asistan uygulaması", "SMS uygulaması", "Tarayıcı uygulaması", "Telefon uygulaması", "Bağlantıları açma",
-            "Varsayılan uygulama seçimi", "Varsayılan uygulamaları seçin", "Samsung uygulama ayarları", "Uygulamalarınız",
+            "Varsayılan uygulama seçimi", "Varsayılan uygulamaları seçin", "Varsayılan uygulamaları seç", "Hafıza", "Şimdi optimize et", "Otomatik optimizasyon", "Samsung uygulama ayarları", "Uygulamalarınız",
             "Durum bilgisi", "Yasal bilgiler", "TalkBack", "Etkileşim ve yetenek", "Erişilebilirlik kısayolları",
             "Yüklü uygulamalar", "Klavye listesi ve varsayılan", "Samsung Klavye ayarları", "Fiziksel klavye", "Fare ve dokunmatik yüzey",
             "Metin okuma", "Dil ve bölge", "Uygulama dilleri", "Sesli giriş", "Müşteri Hizmetleri", "Otomatik iyileştirme", "Bellek", "Uygulama koruması", "Bakım modu", "Tanılama",
@@ -73,7 +73,7 @@ data class ScreenUiLexicon(
                 "Karanlık mod", "Açık mod", "Göz konforu kalkanı", "Dil", "Dil ve giriş", "Tarih ve saat",
                 "Klavye", "Sıfırla", "Yazılım bilgileri", "Durum bilgileri", "Pil bilgileri", "Görüş", "İşitme",
                 "Etkileşim ve beceri", "Yüksek kontrast", "Büyütme", "Şifre ve güvenlik", "Kullanıcılar",
-                "Depolama", "Bellek", "Rahatsız etmeyin", "Gizlilik", "İzin yöneticisi", "Varsayılan uygulamalar",
+                "Depolama", "Depolamayı yönet", "Dahili depolama", "Büyük dosyalar", "Bellek", "Rahatsız etmeyin", "Gizlilik", "İzin yöneticisi", "Varsayılan uygulamalar",
                 "Cihaz adı", "Telefon adı", "Model adı", "Model numarası", "Seri numarası", "Telefon numarası",
                 "Android sürümü", "One UI sürümü", "Kullanılabilir ağlar", "Mevcut ağ", "Kayıtlı ağlar",
                 // Common tabs, titles and buttons of the allowed apps (V-14).

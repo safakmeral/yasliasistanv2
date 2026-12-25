@@ -102,6 +102,12 @@ class AppPolicy(private val allowedNow: () -> Set<String>) : PackageGate {
         if (verdict(packageName) == AppVerdict.BANK_BLOCKED) RefusalReason.BANK_APP_BLOCKED else RefusalReason.PACKAGE_NOT_ALLOWED
 
     companion object {
+        /**
+         * Settings and the pages of it that Samsung ships as packages of their own (Cihaz bakımı,
+         * Erişilebilirlik). Those have no launcher icon, so a list of installed apps never names them.
+         */
+        val SETTINGS_PARTS: Set<String> = setOf("com.android.settings", "com.samsung.android.lool", "com.samsung.accessibility")
+
         /** V-14 default allowed apps. */
         val DEFAULT_ALLOWED: Set<String> = setOf(
             // Ayarlar

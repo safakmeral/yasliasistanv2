@@ -30,6 +30,8 @@ data class PromptExtras(
     val history: List<String> = emptyList(),
     /** B5: another way to try after a step was asked for twice on the same screen. */
     val recovery: Recovery? = null,
+    /** The last answer asked the user for a row number; this time it must plan. */
+    val plainStart: Boolean = false,
 )
 
 /** B5: what to try next when the plan goes round in circles, in this order. */
@@ -49,7 +51,7 @@ enum class Recovery(val note: String) {
 object PromptTemplate {
 
     /** Bump whenever [SYSTEM] or the user-message layout changes (stored in audit copies). */
-    const val VERSION = 5
+    const val VERSION = 6
 
     val SYSTEM: String = """
 Sen, yaşlı bir kullanıcının Android telefonunu kullanmasına yardım eden bir asistansın. Yalnız şemaya uyan JSON yaz; başka alan ekleme, düşüncelerini yazma.
@@ -70,7 +72,7 @@ YER TUTUCULAR
 
 YANIT: aşağıdakilerden YALNIZ BİRİ
 1) Plan: adimlar dolu; netlestirme_sorusu ve yapamam null. geri_okuma, yapacağın işi tek kısa cümleyle söyler.
-2) Netleştirme: bilgi gerçekten eksikse TEK ve kısa bir soru; adimlar boş, yapamam null.
+2) Netleştirme: bilgi gerçekten eksikse TEK ve kısa bir soru; adimlar boş, yapamam null. Kullanıcıya numara, menü ya da ekranda ne göründüğü sorulmaz: aranan sayfa <ekran>da yoksa ilk adım open_app olur.
 3) Yapamam: iş yapılamıyorsa ya da yasaksa yapamam alanına kısa ve sade bir gerekçe; adimlar boş, netlestirme_sorusu null.
 Emin değilsen guven "dusuk", eminsen "yuksek" yaz.
 
@@ -106,6 +108,7 @@ Cümleler kısa, sade, saygılı Türkçe ("siz" diliyle) olsun. Teknik terim ku
         } else if (extras.followUp) {
             appendLine("<not>Bu, sorduğun netleştirme sorusunun cevabını içerir. Yeni soru sorma: plan yap ya da yapamam de.</not>")
         }
+        if (extras.plainStart) appendLine("<not>Kullanıcı satır ya da menü numarası bilemez, soru sorma. <ekran> yoksa ya da aranan sayfa orada değilse tek adımlık plan ver: open_app (ayar işleri için com.android.settings).</not>")
         extras.recovery?.let { appendLine("<not>${it.note}</not>") }
         if (extras.history.isNotEmpty()) {
             appendLine("<gecmis>")

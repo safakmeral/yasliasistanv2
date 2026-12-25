@@ -65,6 +65,7 @@ import tr.yasliasistan.core.llm.LanguageModelLayer
 import tr.yasliasistan.core.llm.PlanExecutor
 import tr.yasliasistan.core.masking.MaskingSession
 import tr.yasliasistan.core.masking.ScreenScope
+import tr.yasliasistan.core.risk.AppPolicy
 import tr.yasliasistan.core.risk.BlockingStepConfirmer
 import tr.yasliasistan.core.risk.StepConfirmer
 import tr.yasliasistan.core.risk.ConfirmButton
@@ -289,7 +290,9 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         },
         scope = {
             val (allowed, hidden) = apps.launchableApps().partition { AssistantAppPolicy.allows(it.packageName) }
-            ScreenScope(allowedPackages = allowed.mapTo(HashSet()) { it.packageName }, hiddenAppNames = hidden.map { it.label })
+            // Parts of Settings without a launcher icon are read too; dropped, the model got an empty page there.
+            val packages = allowed.mapTo(HashSet()) { it.packageName } + AppPolicy.SETTINGS_PARTS.filter(AssistantAppPolicy::allows)
+            ScreenScope(allowedPackages = packages, hiddenAppNames = hidden.map { it.label })
         },
         installedApps = apps::launchableApps,
         executor = PlanExecutor { steps, budget ->

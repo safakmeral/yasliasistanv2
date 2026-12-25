@@ -24,6 +24,7 @@ class CloudResourceTexts(private val context: Context) : LlmPhrases {
     override fun planBudgetExceeded() = s(R.string.cloud_plan_budget)
     override fun planStuck(after: String?): String =
         if (after == null) s(R.string.cloud_plan_stuck) else context.getString(R.string.cloud_plan_stuck_after, after)
+    override fun pageHandedOver(after: String?) = s(R.string.cloud_page_handed_over)
     override fun connectionLost() = s(R.string.cloud_connection_lost)
     override fun offerInternet() = s(R.string.cloud_offer_internet)
     override fun openingFix() = s(R.string.cloud_opening_fix)

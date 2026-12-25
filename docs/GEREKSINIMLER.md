@@ -26,7 +26,7 @@ Etiket: `[ÖĞRENCİ-KARAR 17.11.2026 (n)]` = öğrencinin 17.11.2026'da verdiğ
 
 ### 2.A Çağırma, ses ve anlama (her iki mod)
 - **FG-01** (Zorunlu) Yüzen baloncuk her uygulamanın üstünde görünür ve ekranda sürüklenebilir. [ÖĞRENCİ: vizyon] [MAKALE-01]
-- **FG-02** (Zorunlu) Baloncuğa dokunulunca asistan dinlemeye başlar; mikrofon yalnızca bu andan sonra açıktır. [ÖĞRENCİ: vizyon] [ÇIKARIM: sürekli dinleme KVKK ölçülülük ilkesine aykırı olur]
+- **FG-02** (Zorunlu) Baloncuğa dokunulunca asistan dinlemeye başlar; mikrofon yalnızca bu andan sonra açıktır. [ÖĞRENCİ: vizyon] [ÇIKARIM: sürekli dinleme KVKK ölçülülük ilkesine aykırı olur] [DEĞİŞTİ 25.12.2026] Kullanıcının başlattığı sesli oturumda cevaptan sonra ~8 sn takip dinlemesi yapılır. İsteğe bağlı, varsayılan kapalı "Hey yardımcı" açılırsa mikrofon ekran açıkken dinler; ses yalnız telefonda işlenir, kaydedilmez.
 - **FG-03** (Zorunlu) Türkçe sesli komut yazıya çevrilir. [ÖĞRENCİ: Şekil 1 adım 1]
 - **FG-04** (Olmalı) Komut yazarak da girilebilir (tanıma hatasına karşı). [ÖĞRENCİ: §8] [MAKALE-02]
 - **FG-05** (Olmalı) Dinleme penceresi kullanıcı konuşurken kapanmaz, susma süresi yaşlı konuşmasına göre ayarlıdır ve yeniden deneme tek dokunuştur. [MAKALE-02: 1,5 sn zaman aşımı hatalı çağrıya yol açtı] [MAKALE-04: 9 sn susma, 60 sn üst sınır]
@@ -51,7 +51,7 @@ Etiket: `[ÖĞRENCİ-KARAR 17.11.2026 (n)]` = öğrencinin 17.11.2026'da verdiğ
 - **FG-24** (Zorunlu) Her eylemden sonra ekranın beklenen durumda olduğu doğrulanır; değilse asistan durur, tek soru sorar ve ekranı yeniden okur. [ÖĞRENCİ: Şekil 1 adım 8] [MAKALE-10]
 - **FG-25** (Olmalı) Beklenmeyen sayfaya götüren eylem geri alınır ve geçmişe yazılmaz. [MAKALE-10]
 - **FG-26** (Zorunlu) Kullanıcı seçimi gereken noktada (ör. hangi fotoğraf) asistan durur ve işi kullanıcıya devreder. [ÖĞRENCİ: vizyon]
-- **FG-27** (Olmalı) Görev adım bütçesi aşılırsa asistan durur ve kullanıcıya devreder. [MAKALE-08: 10 adım] [MAKALE-11: insanın ~2 katı] [ÇIKARIM: ajanlar sık başarısız olur, devir şart]
+- **FG-27** (Olmalı) Görev adım bütçesi aşılırsa asistan durur ve kullanıcıya devreder. [MAKALE-08: 10 adım] [MAKALE-11: insanın ~2 katı] [ÇIKARIM: ajanlar sık başarısız olur, devir şart] [DEĞİŞTİ 25.12.2026] Bütçe: 25 adım, 12 yeniden plan, 3 dakika.
 - **FG-28** (Olmalı) Gizli/kaydırmayla ulaşılan (ör. yatay kaydırma) ögeler için açık kaydırma-keşif davranışı vardır. [MAKALE-11]
 
 ### 2.C "Ben yapayım" modu
@@ -81,11 +81,11 @@ Etiket: `[ÖĞRENCİ-KARAR 17.11.2026 (n)]` = öğrencinin 17.11.2026'da verdiğ
 - **FG-51** (Olabilir) Sık görevler (kişi arama, mesaj yazma, ayar, hava durumu) için önceden hazır kural/tarif gelir. [ÖĞRENCİ: Tablo 4 görev örnekleri] [ÇIKARIM: soğuk başlangıç gecikmesi]
 
 ### 2.E Aile ayarları ve ilk kurulum
-- **FG-60** (Zorunlu) Asistan yalnızca aile ayarlarındaki izinli uygulamalarda işlem yapar. [ÖĞRENCİ: Şekil 1, Şekil 2]
+- **FG-60** (Zorunlu) Asistan yalnızca aile ayarlarındaki izinli uygulamalarda işlem yapar. [ÖĞRENCİ: Şekil 1, Şekil 2] [DEĞİŞTİ 25.12.2026] İzinli liste genişletildi ve "İzinli uygulamalar" ekranından değiştirilir; banka engeli (FG-78) her zaman üstündür.
 - **FG-61** (Zorunlu) Yetkili aile üyesi yalnızca ayarları yönetir; görev kayıtlarını/içeriği göremez. [ÖĞRENCİ: §4.6]
 - **FG-62** (Olmalı) Aile ayarlarını değiştirmek kimlik doğrulaması (ör. PIN) ister. [MAKALE-04: yardımcının kimliği güvenlik kaygısı]
 - **FG-63** (Olmalı) Rehberlik düzeyi, konuşma hızı ve yazı boyutu ayarlanabilir. [MAKALE-03, 22, 05]
-- **FG-64** (Zorunlu) İlk açılışta sade, sesli kurulum: izinler, rıza, iki modun tanıtımı. [ÖĞRENCİ: §5.5] [MAKALE-23: uygulama içi öğretici]
+- **FG-64** (Zorunlu) İlk açılışta sade, sesli kurulum: izinler, rıza, iki modun tanıtımı. [ÖĞRENCİ: §5.5] [MAKALE-23: uygulama içi öğretici] [DEĞİŞTİ 25.12.2026] 7 adımlık sihirbaz; rehber ve internet yardımı atlanabilir.
 
 ### 2.F Risk derecesi, onay ve koruma
 - **FG-70** (Zorunlu) Her planlanan eylem dil modelinden bağımsız, kural tabanlı bir sınıflandırıcıyla Düşük/Orta/Yüksek diye derecelenir. [ÖĞRENCİ: Şekil 1 adım 5, Tablo 3, Şekil 2]
@@ -157,7 +157,7 @@ Etiket: `[ÖĞRENCİ-KARAR 17.11.2026 (n)]` = öğrencinin 17.11.2026'da verdiğ
 - **NFG-30** (Olmalı) Hedef öge ağaçta bulunamazsa asistan kullanıcıya sorar; bulunamama oranı ölçülür. [ÖĞRENCİ: Tablo 2] [MAKALE-04]
 - **NFG-31** (Zorunlu) Model çıktısı yalnızca şemalı eylem olarak kabul edilir; ayrıştırılamayan çıktı eylem üretmez ve akıl yürütme metni seslendirilmez. [MAKALE-18, 03]
 - **NFG-32** (Zorunlu) Ağ/sunucu/kota hatasında asistan güvenle durur, sesle bilgi verir, yarım eylem bırakmaz. [ÇIKARIM: dil modeli bulutta, ağ güvenilmez]
-- **NFG-33** (Zorunlu) En az iki farklı marka telefonda test edilir; birincil test cihazı Samsung Galaxy A15'tir (ikinci marka SS-09). [ÖĞRENCİ: §8] [MAKALE-11] [ÖĞRENCİ-KARAR 17.11.2026 (5)]
+- **NFG-33** (Zorunlu) En az iki farklı marka telefonda test edilir; birincil test cihazı Samsung Galaxy A15'tir (ikinci marka SS-09). [ÖĞRENCİ: §8] [MAKALE-11] [ÖĞRENCİ-KARAR 17.11.2026 (5)] [DEĞİŞTİ 25.12.2026] İkinci marka telefon bulunamadı: Google, Xiaomi ve Oppo adları yalnız sahte ekranlarla sınandı, gerçek cihazda denenmedi.
 - **NFG-34** (Olmalı) Erişilebilirlik servisi kapanırsa kullanıcı sesle bilgilendirilir. [ÇIKARIM: servis sistem tarafından durdurulabilir]
 - **NFG-35** (Olmalı) Uygulama sürümü değişince kayıtlı tarif yeniden doğrulanır. [ÖĞRENCİ: vizyon] [MAKALE-05]
 - **NFG-36** (Olabilir) Ölçümler çok tohumla/düşük sıcaklıkla tekrarlanabilir yapılır. [MAKALE-11, 09]
