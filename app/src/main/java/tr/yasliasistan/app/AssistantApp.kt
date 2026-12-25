@@ -24,6 +24,7 @@ class AssistantApp : Application() {
         AppCloud.init(this)
         // G-08: start the voice engine now so the first sentence is not delayed by engine start-up.
         AssistantVoice.init(this)
+        tr.yasliasistan.app.session.WorkerFailures.install()
         // U-2: launcher folder of WhatsApp for the guide (layout only).
         tr.yasliasistan.app.device.FolderMemory.init(this)
         tr.yasliasistan.app.device.GuideMemory.init(this)

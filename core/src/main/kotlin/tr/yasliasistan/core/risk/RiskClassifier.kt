@@ -101,7 +101,7 @@ class RiskClassifier : RiskAssessor {
     fun classify(action: Action): RiskAssessment = when (action) {
         is Action.OpenApp ->
             if (BankBlock.isBlocked(action.app.packageName, action.app.label)) high(RiskReason.BANK_APP) else low()
-        is Action.AdjustVolume, is Action.OpenSystemScreen, Action.RequestContactsPermission -> low()
+        is Action.AdjustVolume, is Action.OpenSystemScreen, is Action.OpenFix, Action.RequestContactsPermission -> low()
         is Action.CallContact, is Action.MessageContact -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
         is DailyAction -> daily(action)
         // G-38 (FG-07): a model plan is always read back and confirmed first; its steps are rated one by one again.

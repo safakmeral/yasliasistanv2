@@ -15,6 +15,7 @@ import tr.yasliasistan.app.session.DeviceResult
 import tr.yasliasistan.core.clarify.PhoneEntry
 import tr.yasliasistan.core.clarify.PhoneNumbers
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.AppFix
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.SystemScreen
@@ -71,6 +72,11 @@ class AndroidDeviceActions(
                 GuideTask.takeHandover() // G-42: "sen yap" during a brightness guide: the screen itself is opened
                 open(Intent(Settings.ACTION_DISPLAY_SETTINGS), R.string.device_screen_opened)
             }
+        is Action.OpenFix -> when (action.fix) {
+            // The internet panel only shows the switches; the user turns on what is missing.
+            AppFix.INTERNET -> open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), R.string.device_fix_internet)
+            AppFix.CLOUD_CONSENT -> open(Intent(context, tr.yasliasistan.app.privacy.PrivacyActivity::class.java), R.string.device_fix_consent)
+        }
         Action.RequestContactsPermission -> {
             ContactsPermissionActivity.start(context)
             DeviceResult.Done(context.getString(R.string.device_permission_opened))

@@ -38,6 +38,14 @@ class TeachRuleTest {
         return (d as Decision.Act).action as DailyAction.Teach
     }
 
+    /** B5: "öğret" right after the assistant got stuck means that job; without one it asks. */
+    @Test
+    fun ogretAloneTakesTheJobThatGotStuck() {
+        val after = TeachRule(jobs) { "ekran koruyucuyu değiştir" }.apply(Command("öğret")) as Decision.Act
+        assertEquals(DailyAction.Teach(goal = "ekran koruyucuyu değiştir"), after.action)
+        assertTrue(rule.apply(Command("öğret")) is Decision.Ask)
+    }
+
     @Test
     fun jobsAreTaughtNotDone() {
         val wanted = mapOf(

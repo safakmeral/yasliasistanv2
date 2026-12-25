@@ -7,6 +7,8 @@ import tr.yasliasistan.app.listen.VoiceNotice
 import tr.yasliasistan.app.overlay.OverlayState
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DecisionCoordinator
+import tr.yasliasistan.core.decision.DecisionSource
+import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.dialog.DialogEffect
 import tr.yasliasistan.core.dialog.DialogEvent
@@ -104,6 +106,11 @@ class AssistantSession(
     }
 
     fun onStopPressed() = send(DialogEvent.StopPressed)
+
+    /** B5: the job behind this session failed unexpectedly: it ends as with "Dur". Main thread. */
+    fun abort() {
+        if (dialog.state.sessionOpen) send(DialogEvent.StopPressed)
+    }
 
     /**
      * "Yazarak söyle" (FG-04): close the microphone and open the typing screen. The dialog pauses the
@@ -207,7 +214,7 @@ class AssistantSession(
                 microphone.stop()
             }
             DialogEffect.ListenForCommands -> if (typing) Unit else if (LISTEN_WHILE_SPEAKING) listenForCommandsSoon() else listenInSilenceSoon()
-            is DialogEffect.Explain -> background.run(work = explain, deliver = { send(DialogEvent.Explained(effect.token, it)) })
+            is DialogEffect.Explain -> background.run(work = { runCatching(explain).getOrNull() }, deliver = { send(DialogEvent.Explained(effect.token, it)) })
             DialogEffect.SlowDown -> ports.slowDown()
             // G-22: "Sen yap" steps done so far are told again from the first one.
             is DialogEffect.RestartFromFirstStep -> ports.retellSteps()
@@ -236,7 +243,18 @@ class AssistantSession(
 
     private fun decide(effect: DialogEffect.Decide) {
         background.run(
-            work = { decisions.decideTraced(effect.requestId, effect.transcript, effect.partialOnly) },
+            work = {
+                try {
+                    decisions.decideTraced(effect.requestId, effect.transcript, effect.partialOnly)
+                } catch (e: RuntimeException) {
+                    // B5: one plain sentence instead of an endless "Bakıyorum…".
+                    SafeLog.event("Session", "decision failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
+                    DecisionCoordinator.Traced(
+                        DialogEvent.Replied(effect.requestId, texts.phrase(Phrase.FAILED), expectsAnswer = false, followUp = false),
+                        DecisionSource.NONE,
+                    )
+                }
+            },
             deliver = { traced ->
                 if (!closed && dialog.state == DialogState.Processing(effect.requestId)) {
                     metrics.decided(traced.source, traced.event) // only results the dialog still waits for
@@ -254,7 +272,7 @@ class AssistantSession(
         if (taken != null && taken !is Action.OpenApp) {
             // Device work (B2, G-37, G-38, U-4): one system call or several "Sen yap" screen steps; the
             // result comes on the main thread, at once or later.
-            devices.runAsync(taken) { outcome ->
+            val finish = { outcome: DeviceResult ->
                 val ok = outcome is DeviceResult.Done
                 metrics.executionFinished(success = ok, error = if (ok) null else ErrorCode.DEVICE_ACTION_FAILED)
                 send(
@@ -263,6 +281,12 @@ class AssistantSession(
                         is DeviceResult.Failed -> DialogEvent.ExecutionFailed(requestId, outcome.text)
                     },
                 )
+            }
+            try {
+                devices.runAsync(taken, finish)
+            } catch (e: RuntimeException) {
+                SafeLog.event("Session", "action failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
+                finish(DeviceResult.Failed(null))
             }
             return
         }

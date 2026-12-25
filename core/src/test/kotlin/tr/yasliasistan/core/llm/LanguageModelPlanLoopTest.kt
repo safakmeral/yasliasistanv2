@@ -15,7 +15,9 @@ import tr.yasliasistan.core.cloud.CloudClient
 import tr.yasliasistan.core.cloud.CloudFixtures
 import tr.yasliasistan.core.cloud.FakeTransport
 import tr.yasliasistan.core.cloud.SwitchGate
+import tr.yasliasistan.core.cloud.TransportResult
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.AppFix
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.DecisionEngine
@@ -81,7 +83,10 @@ class LanguageModelPlanLoopTest {
         confirmer = confirmer,
         stepBudget = budget,
         maxReplans = replans,
+        clock = { now },
     )
+
+    private var now = 0L
 
     private fun userText(t: FakeTransport, i: Int) = (t.requests[i].body["user"] as JsonPrimitive).content
 
@@ -97,6 +102,10 @@ class LanguageModelPlanLoopTest {
             """{"eylem":"done","oge":null,"yon":null,"uzunluk":null,"metin":null,"uygulama":null,"bekleme_ms":null,"neden":null,"beklenen_durum":"Bitti"}"""
         const val TAP_2 =
             """{"eylem":"tap","oge":2,"yon":null,"uzunluk":null,"metin":null,"uygulama":null,"bekleme_ms":null,"neden":null,"beklenen_durum":"Açıldı"}"""
+
+        val TAP_1 = TAP_2.replace("\"oge\":2", "\"oge\":1")
+        const val SCROLL =
+            """{"eylem":"scroll","oge":null,"yon":"down","uzunluk":"medium","metin":null,"uygulama":null,"bekleme_ms":null,"neden":null,"beklenen_durum":"Liste kaydı"}"""
 
         fun plan(vararg steps: String, sure: Boolean = true) =
             """{"geri_okuma":"Yazı boyutunu açayım.","netlestirme_sorusu":null,"yapamam":null,"guven":"${if (sure) "yuksek" else "dusuk"}",""" +
@@ -238,7 +247,8 @@ class LanguageModelPlanLoopTest {
 
     @Test
     fun replanLimitEndsTheLoop() {
-        val transport = FakeTransport()
+        // B5: the second plan taps something else; the same tap again would not be run at all.
+        val transport = FakeTransport { FakeTransport.ok(if (it == 1) FakeTransport.PLAN_RESULT else plan(TAP_1)) }
         val executor = FakeExecutor { mismatch(StepProblem.UNEXPECTED_PAGE) }
         val l = layer(transport, executor, replans = 1)
         val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
@@ -418,10 +428,104 @@ class LanguageModelPlanLoopTest {
     fun repeatedTapOnAnOrdinaryButtonKeepsGoing() {
         snapshot = CloudFixtures.screen(CloudFixtures.el(1, "Geri"), CloudFixtures.el(2, "İleri"))
         val transport = FakeTransport { n -> if (n <= 2) FakeTransport.ok(plan(TAP_2)) else FakeTransport.ok(plan(DONE_STEP)) }
-        val executor = FakeExecutor { completed() }
+        // B5: each page of a real wizard differs (its title); the same button on the *same* page is a loop.
+        val executor = FakeExecutor { n ->
+            snapshot = CloudFixtures.screen(CloudFixtures.el(1, "Geri"), CloudFixtures.el(2, "İleri"), CloudFixtures.el(3, "Sayfa $n"))
+            completed()
+        }
         val l = layer(transport, executor)
         val action = (l.decide(Command("kurulumu bitir")) as Decision.Act).action as Action.RunPlan
         assertEquals("BITTI", l.run(action))
         assertEquals(3, executor.runs.size)
+    }
+
+    // --- B5: getting unstuck ---
+
+    @Test
+    fun theSameStepOnTheSameScreenIsNotRunAgainAndOtherWaysAreTriedInOrder() {
+        val transport = FakeTransport() // always "tap 2" on a screen that never changes
+        val executor = FakeExecutor { n -> if (n == 1) mismatch(StepProblem.NO_REACTION) else completed() }
+        val l = layer(transport, executor, budget = 25, replans = 12)
+        val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
+        assertEquals("BUTCE", l.run(action))
+        // The tap once, and one page back done by the phone itself.
+        assertEquals(2, executor.runs.size)
+        assertEquals(ScreenAction.Back, actionOf(executor.runs[1].first.single()))
+        val notes = (1 until transport.requests.size).map { userText(transport, it) }
+        assertEquals(4, notes.size)
+        assertFalse(notes[0], Recovery.entries.any { it.note in notes[0] })
+        Recovery.entries.forEachIndexed { i, r -> assertTrue(notes[i + 1], r.note in notes[i + 1]) }
+    }
+
+    @Test
+    fun newPlansAreToldWhatWasTried() {
+        val transport = FakeTransport { FakeTransport.ok(if (it == 1) FakeTransport.PLAN_RESULT else if (it == 2) plan(SCROLL) else plan(DONE_STEP)) }
+        val executor = FakeExecutor { n -> if (n == 1) mismatch(StepProblem.NO_REACTION) else completed() }
+        val l = layer(transport, executor)
+        val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
+        assertEquals("BITTI", l.run(action))
+        assertFalse("<gecmis>" in userText(transport, 0))
+        assertTrue(userText(transport, 1), "1. tap 'Ekran': ekran değişmedi" in userText(transport, 1))
+        assertTrue(userText(transport, 2), "2. scroll down: oldu" in userText(transport, 2))
+    }
+
+    @Test
+    fun aMaskedNameNeverEntersTheHistory() {
+        snapshot = CloudFixtures.screen(CloudFixtures.el(1, "Yeni"), CloudFixtures.el(2, "Ayşe Test"))
+        val transport = FakeTransport { FakeTransport.ok(if (it == 1) FakeTransport.PLAN_RESULT else plan(DONE_STEP)) }
+        val executor = FakeExecutor { n -> if (n == 1) mismatch(StepProblem.NO_REACTION) else completed() }
+        val l = layer(transport, executor)
+        val action = (l.decide(Command("kişiyi aç")) as Decision.Act).action as Action.RunPlan
+        assertEquals("BITTI", l.run(action))
+        val sent = userText(transport, 1)
+        assertTrue(sent, "1. tap: ekran değişmedi" in sent)
+        assertFalse(sent, "Ayşe" in sent)
+    }
+
+    @Test
+    fun aTaskEndsAfterThreeMinutesAndOgretTakesItsGoal() {
+        val transport = FakeTransport { n -> FakeTransport.ok(if (n % 2 == 1) FakeTransport.PLAN_RESULT else plan(TAP_1)) }
+        val executor = FakeExecutor { n ->
+            now += 100_000
+            snapshot = CloudFixtures.screen(CloudFixtures.el(1, "Bir $n"), CloudFixtures.el(2, "İki $n"))
+            completed()
+        }
+        val l = layer(transport, executor, budget = 25, replans = 12)
+        val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
+        assertEquals("BUTCE", l.run(action))
+        assertEquals(2, executor.runs.size)
+        assertEquals("ekran ayarlarını aç", l.takeUnfinished())
+        assertEquals(null, l.takeUnfinished())
+    }
+
+    @Test
+    fun oneBadlyFormedAnswerInTheMiddleIsAskedForAgain() {
+        val transport = FakeTransport { n -> FakeTransport.ok(if (n == 1) FakeTransport.PLAN_RESULT else if (n == 2) "{}" else plan(DONE_STEP)) }
+        val l = layer(transport, FakeExecutor { completed() })
+        val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
+        assertEquals("BITTI", l.run(action))
+        assertEquals(3, transport.requests.size)
+    }
+
+    @Test
+    fun aConnectionLostInTheMiddleIsSaidAsSuch() {
+        val phrases = object : LlmPhrases by Phrases {
+            override fun connectionLost() = "KESILDI"
+            override fun offerInternet() = "ACAYIM_MI"
+            override fun openingFix() = "ACIYORUM"
+        }
+        fun make(t: FakeTransport) = LanguageModelLayer(
+            client = CloudClient(gate, { CloudFixtures.config }, t), phrases = phrases, newMasking = { MaskingSession(CloudFixtures.contacts) },
+            screen = { snapshot }, scope = { CloudFixtures.scope }, installedApps = { CloudFixtures.apps },
+            executor = FakeExecutor { completed() },
+        )
+        val l = make(FakeTransport { if (it == 1) FakeTransport.ok(FakeTransport.PLAN_RESULT) else TransportResult.NetworkError })
+        val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
+        assertEquals("KESILDI", l.run(action))
+        // Before anything started: the page that fixes it is offered, and only opened after a yes.
+        val offer = make(FakeTransport { TransportResult.NetworkError }).decide(Command("ekran ayarlarını aç")) as Decision.Act
+        assertEquals(Action.OpenFix(AppFix.INTERNET), offer.action)
+        assertFalse(offer.certain)
+        assertEquals("ACAYIM_MI", offer.readback)
     }
 }

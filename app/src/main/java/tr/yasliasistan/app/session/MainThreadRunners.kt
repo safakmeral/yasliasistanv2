@@ -3,6 +3,7 @@ package tr.yasliasistan.app.session
 import android.os.Handler
 import android.os.Looper
 import tr.yasliasistan.core.dialog.Scheduler
+import tr.yasliasistan.core.log.SafeLog
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -12,6 +13,29 @@ class HandlerScheduler(private val handler: Handler = Handler(Looper.getMainLoop
         val runnable = Runnable(action)
         handler.postDelayed(runnable, delayMs)
         return Scheduler.Cancellable { handler.removeCallbacks(runnable) }
+    }
+}
+
+/**
+ * B5: an unexpected exception on one of our worker threads does not close the app. It is logged by
+ * its type only, the open job ends and the user hears one sentence ([listener], main thread).
+ * Errors (out of memory) and the main thread keep the system's own handling.
+ */
+object WorkerFailures {
+    @Volatile
+    var listener: (() -> Unit)? = null
+
+    fun install() {
+        val system = Thread.getDefaultUncaughtExceptionHandler()
+        val main = Handler(Looper.getMainLooper())
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            if (thread === Looper.getMainLooper().thread || e !is Exception) {
+                system?.uncaughtException(thread, e)
+            } else {
+                SafeLog.event("Worker", "failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
+                main.post { listener?.invoke() }
+            }
+        }
     }
 }
 

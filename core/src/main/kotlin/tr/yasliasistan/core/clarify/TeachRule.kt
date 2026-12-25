@@ -13,7 +13,11 @@ import tr.yasliasistan.core.decision.TeachTopic
  * command ([inner]) and its answer is shown instead of done. "Nasıl" and "göster" alone do not start
  * it ("hava nasıl"). It holds for one job only: the next command is done by the assistant again.
  */
-class TeachRule(private val inner: List<Rule>) : Rule {
+class TeachRule(
+    private val inner: List<Rule>,
+    /** B5: the job the assistant has just got stuck in ("öğret" alone then means that one). */
+    private val unfinished: () -> String? = { null },
+) : Rule {
 
     override fun apply(command: Command): Decision? {
         val t = command.tokens
@@ -24,6 +28,7 @@ class TeachRule(private val inner: List<Rule>) : Rule {
         // "Ayşe'ye yaz: bana örgü öğret" is a message; "Ayşe'ye mesaj yazmayı öğret" is a lesson.
         if ((MessageWords.isToPerson(command.raw) || t.any { CommandWords.isVerbOf(it, "yaz", "gonder", "yolla", "ilet") }) && !(isTeach(t.takeLast(2)) && t.any(::isInfinitive))) return null
         val job = strip(command)
+        if (job.tokens.all(Daily::isPolite)) unfinished()?.let { return lesson(Command(it)) }
         if (job.tokens.all(Daily::isPolite)) return Decision.Ask(DailyTexts.askWhatToTeach(), ::answer, 0)
         return lesson(job)
     }

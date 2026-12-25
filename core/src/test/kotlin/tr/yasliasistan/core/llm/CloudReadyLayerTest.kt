@@ -69,6 +69,19 @@ class CloudReadyLayerTest {
         assertTrue(traced.decision is Decision.Act)
     }
 
+    /** B5: the consent page is offered once, and only when a proxy is set up. */
+    @Test
+    fun consentIsOfferedOnceWhenOnlyTheConsentIsMissing() {
+        gate.allowed = false
+        val client = CloudClient(gate, { config }, FakeTransport())
+        val offer = Decision.Say("IZIN?")
+        val layer = CloudReadyLayer(client, { error("must not be asked") }) { offer }
+        assertEquals(offer, layer.decide(Command("bir şey yap")))
+        assertEquals(null, layer.decide(Command("bir şey yap")))
+        config = null
+        assertEquals(null, CloudReadyLayer(client, { error("must not be asked") }) { offer }.decide(Command("bir şey yap")))
+    }
+
     private object Phrases : LlmPhrases {
         override fun noConsent() = "IZIN_YOK"
         override fun notConfigured() = "KURULU_DEGIL"

@@ -30,6 +30,9 @@ enum class VolumeChange { UP, DOWN, SHOW }
 /** System settings screens opened for the user (changing them directly needs WRITE_SETTINGS, NFG-68). */
 enum class SystemScreen { BRIGHTNESS, TEXT_SIZE }
 
+/** Pages that remove an obstacle (B5). */
+enum class AppFix { INTERNET, CLOUD_CONSENT }
+
 /** Something the assistant can do. G-20 extends this with the full action schema. */
 sealed interface Action {
     /** Name the user hears in readbacks and choice questions. */
@@ -105,6 +108,11 @@ sealed interface Action {
     data class RunPlan(val plan: PlannedTask, val command: String) : Action {
         override val spokenName get() = plan.readback
         override fun toString() = "RunPlan(steps=${plan.steps.size}, confident=${plan.confident})"
+    }
+
+    /** B5: opens the page that removes an obstacle ("internet yok", "izin verilmedi"); asked first. */
+    data class OpenFix(val fix: AppFix) : Action {
+        override val spokenName get() = fix.name
     }
 
     /** Show our address-book permission screen (reason first, NFG-06; V-14 optional). */

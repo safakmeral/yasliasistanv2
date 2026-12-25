@@ -27,6 +27,7 @@ import tr.yasliasistan.app.session.HandlerScheduler
 import tr.yasliasistan.app.session.PackageManagerAppsSource
 import tr.yasliasistan.app.session.ResourceTexts
 import tr.yasliasistan.app.session.SessionPorts
+import tr.yasliasistan.app.session.WorkerFailures
 import tr.yasliasistan.app.session.WorkerThread
 import tr.yasliasistan.app.session.launchApp
 import tr.yasliasistan.app.typing.TypeCommandActivity
@@ -135,8 +136,18 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         return changed.get()
     }
 
+    /** B5: a worker thread failed unexpectedly: the job ends cleanly and one sentence is said. */
+    private fun recover() {
+        screenActions?.stop()
+        tr.yasliasistan.app.device.PhotoGuideTask.stop()
+        tr.yasliasistan.app.device.GuideTask.stop()
+        session?.abort()
+        AssistantVoice.sayNow(getString(tr.yasliasistan.app.R.string.session_crashed))
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        WorkerFailures.listener = ::recover
         AccessibilityServiceStatus.set(true)
         overlay = OverlayController(this, this).also { it.show() }
         // G-08 / U-1c: spoken sentences are shown as text next to the bubble only with "Yazı desteği" on.
@@ -218,12 +229,19 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         // G-42 (FG-39): "sen yap" right after it ended a Settings guide does the rest first.
         val jobs = listOf(DailyRule(AndroidPhoneFacts(this), apps), ClarificationRule(clarify), OpenAppRule(apps))
         // B3: "öğret" reads the job with the same rules and shows it instead.
-        val rules = RuleLayer(listOf(Rule(::guideHandover), TeachRule(jobs)) + jobs)
+        val rules = RuleLayer(listOf(Rule(::guideHandover), TeachRule(jobs) { planLayer?.takeUnfinished() }) + jobs)
         // G-39 context, shared with the fixed "neden" command of G-17.
         val conversation = ConversationContext(texts)
         // G-38: language model last (NFG-24); silent like before when no proxy or no consent (no call).
         val model = languageModel(apps, contacts).also { planLayer = it }
-        val engine = DecisionEngine(rules, languageModel = CloudReadyLayer(AppCloud.client, model))
+        val engine = DecisionEngine(rules, languageModel = CloudReadyLayer(AppCloud.client, model) {
+            Decision.Act(
+                Action.OpenFix(tr.yasliasistan.core.decision.AppFix.CLOUD_CONSENT),
+                certain = false,
+                readback = getString(tr.yasliasistan.app.R.string.cloud_offer_consent),
+                announcement = getString(tr.yasliasistan.app.R.string.cloud_opening_fix),
+            )
+        })
         val decisions = DecisionCoordinator(engine, texts, context = conversation, apps = AssistantAppPolicy)
         val worker = WorkerThread().also { worker = it }
         return AssistantSession(
@@ -431,6 +449,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
     private fun tearDown() {
         TypedCommands.register(null)
+        WorkerFailures.listener = null
         ScreenActions.runner = null
         ScreenActions.global = null
         ScreenActions.guide = null

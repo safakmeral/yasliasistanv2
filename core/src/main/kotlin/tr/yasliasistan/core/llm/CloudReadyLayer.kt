@@ -15,9 +15,18 @@ import tr.yasliasistan.core.decision.DecisionLayer
 class CloudReadyLayer(
     private val client: CloudClient,
     private val layer: DecisionLayer,
+    /** B5: the question that opens the consent page; null = nothing is offered. */
+    private val offerConsent: (() -> Decision?)? = null,
 ) : DecisionLayer {
-    override fun decide(command: Command): Decision? =
-        if (client.precheck() in NOT_READY) null else layer.decide(command)
+    private var offered = false
+
+    /** The consent page is offered once until the app restarts, so a "no" is not asked about again and again. */
+    override fun decide(command: Command): Decision? {
+        val state = client.precheck()
+        if (state !in NOT_READY) return layer.decide(command)
+        if (state != CloudFailure.NO_CONSENT || offered) return null
+        return offerConsent?.invoke()?.also { offered = true }
+    }
 
     private companion object {
         val NOT_READY = setOf(CloudFailure.NOT_CONFIGURED, CloudFailure.NO_CONSENT)

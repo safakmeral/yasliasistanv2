@@ -62,9 +62,9 @@ object Defaults {
 
     /**
      * V-17 / FG-27: most screen actions one "Sen yap" task may do (search scrolls count too);
-     * beyond this the assistant stops and hands the task to the user.
+     * beyond this the assistant stops and hands the task to the user. Final plan B5: 10 -> 25.
      */
-    const val STEP_BUDGET: Int = 10
+    const val STEP_BUDGET: Int = 25
 
     /**
      * G-38: most language-model calls one confirmed "Sen yap" task may make after its first plan
@@ -72,8 +72,15 @@ object Defaults {
      * G-38K (device, 01.12.2026): the model plans one page at a time and the last call only says
      * "done", so "Bluetooth'u kapat" (Settings, Bağlantılar, switch, Samsung's "Kapat" dialog, done)
      * needs 4 new plans; with 3 it reached the goal but ended with "the step limit was reached".
+     * Final plan B5: 5 -> 12, with [LLM_TASK_MAX_MS] on top.
      */
-    const val LLM_MAX_REPLANS: Int = 5
+    const val LLM_MAX_REPLANS: Int = 12
+
+    /** B5: a language-model task makes no new plan after this long; the user is told where it stopped. */
+    const val LLM_TASK_MAX_MS: Long = 3 * 60_000L
+
+    /** B5: how often a new plan may repeat a step that was already tried on the same screen. */
+    const val LLM_MAX_REPEATS: Int = 3
 
     /** V-18 / FG-36: idle time in a "Ben yapayım" guide before help is offered (adjustable). */
     const val GUIDE_IDLE_HELP_MS: Long = 20_000

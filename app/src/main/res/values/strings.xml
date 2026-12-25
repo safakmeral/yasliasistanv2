@@ -287,6 +287,15 @@
     <string name="cloud_plan_done">Bitti.</string>
     <string name="cloud_plan_stopped">Durdum.</string>
     <string name="cloud_plan_budget">Bu iş beklediğimden uzun sürdü. Buradan sonrasını siz yapabilirsiniz.</string>
+    <string name="cloud_plan_stuck">Bu işin yolunu bulamadım, durdum. Birlikte yapmak isterseniz “öğret” deyin.</string>
+    <string name="cloud_plan_stuck_after">“%1$s” sayfasına kadar geldim, sonrasını bulamadım. Birlikte yapmak isterseniz “öğret” deyin.</string>
+    <string name="cloud_connection_lost">İnternet kesildi, iş yarım kaldı. Bağlantı gelince yeniden söyleyin.</string>
+    <string name="cloud_offer_internet">İnternete ulaşamadım. İnternet ayarını açayım mı?</string>
+    <string name="cloud_offer_consent">Bunu ancak internetten yardım alarak yapabilirim, bunun için izniniz gerekiyor. İzin sayfasını açayım mı?</string>
+    <string name="cloud_opening_fix">Sayfayı açıyorum.</string>
+    <string name="device_fix_internet">Wi-Fi ya da mobil veriyi buradan açabilirsiniz.</string>
+    <string name="device_fix_consent">İzin sayfası açık. Okuyup karar verebilirsiniz.</string>
+    <string name="session_crashed">Bir sorun oldu, durdum. Yeniden söyler misiniz?</string>
     <string name="bubble_label_cloud">İnternet</string>
     <string name="bubble_description_cloud">İnternet yardımına soruyorum. Yalnız gizlenmiş bilgi gidiyor.</string>
     <string name="cloud_setup_home_button">İnternet yardımı bağlantısı</string>

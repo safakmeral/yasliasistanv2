@@ -185,7 +185,7 @@ class NiyetAdOlcumuTest {
         is Action.SendPhoto -> "FOTO:" + action.contact.id + if (action.guide) ":REHBER" else ""
         is Action.AdjustVolume -> "SES:" + action.change
         is Action.OpenSystemScreen -> "EKRAN:" + action.screen + if (action.guide) ":REHBER" else ""
-        is Action.RunPlan -> "PLAN"
+        is Action.RunPlan, is Action.OpenFix -> "PLAN"
         Action.RequestContactsPermission -> "IZIN"
         is DailyAction -> "GUNLUK"
     }

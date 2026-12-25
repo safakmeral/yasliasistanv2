@@ -7,10 +7,12 @@ import tr.yasliasistan.core.action.StepProblem
 import tr.yasliasistan.core.action.TaskOutcome
 import tr.yasliasistan.core.action.TaskRunner
 import tr.yasliasistan.core.action.TaskStep
+import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.cloud.CloudClient
 import tr.yasliasistan.core.cloud.CloudFailure
 import tr.yasliasistan.core.cloud.CloudOutcome
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.AppFix
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.DecisionLayer
@@ -79,6 +81,18 @@ interface LlmPhrases {
 
     /** G-38 (FG-27): step budget or re-plan limit used up; the user takes over. */
     fun planBudgetExceeded(): String
+
+    /** B5: it could not go on; [after] = the last thing it touched. Says where it stopped and offers "öğret". */
+    fun planStuck(after: String?): String = planBudgetExceeded()
+
+    /** B5: the connection was lost in the middle of a job: "İnternet kesildi, iş yarım kaldı." */
+    fun connectionLost(): String = unavailable()
+
+    /** B5: question that opens the internet page after a failed connection; null = only said. */
+    fun offerInternet(): String? = null
+
+    /** What is said while that page opens. */
+    fun openingFix(): String = ""
 }
 
 /** G-38: runs one plan's steps as a "Sen yap" task (risk gate, G-22 checks). Blocking, worker thread. */
@@ -124,42 +138,72 @@ class LanguageModelLayer(
     private val confirmer: StepConfirmer = StepConfirmer.DENY,
     private val stepBudget: Int = Defaults.STEP_BUDGET,
     private val maxReplans: Int = Defaults.LLM_MAX_REPLANS,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val maxTaskMs: Long = Defaults.LLM_TASK_MAX_MS,
 ) : DecisionLayer {
 
     private enum class Mode { FIRST, ANSWER, REPLAN }
 
     private sealed interface Called {
-        class Ended(val text: String) : Called
-        /** [screen] is the snapshot the plan's element ids belong to (never logged). */
-        class Reply(val reply: DecodedReply, val screen: ScreenSnapshot) : Called
+        /** [failure]: the call itself failed; [badAnswer]: the answer could not be used. */
+        class Ended(val text: String, val failure: CloudFailure? = null, val badAnswer: Boolean = false) : Called
+
+        class Reply(val reply: DecodedReply, val on: PlanScreen) : Called
+    }
+
+    /** The screen a plan's element ids belong to, with the masked labels that were sent (never logged). */
+    private class PlanScreen(val screen: ScreenSnapshot, val sentLabels: Map<Int, String>)
+
+    /** The first plan's screen, kept until the plan runs (memory only). */
+    @Volatile
+    private var firstPlan: Pair<PlannedTask, PlanScreen>? = null
+
+    @Volatile
+    private var unfinished: Pair<String, Long>? = null
+
+    /** B5: the command of the last job that got stuck, for a following "öğret"; handed out once, soon after. */
+    fun takeUnfinished(): String? {
+        val u = unfinished ?: return null
+        unfinished = null
+        return u.first.takeIf { clock() - u.second <= Defaults.CONTEXT_TTL_MS }
     }
 
     override fun decide(command: Command): Decision = ask(command.raw, Mode.FIRST)
 
     private fun ask(text: String, mode: Mode): Decision = when (val c = call(text, mode)) {
-        is Called.Ended -> Decision.Say(c.text)
-        is Called.Reply -> toDecision(c.reply, text, mode)
+        is Called.Ended -> offer(c) ?: Decision.Say(c.text)
+        is Called.Reply -> {
+            (c.reply as? DecodedReply.Plan)?.let { firstPlan = it.task to c.on }
+            toDecision(c.reply, text, mode)
+        }
+    }
+
+    /** B5: without a connection the page that fixes it is offered ("Evet" opens it). */
+    private fun offer(ended: Called.Ended): Decision? {
+        if (ended.failure != CloudFailure.NETWORK) return null
+        val question = phrases.offerInternet() ?: return null
+        return Decision.Act(Action.OpenFix(AppFix.INTERNET), certain = false, readback = question, announcement = phrases.openingFix())
     }
 
     /** One model call; the masking session is cleared before anything is executed. */
-    private fun call(text: String, mode: Mode): Called {
-        client.precheck()?.let { return Called.Ended(sentence(it)) }
+    private fun call(text: String, mode: Mode, history: List<String> = emptyList(), recovery: Recovery? = null): Called {
+        client.precheck()?.let { return Called.Ended(sentence(it), it) }
         val masking = newMasking()
         try {
             val prepared = prepare(masking, text) ?: return Called.Ended(phrases.privateData())
-            val extras = PromptExtras(prepared.apps, followUp = mode != Mode.FIRST, replan = mode == Mode.REPLAN)
+            val extras = PromptExtras(prepared.apps, followUp = mode != Mode.FIRST, replan = mode == Mode.REPLAN, history = history, recovery = recovery)
             val answer = when (val outcome = client.generate(prepared.request, extras)) {
-                is CloudOutcome.Failed -> return Called.Ended(sentence(outcome.failure))
+                is CloudOutcome.Failed -> return Called.Ended(sentence(outcome.failure), outcome.failure)
                 is CloudOutcome.Answer -> outcome.result
             }
             SafeLog.content(TAG) { "model mode=$mode screen=${prepared.sentScreen?.packageName} ${prepared.sentScreen?.elements?.filter { it.label.isNotEmpty() }?.joinToString(";") { "${it.id}:${it.label}" }} answer=$answer" }
             val reply = when (val parsed = ModelReplyParser.parse(answer)) {
-                is ParseResult.Rejected -> return Called.Ended(rejected(parsed.error))
+                is ParseResult.Rejected -> return Called.Ended(rejected(parsed.error), badAnswer = true)
                 is ParseResult.Ok -> parsed.reply
             }
             return Called.Reply(
                 ReplyDecoder(masking, prepared.snapshot, prepared.sentScreen, prepared.apps).decode(reply),
-                prepared.snapshot,
+                PlanScreen(prepared.snapshot, prepared.sentScreen?.elements?.associate { it.id to it.label }.orEmpty()),
             )
         } finally {
             masking.clear() // forget every real value of this call
@@ -217,45 +261,142 @@ class LanguageModelLayer(
     /**
      * G-38: runs a confirmed plan to its end. Blocking: call on the task's worker thread, once per
      * task (one "Dur" ends it). Returns the one sentence to say when it is over.
+     *
+     * B5: every new plan is told what was tried and how it went. A plan that starts with a step
+     * already tried on the same screen is not run; another way is asked for instead ([Recovery]:
+     * scroll or another element, one page back, the Settings search). When nothing helps, or after
+     * [maxTaskMs], it says where it stopped and offers "öğret".
      */
     fun run(plan: Action.RunPlan): String {
         val runner = executor ?: return phrases.planNotRunnable()
+        val until = clock() + maxTaskMs
+        val job = Job()
         var task = plan.plan
         var left = stepBudget
         var replans = maxReplans
+        var badAnswers = 0
         var previous: PlannedTask? = null
-        var planScreen: ScreenSnapshot? = null
+        var on: PlanScreen? = firstPlan?.takeIf { it.first === task }?.second
+        firstPlan = null
+        var firstRun = true
         while (true) {
             val before = previous
-            val shown = planScreen
-            if (before != null && shown != null && goalReached(task, before, shown)) return phrases.planDone()
-            val outcome = runner.run(task.steps.map(::toTaskStep), left)
-            left -= charged(task, outcome)
-            SafeLog.event(TAG, "plan part: steps=${task.steps.size} outcome=${outcome.javaClass.simpleName} " +
-                "problem=${(outcome as? TaskOutcome.NeedsUser)?.problem} done=${outcome.stepsDone}")
-            SafeLog.content(TAG) { "plan steps: " + task.steps.joinToString { it.action.toString() } }
-            when (outcome) {
-                is TaskOutcome.Completed -> if (task.steps.any { it.action == ScreenAction.Done }) return phrases.planDone()
-                is TaskOutcome.NeedsUser -> if (!replannable(outcome)) return outcome.message
-                is TaskOutcome.Stopped -> return phrases.planStopped()
-                else -> return outcome.message ?: phrases.planStopped()
+            val shown = on
+            if (!firstRun && before != null && shown != null && goalReached(task, before, shown.screen)) return phrases.planDone()
+            firstRun = false
+            var recovery: Recovery? = null
+            if (job.alreadyTried(task, shown)) {
+                recovery = job.nextRecovery() ?: return stuck(plan, job)
+                SafeLog.event(TAG, "same step again on the same screen: $recovery")
+                if (recovery == Recovery.WENT_BACK) {
+                    // One page back is done on the phone; no model call is needed for it.
+                    val back = runner.run(listOf(TaskStep(StepPlanner.fixed(ScreenAction.Back), explore = null)), left)
+                    left--
+                    if (back is TaskOutcome.Stopped) return phrases.planStopped()
+                }
+                previous = null
+            } else {
+                val outcome = runner.run(task.steps.map(::toTaskStep), left)
+                left -= charged(task, outcome)
+                job.note(task, outcome, shown)
+                SafeLog.event(TAG, "plan part: steps=${task.steps.size} outcome=${outcome.javaClass.simpleName} " +
+                    "problem=${(outcome as? TaskOutcome.NeedsUser)?.problem} done=${outcome.stepsDone}")
+                SafeLog.content(TAG) { "plan steps: " + task.steps.joinToString { it.action.toString() } }
+                when (outcome) {
+                    is TaskOutcome.Completed -> if (task.steps.any { it.action == ScreenAction.Done }) return phrases.planDone()
+                    is TaskOutcome.NeedsUser -> if (!replannable(outcome)) return outcome.message
+                    is TaskOutcome.Stopped -> return phrases.planStopped()
+                    else -> return outcome.message ?: phrases.planStopped()
+                }
+                previous = task.takeIf { outcome is TaskOutcome.Completed }
+                SafeLog.event(TAG, "replan after ${outcome.javaClass.simpleName}")
             }
-            if (left <= 0 || replans <= 0) return phrases.planBudgetExceeded() // FG-27
-            replans--
-            SafeLog.event(TAG, "replan after ${outcome.javaClass.simpleName}")
-            previous = task.takeIf { outcome is TaskOutcome.Completed }
-            task = when (val next = replan(plan.command)) {
-                is Called.Ended -> return next.text
-                is Called.Reply -> next.reply.also { planScreen = next.screen }.let { reply ->
-                    when (reply) {
-                        is DecodedReply.Plan -> reply.task.takeIf { it.confident || confirmUnsure(it) }
-                            ?: return phrases.planStopped()
+            while (true) {
+                if (left <= 0 || replans <= 0 || clock() >= until) return stuck(plan, job) // FG-27
+                replans--
+                val next = replan(plan.command, job.history(), recovery)
+                val unusable = (next as? Called.Ended)?.badAnswer == true ||
+                    ((next as? Called.Reply)?.reply is DecodedReply.Rejected)
+                // A badly formed answer is asked for once more; nothing was done with it.
+                if (unusable && badAnswers++ < MAX_BAD_ANSWERS) continue
+                when (next) {
+                    is Called.Ended -> return if (next.failure in CONNECTION) phrases.connectionLost() else next.text
+                    is Called.Reply -> when (val reply = next.reply) {
+                        is DecodedReply.Plan -> {
+                            if (!reply.task.confident && !confirmUnsure(reply.task)) return phrases.planStopped()
+                            on = next.on
+                            task = reply.task
+                        }
                         is DecodedReply.CannotDo -> return reply.reason
                         is DecodedReply.Question -> return rejected(ReplyError.NOT_EXACTLY_ONE) // no question mid-task (FG-06)
                         is DecodedReply.Rejected -> return rejected(reply.error)
                     }
                 }
+                break
             }
+        }
+    }
+
+    private fun stuck(plan: Action.RunPlan, job: Job): String {
+        unfinished = plan.command.substringBefore('\n') to clock()
+        return phrases.planStuck(job.lastTouched)
+    }
+
+    /** B5: what one running task has tried so far (memory only). */
+    private class Job {
+        private val tried = HashSet<String>()
+        private val lines = ArrayDeque<String>()
+        private var repeats = 0
+
+        /** The last thing really touched, as the user saw it. */
+        var lastTouched: String? = null
+            private set
+
+        fun history(): List<String> = lines.mapIndexed { i, line -> "${i + 1}. $line" }
+
+        /** Remembers the plan's first step on this screen; true when it was tried there before. */
+        fun alreadyTried(task: PlannedTask, on: PlanScreen?): Boolean {
+            val first = counted(task).firstOrNull() ?: return false
+            if (on == null) return false
+            val page = on.screen.elements.map { Triple(it.role, it.label, it.checked) }.hashCode()
+            return !tried.add("${on.screen.frontPackage()}/$page/${name(first)}/${(first as? ScreenAction.Targeted)?.target?.id}")
+        }
+
+        fun nextRecovery(): Recovery? = Recovery.entries.getOrNull(repeats++)
+
+        fun note(task: PlannedTask, outcome: TaskOutcome, on: PlanScreen?) {
+            val steps = counted(task)
+            steps.take(outcome.stepsDone).forEach { step ->
+                add(step, on, "oldu")
+                (step as? ScreenAction.Targeted)?.target?.label?.substringBefore(',')?.trim()
+                    ?.takeIf { it.isNotEmpty() && it.length <= MAX_LABEL }?.let { lastTouched = it }
+            }
+            val problem = (outcome as? TaskOutcome.NeedsUser)?.problem ?: return
+            steps.getOrNull(outcome.stepsDone)?.let { add(it, on, result(problem)) }
+        }
+
+        private fun add(step: ScreenAction, on: PlanScreen?, result: String) {
+            val id = (step as? ScreenAction.Targeted)?.target?.id
+            // Only what was already sent, and nothing that stands for a person or number.
+            val label = id?.let { on?.sentLabels?.get(it) }?.takeIf { '[' !in it && it.length <= MAX_LABEL && it.isNotBlank() }
+            lines += name(step) + (label?.let { " '$it'" } ?: "") + ": " + result
+            while (lines.size > MAX_LINES) lines.removeFirst()
+        }
+
+        private fun name(step: ScreenAction): String =
+            step.kind.wireName + ((step as? ScreenAction.Scroll)?.let { " ${it.direction.wireName}" } ?: "")
+
+        private fun result(problem: StepProblem) = when (problem) {
+            StepProblem.NOT_FOUND -> "öge bulunamadı"
+            StepProblem.NO_REACTION -> "ekran değişmedi"
+            StepProblem.UNEXPECTED_PAGE -> "beklenmeyen sayfa açıldı, geri dönüldü"
+            StepProblem.SCREEN_CHANGED -> "yapılmadı, sayfa değişmişti"
+            StepProblem.UNEXPECTED_WINDOW -> "yapılmadı, araya başka pencere girdi"
+        }
+
+        private companion object {
+            const val MAX_LINES = 8
+            const val MAX_LABEL = 40
         }
     }
 
@@ -292,7 +433,8 @@ class LanguageModelLayer(
     }
 
     /** The same command, masked again, with the fresh screen (FG-24 "ekranı yeniden oku"). */
-    private fun replan(command: String): Called = call(command, Mode.REPLAN)
+    private fun replan(command: String, history: List<String>, recovery: Recovery?): Called =
+        call(command, Mode.REPLAN, history, recovery)
 
     /** FG-82 mid-task: an unsure new plan runs only after the user's explicit yes. */
     private fun confirmUnsure(task: PlannedTask): Boolean =
@@ -301,7 +443,7 @@ class LanguageModelLayer(
     /** Screen actions a part of the task used, as the task runner counts them (at least one). */
     private fun charged(task: PlannedTask, outcome: TaskOutcome): Int {
         val used = if (outcome is TaskOutcome.Completed) {
-            task.steps.count { it.action !is ScreenAction.Wait && it.action !is ScreenAction.HandOver && it.action != ScreenAction.Done }
+            counted(task).size
         } else {
             outcome.stepsDone + 1
         }
@@ -354,6 +496,15 @@ class LanguageModelLayer(
 
     private companion object {
         const val TAG = "LanguageModel"
+
+        /** Badly formed answers asked for again in one task. */
+        const val MAX_BAD_ANSWERS = 1
+
+        val CONNECTION = setOf(CloudFailure.NETWORK, CloudFailure.TIMEOUT, CloudFailure.UNAVAILABLE)
+
+        /** The steps that touch the screen, as the task runner counts them. */
+        fun counted(task: PlannedTask): List<ScreenAction> =
+            task.steps.map { it.action }.filter { it !is ScreenAction.Wait && it !is ScreenAction.HandOver && it != ScreenAction.Done }
 
         /**
          * G-38: mismatches that a new plan on the fresh screen may fix. A screen the user changed

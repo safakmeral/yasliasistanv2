@@ -8,7 +8,7 @@ import tr.yasliasistan.core.text.TurkishText
  */
 object FollowUpPolicy {
     fun allows(done: Action): Boolean = when (done) {
-        is Action.CallContact, is Action.MessageContact, is Action.SendPhoto, Action.RequestContactsPermission -> false
+        is Action.CallContact, is Action.MessageContact, is Action.SendPhoto, is Action.OpenFix, Action.RequestContactsPermission -> false
         is DailyAction.CallNumber, is DailyAction.OpenCamera, is DailyAction.AddContact, is DailyAction.Teach, DailyAction.Emergency -> false
         is DailyAction.Search -> done.place != SearchPlace.YOUTUBE // a video may start talking
         is Action.OpenSystemScreen -> !done.guide
