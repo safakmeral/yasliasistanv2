@@ -29,8 +29,8 @@ data class OverlayState(
     /** "Dur" is shown whenever anything is running; listening implies a session. */
     val stopVisible: Boolean get() = sessionActive || listening
 
-    /** Only a bubble with nothing to tell may leave (never while the microphone is open or a job runs). */
-    val bubbleHidesOnOwnPage: Boolean get() = !stopVisible && !cloudBusy && phase == Phase.IDLE
+    /** Nothing is open or running: the bubble may leave our own pages and "Hey yardımcı" may listen. */
+    val idle: Boolean get() = !stopVisible && !cloudBusy && phase == Phase.IDLE
 
     /** The open microphone wins; otherwise a cloud request shows the "İnternet" look (G-34). */
     val bubbleLook: BubbleLook get() = when {

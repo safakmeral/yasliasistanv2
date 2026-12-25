@@ -135,11 +135,14 @@ fun NavigationRow(@DrawableRes icon: Int, title: String, hint: String? = null, o
                     Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                painterResource(R.drawable.ic_next), contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp),
-            )
+            // With very large text the words need the room more than the arrow does.
+            if (LocalDensity.current.fontScale < 1.6f) {
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    painterResource(R.drawable.ic_next), contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(26.dp),
+                )
+            }
         }
     }
 }

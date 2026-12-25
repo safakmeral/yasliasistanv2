@@ -96,6 +96,9 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
     private var overlay: OverlayController? = null
     private var captionJob: Job? = null
     private var pagesJob: Job? = null
+
+    /** B8: "Hey yardımcı"; closed unless the user turned it on. */
+    private var wake: tr.yasliasistan.app.wake.WakeController? = null
     private var voiceInput: VoiceInputCoordinator? = null
     private var session: AssistantSession? = null
     private var worker: WorkerThread? = null
@@ -218,6 +221,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             .also { ScreenActions.runner = it }
         ScreenActions.global = ::performGlobalAction
         TypedCommands.register(this)
+        wake = tr.yasliasistan.app.wake.WakeController(this, ::onBubbleTapped).also { it.start() }
         SafeLog.event(TAG, "service connected")
     }
 
@@ -331,6 +335,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         private val worker: WorkerThread,
     ) : SessionPorts {
         override fun render(state: OverlayState) {
+            wake?.assistantBusy = !state.idle
             overlay?.render(state)
         }
 
@@ -453,6 +458,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
     private fun tearDown() {
         TypedCommands.register(null)
+        wake?.release()
+        wake = null
         WorkerFailures.listener = null
         ScreenActions.runner = null
         ScreenActions.global = null

@@ -100,7 +100,7 @@
     <string name="voice_setup_title">Sesli komut</string>
     <string name="voice_setup_privacy">Sesinizi yalnız telefonunuzun içinde yazıya çeviririm. Sesiniz internete gönderilmez ve kaydedilmez.</string>
     <string name="voice_mic_title">1. Mikrofon izni</string>
-    <string name="voice_mic_why">Söylediklerinizi duyabilmem için mikrofon izni gerekiyor. Mikrofonu yalnız siz \"Konuş\" düğmesine dokunduğunuzda açarım. Mikrofon açıkken düğmede \"Dinliyorum\" yazar.</string>
+    <string name="voice_mic_why">Söylediklerinizi duyabilmem için mikrofon izni gerekiyor. Mikrofonu siz \"Konuş\" düğmesine dokununca açarım. Mikrofon açıkken düğmede \"Dinliyorum\" yazar.</string>
     <string name="voice_mic_granted">Mikrofon izni verildi.</string>
     <string name="voice_mic_ask">Mikrofona izin ver</string>
     <string name="voice_mic_denied">İzin kapalı. Aşağıdaki düğmeye basın. \"İzinler\", sonra \"Mikrofon\" bölümüne girin ve \"Uygulama kullanılırken izin ver\" seçin.</string>
@@ -182,7 +182,7 @@
     <string name="privacy_title">Gizlilik ve izinler</string>
     <string name="privacy_intro">Burada bilgilerinizin nerede kaldığını anlatıyorum. Üç ayrı izin var. Her birine ayrı karar verirsiniz. Hiçbirine izin vermeseniz de size yardım ederim.</string>
     <string name="privacy_stays_title">Telefonunuzda kalanlar</string>
-    <string name="privacy_stays">Sesiniz, ekranınızın görüntüsü, rehberiniz ve mesajlarınız telefonunuzdan çıkmaz. Sesinizi telefonun kendisi yazıya çevirir.</string>
+    <string name="privacy_stays">Sesiniz, ekranınızın görüntüsü, rehberiniz ve mesajlarınız telefonunuzdan çıkmaz. Sesinizi telefonun kendisi yazıya çevirir. Mikrofonu siz \"Konuş\" düğmesine dokununca açarım. Ayarlar\'dan \"Hey yardımcı\" özelliğini açarsanız, ekran açıkken bu sözü beklemek için de açık tutarım.</string>
     <string name="privacy_cloud_title">1. İnternetten yardım (yurt dışı)</string>
     <string name="privacy_cloud_body">Bazı işleri telefon tek başına çözemez. O zaman isteğinizin yazısını ve ekrandaki düğme adlarını internetteki bir yapay zekâya sorarım. Bir ayarın yerini sorarken telefonunuzun markasını, modelini, Android ve One UI sürümünü de söylerim; bunlar sizi tanıtan bilgiler değildir. Göndermeden önce adları, numaraları ve mesajları telefonda gizlerim. Yerlerine \"KİŞİ 1\" gibi işaretler koyarım.</string>
     <string name="privacy_cloud_where">Bu yazılar yurt dışına gider: Google\'a (Gemini) ve gerekirse yedek olarak ABD\'deki Groq\'a. Arada Cloudflare adlı bir aracı sunucudan geçer. Google, ücretsiz hizmete gönderilenleri kendi ürünlerini geliştirmek için kullanabilir; çalışanları bunları okuyabilir.</string>
@@ -200,7 +200,7 @@
     <string name="privacy_status_refused">Şu an: izin vermediniz.</string>
     <string name="privacy_status_not_asked">Henüz seçmediniz. Seçene kadar izin yok sayılır.</string>
     <string name="privacy_status_outdated">Bu metin değişti. Lütfen yeniden seçin. Seçene kadar izin yok sayılır.</string>
-    <string name="privacy_change_later">Kararınızı istediğiniz an bu sayfadan değiştirebilirsiniz. Ana ekrandaki \"Gizlilik ve izinler\" düğmesine dokunmanız yeter.</string>
+    <string name="privacy_change_later">Kararınızı istediğiniz an bu sayfadan değiştirebilirsiniz. Ana ekranda \"Ayarlar\", sonra \"Gizlilik ve izinler\" yazısına dokunmanız yeter.</string>
     <string name="privacy_details_button">Ayrıntılı metni oku</string>
     <string name="privacy_done">Bitti</string>
     <string name="data_delete_title">Verilerimi sil</string>
@@ -219,7 +219,7 @@
     <string name="privacy_d_controller_title">Veri sorumlusu</string>
     <string name="privacy_d_controller">Veri sorumlusu, bu uygulamayı bitirme projesi olarak geliştiren öğrencidir: %1$s. İletişim: %2$s.</string>
     <string name="privacy_d_data_title">Hangi bilgiler, nerede?</string>
-    <string name="privacy_d_data_device">Telefonunuzda kalır, hiçbir yere gönderilmez: sesiniz, sesinizin yazıya çevrilmiş hâli, ekrandaki bilgilerin tamamı, rehberiniz, gizlenen bilgilerin gerçek karşılıkları, kayıtlı işler, kullanım ölçümleri ve izin kayıtlarınız. Ekran görüntüsü hiç alınmaz.</string>
+    <string name="privacy_d_data_device">Telefonunuzda kalır, hiçbir yere gönderilmez: sesiniz, sesinizin yazıya çevrilmiş hâli, ekrandaki bilgilerin tamamı, rehberiniz, gizlenen bilgilerin gerçek karşılıkları, kayıtlı işler, kullanım ölçümleri ve izin kayıtlarınız. Ekran görüntüsü hiç alınmaz. \"Hey yardımcı\" özelliği baştan kapalıdır. Açarsanız mikrofon ekran açıkken bu sözü bekler; duyulan ses yalnız telefonun belleğinde işlenir, hemen silinir, kaydedilmez. Ekran kapanınca, pil yüzde 20\'nin altına inince ve telefon görüşmesinde mikrofon kapanır.</string>
     <string name="privacy_d_data_cloud">Yalnız \"İnternetten yardım\" iznini verirseniz ve telefon bir işi kendi başına çözemezse gönderilir: gizlenmiş komut yazısı, ekrandaki düğme ve başlıkların gizlenmiş kısa özeti, yapılabilecek işlemlerin listesi ve açık olan uygulamanın adı (yalnız izin verilen uygulamalardan). Bir ayar sayfasının yolu sorulurken ayrıca telefonunuzun markası, modeli, Android sürümü ve One UI sürümü gönderilir; bunlar kişisel bilgi değildir, seri numarası ya da telefonu tanıtan bir kimlik gönderilmez. Gizlenmiş yazı bile bağlamdan size ait bir bilgi taşıyabileceği için kişisel veri sayılır.</string>
     <string name="privacy_d_purpose_title">Neden?</string>
     <string name="privacy_d_purpose">Söylediğiniz işi anlamak ve telefonda adım adım yapmak ya da size göstermek için. Bilgileriniz reklam, satış ya da başka bir amaçla kullanılmaz.</string>

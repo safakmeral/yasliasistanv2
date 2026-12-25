@@ -30,6 +30,7 @@ object DeleteAllData {
         tr.yasliasistan.app.device.FolderMemory.clearAll()
         tr.yasliasistan.app.device.GuideMemory.clearAll()
         tr.yasliasistan.app.apps.AllowedApps.reset()
+        tr.yasliasistan.app.wake.WakeSettings.set(false)
         AppConsents.clearAll()
         AppMetrics.store.deleteAll {
             SafeLog.event(TAG, "all local data deleted")

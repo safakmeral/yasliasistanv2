@@ -74,7 +74,7 @@
     <string name="settings_listen_hint">Mikrofon ve Türkçe dil paketi</string>
     <string name="settings_contacts">Rehber</string>
     <string name="settings_apps">İzinli uygulamalar</string>
-    <string name="settings_apps_hint">Hangi uygulamalarda dokunabilirim</string>
+    <string name="settings_apps_hint">Nerelerde dokunabilirim</string>
     <string name="settings_privacy">Gizlilik ve izinler</string>
     <string name="settings_privacy_hint">Kararlarınız ve verileriniz</string>
     <string name="settings_cloud">İnternet yardımı bağlantısı</string>
@@ -94,6 +94,16 @@
     <string name="apps_others">Kapalı olanlar</string>
     <string name="apps_bank">Banka ve ödeme uygulaması. Güvenliğiniz için açılamaz.</string>
     <string name="apps_always">Her zaman açık</string>
+
+    <string name="settings_wake">Hey yardımcı (deneysel)</string>
+    <string name="wake_title">Hey yardımcı (deneysel)</string>
+    <string name="wake_body">Düğmeye dokunmadan \"Hey yardımcı\" diyerek beni çağırabilirsiniz.</string>
+    <string name="wake_mic">Bunun için ekran açıkken mikrofon açık kalır. Ses telefonunuzdan çıkmaz ve kaydedilmez. Ekranın üst köşesinde yeşil mikrofon işareti görürsünüz.</string>
+    <string name="wake_limits">Bu özellik deneme aşamasında. Bazen duymayabilir, bazen yanlış açılabilir. Pil biraz daha çabuk biter. Pil yüzde 20\'nin altına inince ve telefon görüşmesinde kapanır.</string>
+    <string name="wake_model_needed">Önce küçük bir ses modeli indirmem gerekiyor. Bir kez yeter.</string>
+    <string name="wake_on">Açık. \"Hey yardımcı\" deyin.</string>
+    <string name="wake_turn_on">Aç</string>
+    <string name="wake_turn_off">Kapat</string>
 
     <string name="battery_title">Pil kısıtlaması</string>
     <string name="battery_body">Bazı telefonlar pili korumak için uygulamaları kapatır. O zaman yuvarlak düğmem kaybolur.</string>

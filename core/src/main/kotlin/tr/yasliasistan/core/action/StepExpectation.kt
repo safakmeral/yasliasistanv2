@@ -55,7 +55,7 @@ object StepVerifier {
 
     fun verify(expect: StepExpectation, before: ScreenSnapshot, after: ScreenSnapshot, changed: Boolean): StepVerdict {
         val front = after.frontPackage()
-        if (expect.packageName != null && front != expect.packageName) {
+        if (expect.packageName != null && !samePlace(front, expect.packageName)) {
             return if (front == before.frontPackage()) StepVerdict.NO_REACTION else StepVerdict.UNEXPECTED_PAGE
         }
         expect.element?.let { wanted ->
@@ -67,6 +67,12 @@ object StepVerifier {
         if (expect.screenChanges && !changed) return StepVerdict.NO_REACTION
         return StepVerdict.MATCH
     }
+
+    /** B5 (device): "Cihaz bakımı" and "Erişilebilirlik" are Settings pages, but packages of their own on Samsung. */
+    private fun samePlace(front: String?, expected: String) =
+        front == expected || (front in SETTINGS_PARTS && expected in SETTINGS_PARTS)
+
+    private val SETTINGS_PARTS = setOf("com.android.settings", "com.samsung.android.lool", "com.samsung.accessibility")
 }
 
 /** Package of the app window in front (the active one, else the first app window). */

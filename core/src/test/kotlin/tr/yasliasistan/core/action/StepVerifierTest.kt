@@ -71,4 +71,10 @@ class StepVerifierTest {
     fun expectationNeverPrintsTheLabel() {
         assertEquals(false, parlaklik.toString().contains("Parlaklık"))
     }
+
+    @Test
+    fun aSettingsPageInAPackageOfItsOwnIsStillSettings() {
+        val care = screen(el(1, "Depolama", Bounds(0, 300, 1080, 420), pkg = "com.samsung.android.lool"), pkg = "com.samsung.android.lool")
+        assertEquals(StepVerdict.MATCH, StepVerifier.verify(StepExpectation(packageName = SETTINGS), home, care, changed = true))
+    }
 }

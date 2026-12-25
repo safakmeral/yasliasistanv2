@@ -56,6 +56,15 @@ class PrivacyTextTest {
     }
 
     @Test
+    fun theNoticeSaysWhenTheMicrophoneIsOpen() {
+        // B8 (version 3): "Hey yardımcı" keeps the microphone open while the screen is on.
+        assertTrue(strings.getValue("privacy_stays").contains("Hey yardımcı"))
+        listOf("Hey yardımcı", "baştan kapalıdır", "kaydedilmez", "Ekran kapanınca").forEach {
+            assertTrue(it, strings.getValue("privacy_d_data_device").contains(it))
+        }
+    }
+
+    @Test
     fun acceptAndRefuseAreBothPresentAndNeutral() {
         assertEquals("Kabul ediyorum", strings["privacy_accept"])
         assertEquals("Kabul etmiyorum", strings["privacy_refuse"])
@@ -78,10 +87,10 @@ class PrivacyTextTest {
         val canonical = noticeTexts.toSortedMap().entries.joinToString("\n") { "${it.key}=${it.value}" }
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
         val fingerprint = digest.joinToString("") { "%02x".format(it) }
-        assertEquals("v2:$FINGERPRINT_V2", "v${PrivacyNotice.TEXT_VERSION}:$fingerprint")
+        assertEquals("v3:$FINGERPRINT_V3", "v${PrivacyNotice.TEXT_VERSION}:$fingerprint")
     }
 
     private companion object {
-        const val FINGERPRINT_V2 = "a07529f71e90b26d25df4f1dafdf52cebed8c2711e2290e99c4a3ea12d7f9c88"
+        const val FINGERPRINT_V3 = "468727e20c2296c5c2d64941881365b091894e65a391da1bd81adb860b0d17f3"
     }
 }

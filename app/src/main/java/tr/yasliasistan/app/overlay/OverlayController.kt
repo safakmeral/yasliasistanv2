@@ -114,7 +114,7 @@ class OverlayController(
     fun render(newState: OverlayState) {
         state = newState
         bubble.render(newState.bubbleLook)
-        bubble.visibility = if (ownPageInFront && newState.bubbleHidesOnOwnPage) View.INVISIBLE else View.VISIBLE
+        bubble.visibility = if (ownPageInFront && newState.idle) View.INVISIBLE else View.VISIBLE
         val panelled = renderPanel(newState.panel.takeIf { bubbleShown && !stepConfirm })
         val stopAlone = newState.stopVisible && !panelled
         if (stopAlone && bubbleShown && !stopShown) {

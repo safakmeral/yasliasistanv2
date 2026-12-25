@@ -57,7 +57,7 @@ import tr.yasliasistan.core.consent.ConsentStatus
 /** Setup wizard, home, lessons and settings (B6). */
 class MainActivity : ComponentActivity() {
 
-    private enum class Page { WIZARD, HOME, TEACH, SETTINGS, VOICE, APPS, BATTERY, NOTICE }
+    private enum class Page { WIZARD, HOME, TEACH, SETTINGS, VOICE, WAKE, APPS, BATTERY, NOTICE }
 
     /** What the system says about our permissions; read again on every return to the app. */
     private data class Granted(val mic: MicAdvice, val contacts: Boolean, val cloudReady: Boolean, val batteryFree: Boolean)
@@ -158,9 +158,10 @@ class MainActivity : ComponentActivity() {
             }
             Page.SETTINGS -> {
                 BackHandler { page.value = Page.HOME }
-                SettingsScreen(SettingsState(has.contacts, has.cloudReady, has.batteryFree), ::openSetting) { page.value = Page.HOME }
+                SettingsScreen(SettingsState(has.contacts, has.cloudReady, has.batteryFree, tr.yasliasistan.app.wake.WakeSettings.on.value), ::openSetting) { page.value = Page.HOME }
             }
             Page.VOICE -> SubPage { back -> VoiceSettingsScreen(back) }
+            Page.WAKE -> SubPage { back -> tr.yasliasistan.app.ui.WakeScreen(back) }
             Page.APPS -> SubPage { back -> AllowedAppsScreen(back) }
             Page.BATTERY -> SubPage { back -> BatteryScreen(has.batteryFree, back) }
             Page.NOTICE -> {
@@ -226,6 +227,7 @@ class MainActivity : ComponentActivity() {
     private fun openSetting(target: SettingsTarget) {
         when (target) {
             SettingsTarget.VOICE -> page.value = Page.VOICE
+            SettingsTarget.WAKE -> page.value = Page.WAKE
             SettingsTarget.APPS -> page.value = Page.APPS
             SettingsTarget.BATTERY -> page.value = Page.BATTERY
             SettingsTarget.LISTEN -> open(ListenSetupActivity::class.java)

@@ -43,9 +43,9 @@ import tr.yasliasistan.core.risk.AllowedAppChoices
 import tr.yasliasistan.core.risk.BankBlock
 
 /** Pages and screens the settings list leads to. */
-enum class SettingsTarget { VOICE, LISTEN, CONTACTS, APPS, PRIVACY, CLOUD, BATTERY, SETUP }
+enum class SettingsTarget { VOICE, LISTEN, WAKE, CONTACTS, APPS, PRIVACY, CLOUD, BATTERY, SETUP }
 
-data class SettingsState(val contactsGranted: Boolean, val cloudReady: Boolean, val batteryFree: Boolean)
+data class SettingsState(val contactsGranted: Boolean, val cloudReady: Boolean, val batteryFree: Boolean, val wakeOn: Boolean)
 
 /** Everything technical lives here, away from the home screen (B6). */
 @Composable
@@ -55,6 +55,7 @@ fun SettingsScreen(state: SettingsState, open: (SettingsTarget) -> Unit, onBack:
         SectionTitle(stringResource(R.string.settings_group_voice))
         Row(R.drawable.ic_speaker, R.string.settings_voice, R.string.settings_voice_hint) { open(SettingsTarget.VOICE) }
         Row(R.drawable.ic_mic, R.string.settings_listen, R.string.settings_listen_hint) { open(SettingsTarget.LISTEN) }
+        Row(R.drawable.ic_mic, R.string.settings_wake, if (state.wakeOn) R.string.settings_state_on else R.string.settings_state_off) { open(SettingsTarget.WAKE) }
         SectionTitle(stringResource(R.string.settings_group_permissions))
         Row(R.drawable.ic_person, R.string.settings_contacts, if (state.contactsGranted) R.string.settings_state_on else R.string.settings_state_off) { open(SettingsTarget.CONTACTS) }
         Row(R.drawable.ic_apps, R.string.settings_apps, R.string.settings_apps_hint) { open(SettingsTarget.APPS) }
@@ -151,8 +152,12 @@ private fun AppRow(app: InstalledApp, on: Boolean) {
                 if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.width(12.dp))
-            if (bank) Icon(painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(32.dp))
-            else Switch(checked = on, onCheckedChange = null, enabled = !always)
+            // A disabled switch looks switched off; a fixed row shows a sign instead.
+            when {
+                bank -> Icon(painterResource(R.drawable.ic_lock), contentDescription = null, modifier = Modifier.size(32.dp))
+                always -> Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(32.dp))
+                else -> Switch(checked = on, onCheckedChange = null)
+            }
         }
     }
 }
