@@ -102,6 +102,9 @@ object DailyTexts {
         else -> "Şarj yüzde $percent."
     }
 
+    fun abilities() = "Saati söyler, alarm kurar, feneri açarım. Birini arar, mesaj yazarım. " +
+        "“Feneri aç” ya da “Yazıları büyüt” deyin. Kendiniz öğrenmek isterseniz “öğret” deyin."
+
     fun batteryUnknown() = "Şarj durumunu şu an okuyamadım."
 
     // --- Phone -----------------------------------------------------------------------------------

@@ -102,12 +102,3 @@ private fun CloudSetupScreen(onDone: () -> Unit) {
         SecondaryButton(stringResource(R.string.cloud_setup_back), onClick = onDone)
     }
 }
-
-/** Home-screen entry: one button to the connection setup. */
-@Composable
-fun CloudSetupEntry() {
-    val context = LocalContext.current
-    SecondaryButton(stringResource(R.string.cloud_setup_home_button)) {
-        context.startActivity(Intent(context, CloudSetupActivity::class.java))
-    }
-}

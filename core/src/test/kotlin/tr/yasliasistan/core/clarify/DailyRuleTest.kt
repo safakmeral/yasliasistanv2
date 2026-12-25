@@ -1,6 +1,7 @@
 package tr.yasliasistan.core.clarify
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tr.yasliasistan.core.contacts.ContactBook
@@ -165,6 +166,16 @@ class DailyRuleTest {
             "bugün günlerden ne", "bugün ayın kaçı", "bugün hangi gün", "tarih ne", "bugünün tarihi ne", "bugün ne", "günlerden ne bugün", "hangi gündeyiz", "ayın kaçındayız",
         )
         assertEquals("SAY Yarın 26 Aralık 2026, cumartesi.", code(decide("yarın günlerden ne")))
+    }
+
+    @Test
+    fun whatItCanDoIsAnsweredWithoutTheInternet() {
+        for (c in listOf("ne yapabilirsin", "neler yapabilirsin", "ne yapabiliyorsun", "sen neler yapabiliyorsun", "sana ne diyebilirim",
+            "neler sorabilirim", "ne işe yararsın", "hangi işleri yapabilirsin", "bana hangi konularda yardım edebilirsin", "başka neler yapabilirsin", "ne yapabilirim"))
+            assertEquals(c, Decision.Say(DailyTexts.abilities()), decide(c))
+        for (c in listOf("mercimek çorbasını nasıl yapabilirim", "Ayşe'ye ne diyebilirim", "ağrı için ne yapabilirim", "yarın ne yapabiliriz parkta",
+            "bu ilaç ne işe yarar", "bu ne işe yarar", "bu düğme ne işe yarıyor"))
+            assertFalse(c, decide(c) == Decision.Say(DailyTexts.abilities()))
     }
 
     @Test

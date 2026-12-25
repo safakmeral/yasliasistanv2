@@ -91,6 +91,7 @@ class PrivacyTextTest {
     }
 
     private companion object {
-        const val FINGERPRINT_V3 = "468727e20c2296c5c2d64941881365b091894e65a391da1bd81adb860b0d17f3"
+        // 25.12.2026: two unused home-screen button labels were removed; the notice itself is the same, so still v3.
+        const val FINGERPRINT_V3 = "a14b8ac73ac50608eb89ddf5331581ed2f4a88b8bed4c43f3f4cc3e1cc88063e"
     }
 }

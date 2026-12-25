@@ -242,7 +242,21 @@ internal object InfoIntents {
 
     fun decide(t: List<String>, facts: PhoneFacts): Decision? {
         val rest = Daily.rest(t)
-        return clock(t, rest, facts) ?: date(t, rest, facts) ?: battery(t, rest, facts)
+        return clock(t, rest, facts) ?: date(t, rest, facts) ?: battery(t, rest, facts) ?: abilities(t, rest)
+    }
+
+    private val abilityWords = setOf("neler", "nelere", "baska", "isler", "isleri", "is", "ise", "isi", "hangi", "yarar", "yararsin", "yariyorsun", "senin", "sana", "size", "konuda", "konularda", "yardim", "komutlar", "komut")
+
+    /** "Ne yapabilirsin?", "Sana ne diyebilirim?", "Ne işe yararsın?": answered with examples, without the internet. */
+    private fun abilities(t: List<String>, rest: List<String>): Decision? {
+        val asks = rest.any {
+            it.startsWith("yapabilir") || it.startsWith("yapabiliyor") || it.startsWith("diyebilir") || it.startsWith("sorabilir") ||
+                it.startsWith("soyleyebilir") || it.startsWith("edebilir") || it.startsWith("yarar") || it.startsWith("yariyor")
+        }
+        // "Bu ne işe yarar?" asks about a thing, not about the assistant.
+        val question = t.any { it in setOf("ne", "neler", "nelere", "hangi") } && t.none { it in setOf("bu", "su", "o", "bunu", "sunu", "onu") }
+        val verb = Regex("(yapabil|diyebil|sorabil|soyleyebil|edebil|yarar|yariyor)\\w*")
+        return if (asks && question && rest.all { it in abilityWords || verb.matches(it) }) Decision.Say(DailyTexts.abilities()) else null
     }
 
     private val clockWords = setOf("saat", "saati", "saatin", "saatimiz", "kac", "kaci", "kactir", "kacdir", "soyle", "soyler", "soylesene", "soyleyin", "oldu", "olmus", "var", "nedir", "ogren", "ogrenebilir", "ogrenmek", "saatler", "gosteriyor", "suan", "suanda", "kacti", "bilgisi", "zaman")

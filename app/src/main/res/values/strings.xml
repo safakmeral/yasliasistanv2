@@ -2,13 +2,8 @@
 <!-- All user-facing text is Turkish and lives here. -->
 <resources>
     <string name="app_name">Telefon Asistanı</string>
-    <string name="home_title">Merhaba</string>
-    <string name="home_body">Ben telefon asistanınızım. Size telefonunuzu kullanırken yardım edeceğim.</string>
 
     <!-- Home: accessibility status (G-05) -->
-    <string name="home_needs_permission">Size yardım edebilmem için bir izin açmanız gerekiyor.</string>
-    <string name="home_start_setup">İzni aç</string>
-    <string name="home_ready">Hazırım. Asistan açık.</string>
 
     <!-- Accessibility disclosure, shown before any settings screen (NFG-65) -->
     <string name="a11y_disclosure_title">Önce bilmeniz gerekenler</string>
@@ -96,7 +91,6 @@
     <string name="confirm_no_description">Hayır. Asistan işi yapmaz.</string>
 
     <!-- Voice setup screen (G-07): microphone permission and Turkish offline pack -->
-    <string name="home_voice_setup">Sesli komutu hazırla</string>
     <string name="voice_setup_title">Sesli komut</string>
     <string name="voice_setup_privacy">Sesinizi yalnız telefonunuzun içinde yazıya çeviririm. Sesiniz internete gönderilmez ve kaydedilmez.</string>
     <string name="voice_mic_title">1. Mikrofon izni</string>
@@ -147,7 +141,6 @@
     <string name="voice_model_failed_checksum">İnen dosya bozuk çıktı, sildim. Yeniden deneyin. Bu arada isterseniz yazarak söyleyebilirsiniz.</string>
     <string name="voice_model_failed_space">Telefonda yeterli boş yer yok. Biraz yer açıp yeniden deneyin. Bu arada isterseniz yazarak söyleyebilirsiniz.</string>
     <string name="voice_model_unavailable">Bu telefonda internetsiz ses tanıma çalışmıyor. Sesinizi internete göndermediğim için komutları yazarak söyleyebilirsiniz.</string>
-    <string name="voice_model_retry">Yeniden dene</string>
 
     <!-- Spoken answers (G-08, NFG-20): status, fix steps, speed -->
     <string name="tts_title">Sesim</string>
@@ -211,8 +204,6 @@
     <string name="data_delete_no">Vazgeç</string>
     <string name="data_delete_done">Tüm verileriniz silindi.</string>
     <string name="privacy_back">Geri dön</string>
-    <string name="privacy_home_button">Gizlilik ve izinler</string>
-    <string name="privacy_home_pending">İnternetten yardım ve diğer izinler için kararınızı bekliyorum.</string>
 
     <string name="privacy_details_title">Aydınlatma metni</string>
     <string name="privacy_details_version">Metin sürümü %1$d, %2$s.</string>
@@ -310,7 +301,6 @@
     <string name="session_crashed">Bir sorun oldu, durdum. Yeniden söyler misiniz?</string>
     <string name="bubble_label_cloud">İnternet</string>
     <string name="bubble_description_cloud">İnternet yardımına soruyorum. Yalnız gizlenmiş bilgi gidiyor.</string>
-    <string name="cloud_setup_home_button">İnternet yardımı bağlantısı</string>
     <string name="cloud_setup_title">İnternet yardımı bağlantısı</string>
     <string name="cloud_setup_body">Bu bölümü kurulumu yapan kişi doldurur. Sunucu adresi ve erişim kodu girilmezse asistan yalnız telefonun içinde çalışır; internete hiçbir şey gitmez.</string>
     <string name="cloud_setup_status_on">Bağlı sunucu: %1$s</string>

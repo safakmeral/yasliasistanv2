@@ -54,15 +54,3 @@ class PrivacyActivity : ComponentActivity() {
         }
     }
 }
-
-/** Home-screen entry; says so while a decision is still missing or outdated. */
-@Composable
-fun PrivacyEntry() {
-    val context = LocalContext.current
-    val status by AppConsents.status.collectAsState()
-    val pending = status.values.any { it == ConsentStatus.NOT_ASKED || it == ConsentStatus.OUTDATED }
-    if (pending) BodyText(stringResource(R.string.privacy_home_pending))
-    SecondaryButton(stringResource(R.string.privacy_home_button)) {
-        context.startActivity(Intent(context, PrivacyActivity::class.java))
-    }
-}

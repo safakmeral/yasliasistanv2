@@ -79,9 +79,6 @@ object Defaults {
     /** B5: a language-model task makes no new plan after this long; the user is told where it stopped. */
     const val LLM_TASK_MAX_MS: Long = 3 * 60_000L
 
-    /** B5: how often a new plan may repeat a step that was already tried on the same screen. */
-    const val LLM_MAX_REPEATS: Int = 3
-
     /** V-18 / FG-36: idle time in a "Ben yapayım" guide before help is offered (adjustable). */
     const val GUIDE_IDLE_HELP_MS: Long = 20_000
 

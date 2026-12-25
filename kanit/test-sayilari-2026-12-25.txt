@@ -1,0 +1,13 @@
+# Test sayilari, Gradle JUnit XML raporlarindan (<modul>/build/test-results/<gorev>/TEST-*.xml)
+# Kosu: 25.12.2026, gradlew test --rerun-tasks --no-build-cache --max-workers=2 --continue (final dali)
+# Rapor zamanlari: 2026-12-25T14:47:42.286Z ile 2026-12-25T14:48:06.323Z arasi
+
+modul	gorev	rapor_dosyasi	kosu	hata	farkli_test
+core	test	96	1265	0	1265
+app	testDebugUnitTest	29	206	0	206
+app	testReleaseUnitTest	29	206	0	0
+speech	testDebugUnitTest	17	131	0	131
+speech	testReleaseUnitTest	17	131	0	0
+TOPLAM	-	188	1939	0	1602
+
+# app ve speech testleri debug ve release icin ikiser kez kosar.
