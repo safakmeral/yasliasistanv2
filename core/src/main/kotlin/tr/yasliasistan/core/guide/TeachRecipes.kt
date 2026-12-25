@@ -62,6 +62,8 @@ private class TaughtSwitch(toggle: PhoneToggle, private val on: Boolean) : State
     private val title = LabelTap(SwitchFinder.NAMES.getValue(toggle))
 
     override fun plan(screen: ScreenSnapshot): ScreenAction? {
+        // "Rahatsız etmeyin" asks for how long first: its own "Aç" button is the next thing to touch.
+        SwitchRecipes.confirmButton(screen, on)?.let { return ScreenAction.Tap(ElementRef.of(it)) }
         val top = (screen.elements.maxOfOrNull { it.bounds.bottom } ?: 0) / 4
         val own = screen.elements.any { !it.clickable && it.bounds.top < top && title.matches(it) } &&
             screen.elements.none(title::tappable)

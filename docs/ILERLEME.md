@@ -26,14 +26,21 @@ Yazılı komut: `am start -n tr.yasliasistan.app/.typing.TypedProbeActivity --es
 
 Dokunulmaz: mobil veri, erişim noktası, Wi-Fi, uçak modu, telefonu yeniden başlatma.
 
+## SESSİZLİK KURALI (kullanıcı, 25.12.2026)
+Kullanıcı kütüphanede: telefondan ve bilgisayardan **dışarı ses çıkmayacak**. Medya sesi 0, zil sessiz tutulur;
+hoparlörden komut çalınmaz; ses açan komut, çalan alarm ya da zamanlayıcı denenmez. Sesli denemeler SENIN-TESTLERIN.md'ye yazılır.
+Bu yüzden medya sesi sonda 4'e değil, 0'da bırakılır ve kullanıcıya söylenir.
+
 ## Biten
-- B1 klon, dal, `:core:test` geçti.
+- B1 klon, dal, testler. B2 günlük işler (telefonda yazılı komutla denendi). B3 öğret kipi (telefonda: bluetooth, fener aç/kapat,
+  karanlık mod, alarmlar, alarm kurma (Kaydet'ten önce durduruldu), zamanlayıcı, konum, döndürme, yazı boyutu, rahatsız etme).
+- B4 takip dinlemesi, iş sürerken yeni komut, "bir saat sonraya al" (birim testli; sesli denemesi kullanıcıya kaldı).
 
 ## Süren
-- B1 tam test + assembleDebug
+- B5 toparlanma ve Gemini
 
 ## Sıradaki
-- B2 ... B9, Doğrulama
+- B6 arayüz, B7, B8, B9, Doğrulama, ayarları geri alma, gitleaks, son commit
 
-## Bilinen hata
-- (yok)
+## Bilinen hata / not
+- Önceki bir denemede yazılı komutla WhatsApp kısa süre açıldı (bir şey okunmadı, gönderilmedi); sonda söylenecek.

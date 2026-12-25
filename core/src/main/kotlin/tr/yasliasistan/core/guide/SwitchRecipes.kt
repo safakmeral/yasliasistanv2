@@ -146,7 +146,7 @@ object SwitchRecipes {
     }
 
     /** The positive button of a small question about this switch: "Aç" when turning on, "Kapat" when turning off. */
-    private fun confirmButton(screen: ScreenSnapshot, on: Boolean): ScreenElement? = screen.elements.firstOrNull { e ->
+    internal fun confirmButton(screen: ScreenSnapshot, on: Boolean): ScreenElement? = screen.elements.firstOrNull { e ->
         e.clickable && e.enabled && e.role == ElementRole.BUTTON && e.viewId?.endsWith("id/button1") == true &&
             TurkishText.normalize(e.label.orEmpty()) in (if (on) ON_WORDS else OFF_WORDS)
     }

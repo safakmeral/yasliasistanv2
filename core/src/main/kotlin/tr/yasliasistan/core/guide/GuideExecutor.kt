@@ -179,6 +179,8 @@ class GuideExecutor(
             if (cue.key.kind in NOT_STEPS) return after?.let { onScreen(it, now) } ?: GuideOutput()
             val step = cue.key.step
             didSomething = true
+            // A switch is done when it shows the wanted state, not when it was touched (a phone may ask first).
+            if (steps.getOrNull(step)?.planner is StateStep && target!!.checkable) return after?.let { onScreen(it, now) } ?: GuideOutput()
             index = maxOf(index, step + 1)
             if (after != null) confirmedOn[step] = page(after)
             return after?.let { onScreen(it, now) } ?: GuideOutput()

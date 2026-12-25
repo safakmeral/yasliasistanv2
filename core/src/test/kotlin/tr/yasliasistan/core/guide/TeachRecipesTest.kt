@@ -118,6 +118,17 @@ class TeachRecipesTest {
     }
 
     @Test
+    fun aQuestionAfterTheSwitchIsShownToo() {
+        fun page(on: Boolean) = screen(title("Rahatsız etmeyin"), row("Rahatsız etmeyin", 300), switch("Rahatsız etmeyin", 300, on), pkg = set)
+        val ask = screen(el("Açılsın mı?", Bounds(100, 900, 900, 1000), role = ElementRole.TEXT, clickable = false, pkg = set), el("Aç", Bounds(600, 1500, 900, 1600), "android:id/button1", pkg = set), pkg = set)
+            .let { s -> s.copy(elements = s.elements.map { if (it.label == "Aç") it.copy(viewId = "android:id/button1", role = ElementRole.BUTTON) else it }) }
+        val g = guide(DailyAction.SetSwitch(PhoneToggle.DO_NOT_DISTURB, true))
+        g.see(page(false))
+        assertEquals(ask.elements[1].bounds, g.tap(page(false), "Rahatsız etmeyin", ask).ring)
+        assertTrue(g.tap(ask, "Aç", page(true)).ended)
+    }
+
+    @Test
     fun otherMakersMenus() {
         // Google: "Ağ ve internet" -> "Uçak modu"; Xiaomi: "Bluetooth" stands in the main list.
         val google = screen(row("Ağ ve internet", 300), row("Bağlı cihazlar", 450), pkg = set)
