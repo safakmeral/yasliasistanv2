@@ -14,6 +14,9 @@ enum class ActionKind(val wireName: String) {
     BACK("back"),
     HOME("home"),
     OPEN_APP("open_app"),
+
+    /** The keyboard's own "search / go" key, pressed for the field typed into last. */
+    ENTER("enter"),
     WAIT("wait"),
     HAND_OVER("hand_over"),
     DONE("done"),
@@ -84,6 +87,8 @@ data class ElementRef(
     val packageName: String?,
     /** B2: name of an element that carries none itself, taken from its own row or page by one of our recipes. */
     val rowName: String? = null,
+    /** Developer name of the view; helps to find the same element again after the page moved. */
+    val viewId: String? = null,
 ) {
     override fun toString() = "ElementRef(id=$id, role=$role)"
 
@@ -95,6 +100,7 @@ data class ElementRef(
             bounds = element.bounds,
             windowId = element.windowId,
             packageName = element.packageName,
+            viewId = element.viewId,
         )
     }
 }
@@ -112,7 +118,7 @@ sealed interface ScreenAction {
         val target: ElementRef
     }
 
-    data class Tap(override val target: ElementRef) : Targeted {
+    data class Tap(override val target: ElementRef, /** With a finger's touch: some buttons take the accessibility press and do nothing. */ val touch: Boolean = false) : Targeted {
         override val kind get() = ActionKind.TAP
     }
 
@@ -147,6 +153,11 @@ sealed interface ScreenAction {
         init {
             require((to == null || to in 0f..1f) && by in -1f..1f) { "slider out of range" }
         }
+    }
+
+    /** Press the keyboard's search / go key; [target] null = the field that has the cursor. */
+    data class Enter(val target: ElementRef? = null) : ScreenAction {
+        override val kind get() = ActionKind.ENTER
     }
 
     data object Back : ScreenAction {

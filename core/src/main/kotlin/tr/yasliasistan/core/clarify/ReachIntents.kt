@@ -12,7 +12,7 @@ import tr.yasliasistan.core.text.TurkishText
 internal object ReachIntents {
 
     fun decide(command: Command, apps: InstalledAppsSource): Decision? =
-        callNumber(command) ?: calls(command.tokens) ?: addContact(command) ?: search(command) ?: weather(command, apps)
+        callNumber(command) ?: calls(command.tokens) ?: addContact(command) ?: downloads(command.tokens) ?: listen(command, apps) ?: search(command) ?: weather(command, apps)
 
     // --- Emergency -------------------------------------------------------------------------------
 
@@ -103,6 +103,85 @@ internal object ReachIntents {
         if (name.split(' ').size > 4) return null
         val n = name.takeIf(String::isNotEmpty)
         return Daily.act(DailyAction.AddContact(n, number), DailyTexts.addContact(n), DailyTexts.confirmAddContact())
+    }
+
+    // --- Downloads -------------------------------------------------------------------------------
+
+    private fun isDownload(w: String) = w.startsWith("indirilen") || w.startsWith("indirdik") || w.startsWith("indirdig") || w.startsWith("indirmeler")
+
+    private val downloadGlue = Regex("^(klasor|dosya|belge|telefon)\\w*$|^(ac|acar|acsana|goster|gosterir|gir|bak|bakar|bul|bulur|nerede|nerde|var|neler|sey|seyler|seyleri|icine|icini|acabilir|gorebilir|gormek|bakmak|girmek|acmak)$")
+
+    private fun downloads(t: List<String>): Decision? =
+        if (t.any(::isDownload) && t.all { isDownload(it) || Daily.isPolite(it) || downloadGlue.matches(it) }) {
+            Daily.act(DailyAction.ShowDownloads, DailyTexts.downloads(), DailyTexts.confirmDownloads())
+        } else {
+            null
+        }
+
+    // --- Music and videos ------------------------------------------------------------------------
+
+    private val hearWords = setOf("dinlemek", "dinleyeyim", "dinleyelim", "dinlesem", "dinleyebilir", "calar", "calsana", "calabilir", "calarmisin", "caliver", "dinletir", "dinletsene")
+    private val watchWords = setOf("izlemek", "izleyeyim", "izleyelim", "izlesem", "izleyebilir", "seyretmek", "seyredeyim", "seyredelim", "izletir", "izletsene")
+    private fun isHear(w: String) = w in hearWords || CommandWords.isVerbOf(w, "cal", "dinlet", "dinle")
+    private fun isWatch(w: String) = w in watchWords || CommandWords.isVerbOf(w, "izlet", "izle", "seyret", "oynat")
+    private fun isSong(w: String) = Regex("^(sarki|turku|muzik|ilahi|ezgi|melodi)\\w*$").matches(w)
+    private fun isVideo(w: String) = Regex("^(video|klip)\\w*$").matches(w)
+    private fun isTurnOn(w: String) = CommandWords.isVerbOf(w, "ac", "koy", "baslat") || w in setOf("acar", "acsana", "acabilir", "koyar", "koysana")
+
+    /** Things that ring or play but are not on YouTube. */
+    private val notMedia = Regex("^(alarm|zil|telefon|saat|mesaj|kapi|korna|radyo|ses|galeri|foto|resim|resm|kamera|cektig|hatirlat|bildirim)\\w*$")
+
+    /**
+     * "Müslüm Gürses dinlemek istiyorum", "bana bir türkü çal", "YouTube'dan Neşet Ertaş aç": the song or
+     * video itself is wanted, so it is played, not only searched. Another app named in the command
+     * ("Spotify'dan çal") is not ours.
+     */
+    private fun listen(command: Command, apps: InstalledAppsSource): Decision? {
+        val t = command.tokens
+        val tube = t.any(::isYouTube)
+        val hear = t.any(::isHear)
+        val watch = t.any(::isWatch)
+        val media = t.any(::isSong) || t.any(::isVideo) || tube
+        if (!hear && !watch && !(media && t.any(::isTurnOn))) return null
+        if (t.any(notMedia::matches) || t.size > MAX_LISTEN_WORDS || t.any { it.startsWith("durdur") || it.startsWith("kapat") }) return null
+        val said = SpokenWords.of(command.raw).words
+        if (namesOtherApp(t, apps)) return null
+        val q = playQuery(said)
+        val seen = watch || (t.any(::isVideo) && !hear)
+        if (q.isEmpty()) {
+            // "YouTube'u aç" is an app; "müzik aç" lacks the subject.
+            if (tube && !hear && !watch) return null
+            return Decision.Ask(DailyTexts.askPlay(seen), { answerPlay(it, seen) }, 0)
+        }
+        return play(q, seen)
+    }
+
+    private fun namesOtherApp(t: List<String>, apps: InstalledAppsSource): Boolean = apps.launchableApps().any { a ->
+        val name = TurkishText.tokens(a.label)
+        !isYouTube(name.firstOrNull().orEmpty()) && name.size == 1 && name[0].length >= 4 && !isSong(name[0]) && !isVideo(name[0]) &&
+            t.any { it == name[0] || (it.startsWith(name[0]) && it.length <= name[0].length + 4 && it.drop(name[0].length).let { e -> e in appEndings }) }
+    }
+
+    private val appEndings = setOf("da", "de", "dan", "den", "ta", "te", "tan", "ten", " da", " de", " dan", " den", " ta", " te", " tan", " ten")
+
+    private fun playQuery(words: List<SpokenWords.Word>): String {
+        val left = words.filterNot { w -> w.norm.split(' ').any { isYouTube(it) || isHear(it) || isWatch(it) || isTurnOn(it) } || w.norm in setOf("biraz", "bana", "bize", "birazcik") }
+            .dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
+        // "Bir şarkı", "müzik" alone say nothing to look for.
+        if (left.all { Daily.isPolite(it.norm) || isSong(it.norm) || isVideo(it.norm) }) return ""
+        return left.joinToString(" ") { w -> if (w.ending in appEndings || w.ending in setOf("i", "u", "yi", "yu", "in", "un", "nin", "nun")) w.stem else w.raw }.take(MAX_QUERY)
+    }
+
+    private fun play(query: String, watch: Boolean): Decision {
+        val p = DailyAction.Play(query, watch)
+        return Daily.act(p, DailyTexts.play(p), DailyTexts.confirmPlay(p))
+    }
+
+    private fun answerPlay(answer: Command, watch: Boolean): Decision? {
+        if (Daily.rejected(answer)) return Daily.CANCELLED
+        val said = SpokenWords.of(answer.raw).words
+        val q = playQuery(said).ifEmpty { said.joinToString(" ") { it.raw } }
+        return if (q.isEmpty()) null else play(q.take(MAX_QUERY), watch)
     }
 
     // --- Searches --------------------------------------------------------------------------------
@@ -221,4 +300,5 @@ internal object ReachIntents {
     private const val MAX_DIGITS = 15
     private const val MAX_NAME = 40
     private const val MAX_QUERY = 100
+    private const val MAX_LISTEN_WORDS = 12
 }

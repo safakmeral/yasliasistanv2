@@ -54,6 +54,8 @@ data class ScreenElement(
     val viewId: String? = null,
     /** U-4: a slider's current value ([RawNode.rangeValue]); null for everything else. */
     val rangeValue: Float? = null,
+    /** A list with more rows below the ones shown. */
+    val moreBelow: Boolean = false,
 ) {
     val actionable: Boolean get() = clickable || longClickable || scrollable || editable || checkable
 }

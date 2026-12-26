@@ -33,6 +33,36 @@ class ClarificationTest {
         assertEquals(Action.CallContact(People.mehmetTest), c.takeAction(1))
     }
 
+    /** A video call goes through WhatsApp and is always read back first. */
+    @Test
+    fun videoAndWhatsAppCallsAreReadBackAndGoThroughWhatsApp() {
+        val c = Harness(apps = listOf(Apps.whatsapp)).coordinator
+        for ((said, video) in listOf(
+            "Mehmet'i görüntülü ara" to true, "Mehmet'i WhatsApp'tan görüntülü arar mısın" to true, "Mehmet'le görüntülü konuşmak istiyorum" to true,
+            "WhatsApp'tan Mehmet'i ara" to false, "Mehmet'i WhatsApp'tan sesli ara" to false,
+        )) {
+            assertEquals(said, confirm(1, "Mehmet Test kişisini WhatsApp üzerinden ${if (video) "görüntülü" else "sesli"} arayayım mı?"), c.decide(1, said))
+            assertEquals(said, Action.CallContact(People.mehmetTest, Apps.whatsapp, video), c.takeAction(1))
+        }
+        assertEquals(confirm(2, "CALL?Mehmet Test"), c.decide(2, "Mehmet'i ara"))
+        assertEquals(say(3, "NOT_INSTALLED:WhatsApp"), Harness().coordinator.decide(3, "Mehmet'i görüntülü ara"))
+    }
+
+    /** Device finding: "Play Store'da sudoku ara" was taken for a person called "Play Store sudoku". */
+    @Test
+    fun lookingForSomethingInsideAnAppIsNotACall() {
+        val apps = listOf(
+            tr.yasliasistan.core.decision.InstalledApp("Play Store", "com.android.vending", "M"),
+            tr.yasliasistan.core.decision.InstalledApp("WhatsApp", "com.whatsapp", "M"),
+        )
+        val c = Harness(apps = apps).coordinator
+        for (said in listOf("Play Store'da sudoku ara", "play storeda sudoku ara", "Play Store uygulamasında sudoku ara")) {
+            val event = c.decide(1, said).toString()
+            assertFalse(said, "NOT_FOUND" in event || "CALL" in event || "CHOOSE" in event)
+        }
+        assertEquals(confirm(2, "CALL?Mehmet Test"), c.decide(2, "Mehmet'i ara"))
+    }
+
     @Test
     fun severalMatchesAreReadByNameAndTheAnswerPicks() {
         val c = Harness().coordinator
@@ -56,20 +86,22 @@ class ClarificationTest {
     }
 
     @Test
-    fun theAnswerNeverLeadsToASecondQuestion() {
+    fun anAnswerThatFitsTwoPeopleIsAskedAbout() {
         val c = Harness().coordinator
         c.decide(1, "birini ara")
-        // Two people are called Ayşe, but the one question is used up.
-        assertEquals(say(2, "STILL_NOT_FOUND"), c.decide(2, "Ayşe"))
+        // Changed on purpose (26.12.2026): one question per turn, not per job.
+        assertEquals(ask(2, "CHOOSE:Ayşe Örnek|Ayşe Deneme"), c.decide(2, "Ayşe"))
+        assertEquals(confirm(3, "CALL?Ayşe Deneme"), c.decide(3, "Deneme"))
     }
 
     @Test
-    fun unknownNameAsksOnceThenStops() {
+    fun unknownNameIsAskedAgainThenStops() {
         val c = Harness().coordinator
         assertEquals(ask(1, "NOT_FOUND"), c.decide(1, "Selim'i ara"))
-        assertEquals(say(2, "STILL_NOT_FOUND"), c.decide(2, "Kemal"))
-        assertEquals(ask(3, "NOT_FOUND"), c.decide(3, "Selim'i ara"))
-        assertEquals(confirm(4, "CALL?Zeynep Örnek"), c.decide(4, "Zeynep"))
+        assertEquals(ask(2, "NOT_FOUND"), c.decide(2, "Kemal"))
+        assertEquals(say(3, "STILL_NOT_FOUND"), c.decide(3, "Kemal"))
+        assertEquals(ask(4, "NOT_FOUND"), c.decide(4, "Selim'i ara"))
+        assertEquals(confirm(5, "CALL?Zeynep Örnek"), c.decide(5, "Zeynep"))
     }
 
     @Test
@@ -103,10 +135,8 @@ class ClarificationTest {
     }
 
     @Test
-    fun videoCallAndExtraWordsAreLeftToTheLanguageModel() {
+    fun aDictatedTextIsUnderstood() {
         val h = Harness()
-        assertEquals(ClarificationEngine.Result.Unresolved, h.engine.clarify(Command("Mehmet'i görüntülü ara")))
-        assertEquals(ClarificationEngine.Result.Unresolved, h.engine.clarify(Command("Mehmet'i WhatsApp'tan ara")))
         // Changed on purpose (final plan, B2): a dictated text is now understood on the phone and read
         // back in full; before, the rules left it to the language model.
         h.coordinator.decide(1, "Mehmet'e mesaj yaz yarın geliyorum")
@@ -145,11 +175,11 @@ class ClarificationTest {
     }
 
     @Test
-    fun personAndAppBothOpenStillMeansOneQuestion() {
+    fun personAndAppBothOpenAreAskedOneByOne() {
         val c = Harness(apps = listOf(Apps.whatsapp)).coordinator
         assertEquals(ask(1, "CHOOSE:Ayşe Örnek|Ayşe Deneme"), c.decide(1, "Ayşe'ye mesaj gönder"))
-        // The question is used: the phone's messaging app is taken and named in the readback.
-        assertEquals(confirm(2, "MSG?Ayşe Örnek@Mesajlar"), c.decide(2, "birincisi"))
+        assertEquals(ask(2, "WHICH_APP:Mesajlar|WhatsApp"), c.decide(2, "birincisi"))
+        assertEquals(confirm(3, "MSG?Ayşe Örnek@WhatsApp"), c.decide(3, "WhatsApp"))
     }
 
     @Test

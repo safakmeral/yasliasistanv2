@@ -42,6 +42,12 @@ internal class AndroidActionPerformer(
         return nodeAction(target, NodeNeed.CLICK, AccessibilityNodeInfo.ACTION_CLICK) || at?.let(gestures::tap) == true
     }
 
+    override fun touch(target: ScreenElement): Boolean {
+        val at = center(target) ?: return false
+        indicator.showTap(at)
+        return gestures.tap(at)
+    }
+
     override fun longPress(target: ScreenElement): Boolean {
         val at = center(target)
         at?.let(indicator::showTap)
@@ -72,6 +78,29 @@ internal class AndroidActionPerformer(
         } finally {
             recycleNode(node)
         }
+    }
+
+    /**
+     * The keyboard's search / go key: Android 11+ has an accessibility action for it. On Android 10, and in
+     * apps that ignore the action, the key itself is looked for on the keyboard and touched.
+     */
+    override fun enter(target: ScreenElement?): Boolean {
+        if (target?.secret == true) return false
+        val node = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: target?.let { finder.find(it.windowId, it.bounds, NodeNeed.EDIT) }
+        if (node != null) {
+            try {
+                if (isSecret(node)) return false
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                    node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+                ) {
+                    return true
+                }
+            } finally {
+                recycleNode(node)
+            }
+        }
+        return finder.keyboardGoKey()?.let(gestures::tap) == true
     }
 
     override fun setSlider(target: ScreenElement, to: Float?, by: Float, touch: Boolean): Boolean {
@@ -107,11 +136,17 @@ internal class AndroidActionPerformer(
         }
     }
 
+    /** A swipe between launcher pages, without an arrow on the screen. */
+    fun swipe(swipe: Swipe): Boolean = gestures.swipe(swipe)
+
+    fun tapQuietly(target: ScreenElement): Boolean =
+        nodeAction(target, NodeNeed.CLICK, AccessibilityNodeInfo.ACTION_CLICK) || center(target)?.let(gestures::tap) == true
+
     override fun back(): Boolean = service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
 
     override fun home(): Boolean = service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
 
-    override fun openApp(app: InstalledApp): Boolean = service.launchApp(app)
+    override fun openApp(app: InstalledApp): Boolean = service.launchApp(app, fresh = true)
 
     override fun cancel() = gestures.cancel()
 

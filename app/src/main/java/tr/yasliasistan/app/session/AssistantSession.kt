@@ -7,6 +7,7 @@ import tr.yasliasistan.app.listen.VoiceNotice
 import tr.yasliasistan.app.overlay.OverlayState
 import tr.yasliasistan.app.overlay.Phase
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.decision.DecisionSource
 import tr.yasliasistan.core.log.SafeLog
@@ -17,7 +18,6 @@ import tr.yasliasistan.core.dialog.DialogMachine
 import tr.yasliasistan.core.dialog.DialogSession
 import tr.yasliasistan.core.dialog.DialogState
 import tr.yasliasistan.core.dialog.DialogTimings
-import tr.yasliasistan.core.decision.FollowUpPolicy
 import tr.yasliasistan.core.dialog.Scheduler
 import tr.yasliasistan.core.dialog.Utterance
 import tr.yasliasistan.core.dialog.Phrase
@@ -28,6 +28,7 @@ import tr.yasliasistan.core.metrics.SessionMetrics
 import tr.yasliasistan.core.dialog.VoiceCommand
 import tr.yasliasistan.core.dialog.VoiceCommands
 import tr.yasliasistan.core.risk.ConfirmSignal
+import tr.yasliasistan.core.wake.WakePhrase
 import tr.yasliasistan.speech.tts.Speaker
 
 /**
@@ -56,6 +57,12 @@ class AssistantSession(
     followUpMs: Long = 0,
     /** B4: a sentence is being said; null = not known, then nothing is listened for while a job runs. */
     private val voiceBusy: (() -> Boolean)? = null,
+    /** The microphone may stay open while we talk (own recording; see [LISTEN_WHILE_SPEAKING]). */
+    private val alongside: () -> Boolean = { LISTEN_WHILE_SPEAKING },
+    /** A job done at once is not announced; 0 = always announced. */
+    announceAfterMs: Long = 0,
+    /** Everything being said now, also the app's own sentences. */
+    private val sayingNow: () -> String? = { null },
 ) {
     private val metrics = SessionMetrics(metricsSink, clock)
 
@@ -69,7 +76,7 @@ class AssistantSession(
     @Volatile
     var taskActive: Boolean = false
         private set
-    private val dialog = DialogSession(DialogMachine(DialogTimings(followUpMs = followUpMs)), scheduler, ::perform).also { it.observer = metrics }
+    private val dialog = DialogSession(DialogMachine(DialogTimings(followUpMs = followUpMs, announceAfterMs = announceAfterMs)), scheduler, ::perform).also { it.observer = metrics }
     private val microphone: Microphone = microphoneFactory(VoiceEvents())
 
     private val speech = SpeechTracker()
@@ -209,8 +216,10 @@ class AssistantSession(
             }
             DialogEffect.SessionEnded -> {
                 ports.stopScreenActions() // FG-23: a spoken "dur" stops running steps too
-                cancelCommandListening()
                 speech.sessionEnded()
+                // The microphone stays open over the result, so that no "dur" or next command falls into a gap.
+                if (!typing && dialog.state.listensForCommands()) return
+                cancelCommandListening()
                 microphone.stop()
             }
             DialogEffect.StartListening -> {
@@ -224,13 +233,13 @@ class AssistantSession(
                 cancelCommandListening()
                 microphone.stop()
             }
-            DialogEffect.ListenForCommands -> if (typing) Unit else if (LISTEN_WHILE_SPEAKING) listenForCommandsSoon() else listenInSilenceSoon()
+            DialogEffect.ListenForCommands -> if (typing) Unit else if (alongside()) listenForCommandsSoon() else listenInSilenceSoon()
             is DialogEffect.Explain -> background.run(work = { runCatching(explain).getOrNull() }, deliver = { send(DialogEvent.Explained(effect.token, it)) })
             DialogEffect.SlowDown -> ports.slowDown()
             // G-22: "Sen yap" steps done so far are told again from the first one.
             is DialogEffect.RestartFromFirstStep -> ports.retellSteps()
             // G-16: the microphone opens when the question's sound starts (see SpeechEvents).
-            is DialogEffect.ListenWhileSpeaking -> if (!typing && LISTEN_WHILE_SPEAKING) speech.listenWhenStarted(effect.utteranceId)
+            is DialogEffect.ListenWhileSpeaking -> if (!typing && alongside()) speech.listenWhenStarted(effect.utteranceId)
             is DialogEffect.Speak -> {
                 if (stepQuestionOpen && effect.utterance == Utterance.Template(Phrase.PROGRESS)) {
                     // G-26: the user is answering a step question; the progress line is skipped as if said.
@@ -293,7 +302,7 @@ class AssistantSession(
                 metrics.executionFinished(success = ok, error = if (ok) null else ErrorCode.DEVICE_ACTION_FAILED)
                 send(
                     when (outcome) {
-                        is DeviceResult.Done -> DialogEvent.ExecutionSucceeded(requestId, outcome.text, FollowUpPolicy.allows(taken))
+                        is DeviceResult.Done -> DialogEvent.ExecutionSucceeded(requestId, outcome.text, followUp = FollowUps.after(taken))
                         is DeviceResult.Failed -> DialogEvent.ExecutionFailed(requestId, outcome.text)
                     },
                 )
@@ -310,7 +319,7 @@ class AssistantSession(
         val result = when {
             action != null ->
                 if (ports.launch(action.app)) {
-                    DialogEvent.ExecutionSucceeded(requestId, texts.appOpened(action.spokenName), FollowUpPolicy.allows(action))
+                    DialogEvent.ExecutionSucceeded(requestId, texts.appOpened(action.spokenName), followUp = FollowUps.after(action))
                 } else {
                     error = ErrorCode.APP_LAUNCH_FAILED
                     DialogEvent.ExecutionFailed(requestId, null)
@@ -330,7 +339,7 @@ class AssistantSession(
             commandListen = null
             if (!closed && !typing && dialog.state.listensForCommands()) {
                 speech.commandListening()
-                microphone.startCommandTurn(speech::echoReference)
+                microphone.startCommandTurn(::ownWords)
             }
         }
     }
@@ -355,10 +364,13 @@ class AssistantSession(
 
     /** B4: the assistant is about to say something: a microphone opened in the quiet closes first. */
     fun onBeforeSpeech() {
-        if (closed || LISTEN_WHILE_SPEAKING || voiceBusy == null || !dialog.state.listensForCommands()) return
+        if (closed || alongside() || voiceBusy == null || !dialog.state.listensForCommands()) return
         microphone.stopCommandTurn()
         listenInSilenceSoon()
     }
+
+    /** What our own voice may put into the microphone. */
+    private fun ownWords(): String = listOfNotNull(speech.echoReference(), sayingNow()).distinct().joinToString(" ")
 
     private fun cancelCommandListening() {
         commandListen?.cancel()
@@ -429,7 +441,8 @@ class AssistantSession(
     private fun DialogState.speaksQuestion() = this is DialogState.ReadingBack || this is DialogState.Replying
 
     /** G-17: the assistant works; only fixed commands are listened for. */
-    private fun DialogState.listensForCommands() = this is DialogState.Processing || this is DialogState.Working
+    private fun DialogState.listensForCommands() =
+        this is DialogState.Processing || this is DialogState.Working || (this is DialogState.Done && followUp && alongside())
 
     /** States in which a typed command or answer is useful. */
     private fun DialogState.acceptsInput() = this == DialogState.Listening ||
@@ -450,10 +463,13 @@ class AssistantSession(
         }
 
         override fun onOtherWords(text: String) {
-            if (dialog.state !is DialogState.Working) return onNothingHeard()
+            if (!dialog.state.listensForCommands()) return onNothingHeard()
+            val words = WakePhrase.after(text) ?: text
+            if (words.isBlank()) return send(DialogEvent.Heard(text)) // only called again
+            val thinking = dialog.state is DialogState.Processing
             background.run(
-                work = { decisions.isCertainCommand(text) },
-                deliver = { known -> send(if (known) DialogEvent.NewCommand(text) else DialogEvent.ListenFailed) },
+                work = { decisions.isCertainCommand(words, thinking) },
+                deliver = { known -> send(if (known) DialogEvent.NewCommand(words) else DialogEvent.ListenFailed) },
             )
         }
 
@@ -512,8 +528,9 @@ class AssistantSession(
     private inner class SpeechEvents : Speaker.Listener {
         override fun onSpeechStarted(utteranceId: Int) {
             metrics.speechStarted()
+            microphone.ourVoiceStarted()
             if (speech.started(utteranceId) && !closed && !typing && dialog.state.speaksQuestion()) {
-                microphone.startBargeInTurn(speech::echoReference)
+                microphone.startBargeInTurn(::ownWords)
             }
         }
 
@@ -523,6 +540,8 @@ class AssistantSession(
             if (utteranceId > 0) {
                 send(DialogEvent.SpeechFinished(utteranceId))
                 if (!dialog.state.sessionOpen) closePanelSoon()
+            } else if (!closed) {
+                render() // a lesson sentence is over: "Hey yardımcı" is listened for again
             }
         }
 
@@ -540,13 +559,24 @@ internal const val PANEL_LINGER_MS = 3_500L
 /** B4: quiet time before the microphone opens during a job; quick jobs end before it. */
 internal const val QUIET_LISTEN_DELAY_MS = 1_200L
 
-/** Delay before command listening opens (G-17); instant actions finish before it. */
-internal const val COMMAND_LISTEN_DELAY_MS = 400L
+/** Delay before command listening opens (G-17): only as long as an instant action takes, "dur" may come at once. */
+internal const val COMMAND_LISTEN_DELAY_MS = 40L
+
+/** After which jobs the microphone opens again for the next command. */
+internal object FollowUps {
+    /** Not after a call, a video or music, the camera, or a page where the user goes on by hand. */
+    fun after(action: Action): Boolean = when (action) {
+        is Action.CallContact, is Action.SendPhoto, Action.RequestContactsPermission, is Action.OpenFix,
+        is DailyAction.CallNumber, is DailyAction.Play, is DailyAction.OpenCamera, is DailyAction.Teach, DailyAction.Emergency -> false
+        is Action.OpenSystemScreen -> !action.guide
+        else -> true
+    }
+}
 
 /**
- * Device finding 18.11.2026 (Galaxy A15): opening the recognizer while the assistant speaks silences
- * the assistant's voice (only the caption is seen). Until this is solved, the microphone opens only
- * after the sentence ends (G-16 barge-in and G-17 command listening off). "Dur" button always works.
+ * Device finding 18.11.2026 (Galaxy A15): opening the recognizer with its own microphone while the
+ * assistant speaks silences the assistant's voice. With our own recording (26.12.2026, Android 13+) it
+ * stays audible, and the service passes that as `alongside`; this is the default for older phones.
  * Recorded in docs/SAPMALAR.md.
  */
 internal var LISTEN_WHILE_SPEAKING = false

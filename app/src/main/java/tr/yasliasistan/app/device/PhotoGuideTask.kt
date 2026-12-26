@@ -242,7 +242,7 @@ internal object PhotoGuideTask {
         }
     }
 
-    private fun say(text: String) = main.post { AssistantVoice.sayNow(text) }
+    private fun say(text: String) = main.post { AssistantVoice.sayStep(text) }
 
     private const val TAG = "PhotoGuide"
     private const val APP_LABEL = "WhatsApp"

@@ -6,10 +6,6 @@
     <dimen name="bubble_edge_margin">4dp</dimen>
     <dimen name="bubble_drag_slop">16dp</dimen>
     <dimen name="overlay_elevation">8dp</dimen>
-    <dimen name="stop_min_width">220dp</dimen>
-    <dimen name="stop_height">88dp</dimen>
-    <dimen name="stop_bottom_margin">32dp</dimen>
-    <dimen name="stop_corner">44dp</dimen>
     <dimen name="type_height">72dp</dimen>
     <dimen name="type_gap">16dp</dimen>
     <!-- Yes/no buttons above "Yazarak söyle" (UD-1 Ö-3): two 150dp buttons fit a 360dp-wide phone -->
@@ -25,9 +21,8 @@
     <dimen name="caption_corner">14dp</dimen>
     <dimen name="caption_border">2dp</dimen>
 
-    <!-- Conversation panel (B6) -->
-    <dimen name="panel_max_width">560dp</dimen>
-    <dimen name="panel_padding">16dp</dimen>
-    <dimen name="panel_corner">24dp</dimen>
-    <dimen name="panel_button_height">76dp</dimen>
+    <!-- Status label at the top -->
+    <dimen name="pill_height">44dp</dimen>
+    <dimen name="type_corner">44dp</dimen>
+    <dimen name="type_min_width">220dp</dimen>
 </resources>

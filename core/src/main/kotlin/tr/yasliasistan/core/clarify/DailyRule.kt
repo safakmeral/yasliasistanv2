@@ -29,6 +29,7 @@ class DailyRule(
         if (t.isEmpty()) return null
         ReachIntents.emergency(t)?.let { return it }
         if (MessageWords.isToPerson(command.raw)) return null
+        MathAnswer.of(command.raw)?.let { return Decision.Say(it) }
         return TimeIntents.decide(command, facts)
             ?: InfoIntents.decide(t, facts)
             ?: PhoneIntents.decide(t)
@@ -76,11 +77,52 @@ internal object TimeIntents {
     /** Words of an alarm command that are neither time nor label. */
     private fun isGlue(w: String) = Daily.isPolite(w) || isSet(w) || w in setOf("saat", "saati", "saatini", "adet", "tane", "etmek", "et", "eder", "edin", "zaman", "bana", "diye", "kalsin", "gelince", "olunca", "gore", "telefon", "telefonu", "telefona", "telefonun")
 
+    private val months = listOf("ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik")
+
+    /** "Takvime yarın saat 3'e doktor randevusu ekle": the calendar's own form, filled in. */
+    private fun event(command: Command, facts: PhoneFacts): Decision? {
+        val all = command.tokens
+        if (all.none { it.startsWith("takvim") } || all.none { CommandWords.isVerbOf(it, "ekle", "yaz", "kaydet", "koy", "not", "isle", "gir") }) return null
+        val now = facts.now()
+        // "3 Ocak'ta": taken out first, so the 3 is not read as an hour.
+        val m = all.indices.firstOrNull { i -> i > 0 && months.any { all[i].startsWith(it) } && all[i - 1].toIntOrNull() in 1..31 }
+        val date = m?.let { i ->
+            val month = months.indexOfFirst { all[i].startsWith(it) } + 1
+            val d = try { java.time.LocalDate.of(now.year, month, all[i - 1].toInt()) } catch (_: java.time.DateTimeException) { return null }
+            if (d.isBefore(now.toLocalDate())) d.plusYears(1) else d
+        }
+        val t = all.mapIndexed { i, w -> if (m != null && (i == m || i == m - 1)) "" else w }
+        val time = TurkishTime.parse(t)
+        val at = time?.seconds?.let { now.plusSeconds(it.toLong()) }
+        val day = date ?: at?.toLocalDate() ?: time?.day?.offset?.let { now.toLocalDate().plusDays(it.toLong()) }
+            ?: time?.day?.weekdays?.firstOrNull()?.let { w -> (0L..6L).map { now.toLocalDate().plusDays(it) }.first { it.dayOfWeek.value == w } }
+        // Appointments are in the daytime: "saat 3" is the afternoon. The user sees the form before saving.
+        val hour = time?.hour?.let { if (time.ambiguous && it in 1..7) it + 12 else it }
+        val start = at ?: hour?.let { h ->
+            val that = (day ?: now.toLocalDate()).atTime(h % 24, time.minute)
+            if (day == null && that.isBefore(now)) that.plusDays(1) else that
+        } ?: day?.atStartOfDay()
+        val used = time?.used.orEmpty() + listOfNotNull(m, m?.minus(1))
+        var i = 0
+        val title = SpokenWords.of(command.raw).words.mapNotNull { w ->
+            val parts = w.norm.split(' ')
+            val range = i until i + parts.size
+            i += parts.size
+            w.raw.takeIf {
+                range.none { it in used } && parts.none { p -> p.startsWith("takvim") || p in setOf("saat", "saati", "diye") || Daily.isPolite(p) || CommandWords.isVerbOf(p, "ekle", "yaz", "kaydet", "koy", "not", "isle", "gir") }
+            }
+        }.joinToString(" ").trim().takeIf { it.isNotEmpty() }?.take(MAX_LABEL)
+        return Daily.act(DailyAction.AddEvent(title, start, allDay = start != null && at == null && hour == null), "Takvime ekliyorum.", "Takvimde yeni kayıt sayfasını açayım mı?")
+    }
+
     fun decide(command: Command, facts: PhoneFacts): Decision? {
+        event(command, facts)?.let { return it }
         val t = command.tokens
         val alarm = t.any(::isAlarm)
         val timer = t.any { it.startsWith("zamanlayici") || it.startsWith("sayac") } ||
-            (t.any { it == "geri" } && t.any { it.startsWith("say") }) || t.any { it.startsWith("kronometre") }
+            (t.any { it == "geri" } && t.any { it.startsWith("say") }) ||
+            // A stopwatch counts up; only with a length is a timer meant.
+            (t.any { it.startsWith("kronometre") } && TurkishTime.parse(t)?.seconds != null)
         val remind = t.any(::isRemind)
         val wake = t.any(::isWake)
         val warn = t.any(::isWarn)

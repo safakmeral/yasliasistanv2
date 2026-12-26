@@ -3,6 +3,7 @@ package tr.yasliasistan.speech.whisper
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import tr.yasliasistan.core.dialog.VoiceCommands
 import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.wake.WakePhrase
 import java.util.concurrent.Executors
@@ -14,7 +15,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * loudness; a short spoken piece goes to the small on-device Whisper model and is wiped right after.
  * Nothing is stored, logged or sent. Main thread only; [onWake] comes on the main thread.
  */
-class WakeListener(context: Context, private val onWake: () -> Unit) {
+class WakeListener(
+    context: Context,
+    /** During a lesson a lone "dur" counts too; true = it was used. Main thread. */
+    private val onStop: () -> Boolean = { false },
+    private val onWake: () -> Unit,
+) {
 
     private val models = WhisperModelStore.forContext(context.applicationContext)
     private val main = Handler(Looper.getMainLooper())
@@ -75,7 +81,10 @@ class WakeListener(context: Context, private val onWake: () -> Unit) {
             val result = hear(transcriber, clip, main) ?: return
             val called = WakePhrase.heardIn(result.text)
             SafeLog.event(TAG, "piece audio=${result.audioMs} ms decode=${result.decodeMs} ms called=$called")
+            SafeLog.content(TAG) { "piece: ${result.text}" }
+            val stop = !called && VoiceCommands.soundsLikeStop(result.text)
             if (called) main.post { if (recorder === from) onWake() }
+            if (stop) main.post { if (recorder === from && onStop()) SafeLog.event(TAG, "stop heard during a lesson") }
         } finally {
             clip.fill(0f)
             decoding.set(false)

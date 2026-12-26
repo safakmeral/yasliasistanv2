@@ -141,7 +141,7 @@ internal class WhatsAppPhotoTask(private val context: Context) {
         const val TAG = "WhatsAppPhoto"
         const val OPEN_DELAY_MS = 1_200L
         const val WAIT_FOR_PREVIEW_MS = 1_500L
-        const val GUIDE_START_DELAY_MS = 5_000L
+        const val GUIDE_START_DELAY_MS = 1_200L
 
         /**
          * WhatsApp's Send button on the photo preview (U-1a): by resource name, then by a "Gönder"

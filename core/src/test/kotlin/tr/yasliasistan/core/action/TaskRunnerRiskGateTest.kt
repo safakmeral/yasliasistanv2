@@ -121,7 +121,7 @@ class TaskRunnerRiskGateTest {
     fun targetChangedDuringTheQuestionIsNotTouched() {
         current = screen(send)
         val outcome = runner {
-            current = screen(el(1, "Gönder", Bounds(0, 900, 1080, 1020))) // the button moved
+            current = screen(el(1, "Gönder", Bounds(0, 900, 1080, 1020)), el(2, "Gönder", Bounds(0, 1100, 1080, 1220))) // which one was meant?
             true
         }.run(listOf(tapStep(send)))
         assertTrue(outcome is TaskOutcome.NeedsUser)

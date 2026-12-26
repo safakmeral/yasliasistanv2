@@ -2,6 +2,8 @@ package tr.yasliasistan.core.wake
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class WakePhraseTest {
@@ -38,5 +40,16 @@ class WakePhraseTest {
         ).forEach { assertFalse(it.toString(), it.mayListen) }
         assertTrue(good.copy(batteryPercent = 5, charging = true).mayListen)
         assertTrue(good.copy(batteryPercent = 20).mayListen)
+    }
+
+    @Test
+    fun whatFollowsTheCallIsKept() {
+        assertEquals("feneri aç", WakePhrase.after("Hey yardımcı, feneri aç"))
+        assertEquals("Ozan'ı ara", WakePhrase.after("hey yardımcı hey yardımcı Ozan'ı ara"))
+        assertEquals("", WakePhrase.after("Hey yardımcı"))
+        assertEquals("", WakePhrase.after("heyyardımcı"))
+        assertNull(WakePhrase.after("feneri aç"))
+        assertNull(WakePhrase.after("hey yardımcı ol bana"))
+        assertNull(WakePhrase.after(""))
     }
 }

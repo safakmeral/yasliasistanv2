@@ -2,6 +2,7 @@ package tr.yasliasistan.core.dialog
 
 import tr.yasliasistan.core.Defaults
 import tr.yasliasistan.core.log.SafeLog
+import tr.yasliasistan.core.wake.WakePhrase
 import tr.yasliasistan.core.dialog.ConfirmationParser.Answer
 
 /** Wait lengths used by the machine; defaults come from [Defaults]. */
@@ -12,6 +13,8 @@ data class DialogTimings(
     /** B4: wait for the next command after an answer; 0 = off. */
     val followUpMs: Long = 0,
     val followUpSpeakingMs: Long = Defaults.FOLLOW_UP_SPEAKING_MS,
+    /** A job done at once is not announced first; only one still running after this time is. 0 = always said. */
+    val announceAfterMs: Long = 0,
 )
 
 /**
@@ -42,6 +45,9 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     private var lastQuestion: Utterance? = null
     private var lastQuestionRequest = 0
     private var lastInfo: Utterance? = null
+
+    /** What the running job is, said only if it takes a while. */
+    private var announcement: Utterance? = null
     private var explainToken = 0
 
     // B4: only a session spoken from its start continues listening; "tekrar söyle" then says the answer again.
@@ -109,11 +115,51 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         finish(out, Utterance.Text(reason)) // no action: the safe side (NFG-07)
     }
 
+    /** "Hey yardımcı" inside an open session is only a call: what follows it counts. */
     private fun onInput(event: DialogEvent, out: MutableList<DialogEffect>) {
+        val rest = when (event) {
+            is DialogEvent.Heard -> WakePhrase.after(event.text)
+            is DialogEvent.NewCommand -> WakePhrase.after(event.text)
+            else -> null
+        }
+        when {
+            rest == null -> onWords(event, out)
+            rest.isBlank() -> onCalled(out)
+            event is DialogEvent.Heard -> onWords(event.copy(text = rest), out)
+            else -> onWords(DialogEvent.NewCommand(rest), out)
+        }
+    }
+
+    /** Called again and nothing else said: go on listening, or ask the open question again. */
+    private fun onCalled(out: MutableList<DialogEffect>) {
+        when (val s = state) {
+            DialogState.Idle -> Unit
+            DialogState.Listening -> out += DialogEffect.StartListening
+            DialogState.FollowUp -> {
+                out += DialogEffect.StartListening
+                scheduleTimer(out, timings.followUpMs)
+            }
+            is DialogState.Done -> if (s.followUp) {
+                out += DialogEffect.CancelSpeech
+                out += DialogEffect.StopListening
+                startFollowUp(out)
+            }
+            is DialogState.Processing, is DialogState.Working -> listenForCommands(out)
+            is DialogState.Replying, is DialogState.ReadingBack, is DialogState.AwaitingConfirmation -> sayAgain(out, restart = false)
+        }
+    }
+
+    private fun onWords(event: DialogEvent, out: MutableList<DialogEffect>) {
         // G-17: fixed commands come first, in every session state, on the device (no rules, no cloud).
         if (event is DialogEvent.Heard && state.sessionOpen) {
             val command = VoiceCommands.match(event.text)
             if (command != null && onVoiceCommand(command, out)) return
+        }
+        // "Yazıyı büyüt... dur": the user took the command back in the same breath.
+        if (event is DialogEvent.Heard && VoiceCommands.takenBack(event.text) &&
+            (state == DialogState.FollowUp || (state == DialogState.Listening && lastQuestion == null))
+        ) {
+            return stop(out)
         }
         when (val s = state) {
             DialogState.Idle -> Unit
@@ -123,10 +169,28 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             is DialogState.ReadingBack -> onReadingBack(s, event, out)
             is DialogState.AwaitingConfirmation -> onAwaiting(s, event, out)
             is DialogState.Working -> onWorking(s, event, out)
-            is DialogState.Done -> if (event is DialogEvent.SpeechFinished && event.utteranceId == s.utteranceId) {
-                if (s.followUp) startFollowUp(out) else state = DialogState.Idle
-            }
+            is DialogState.Done -> onDone(s, event, out)
             DialogState.FollowUp -> onFollowUp(event, out)
+        }
+    }
+
+    /** The last sentence is being said; the user may already stop it or go on with the next command. */
+    private fun onDone(s: DialogState.Done, event: DialogEvent, out: MutableList<DialogEffect>) {
+        when {
+            event is DialogEvent.SpeechFinished && event.utteranceId == s.utteranceId ->
+                if (s.followUp) startFollowUp(out) else state = DialogState.Idle
+            !s.followUp -> Unit
+            event is DialogEvent.Heard && VoiceCommands.match(event.text) == VoiceCommand.STOP -> {
+                // "Dur": quiet at once, and no "Durdum" on top of it.
+                out += DialogEffect.CancelSpeech
+                endSilently(out)
+            }
+            event is DialogEvent.NewCommand -> {
+                out += DialogEffect.CancelSpeech
+                out += DialogEffect.SessionStarted
+                onCommand(event.text, out)
+            }
+            event is DialogEvent.Heard || event == DialogEvent.ListenFailed -> listenForCommands(out)
         }
     }
 
@@ -183,6 +247,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         out += DialogEffect.Decide(id, text, partialOnly)
         state = DialogState.Processing(id)
         lastInfo = null
+        announcement = null
         scheduleTimer(out, timings.progressAfterMs)
         listenForCommands(out)
     }
@@ -195,8 +260,16 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             }
             event is DialogEvent.Proceeding && event.requestId == s.requestId -> {
                 cancelTimer(out)
-                speakInfo(out, Utterance.Text(event.announcement))
+                val line = Utterance.Text(event.announcement)
+                if (timings.announceAfterMs <= 0) speakInfo(out, line) else announcement = line
                 startWork(out, s.requestId)
+            }
+            // Still thinking: the user corrected themselves; the new words count.
+            event is DialogEvent.NewCommand -> {
+                cancelTimer(out)
+                out += DialogEffect.CancelSpeech
+                out += DialogEffect.CancelWork(s.requestId)
+                onCommand(event.text, out)
             }
             event is DialogEvent.Heard || event == DialogEvent.ListenFailed -> listenForCommands(out)
             event is DialogEvent.Replied && event.requestId == s.requestId -> {
@@ -291,7 +364,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     private fun startWork(out: MutableList<DialogEffect>, requestId: Int) {
         out += DialogEffect.Execute(requestId)
         state = DialogState.Working(requestId)
-        scheduleTimer(out, timings.progressAfterMs)
+        scheduleTimer(out, if (announcement != null) timings.announceAfterMs else timings.progressAfterMs)
         listenForCommands(out)
     }
 
@@ -316,8 +389,10 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         activeTimer = 0
         when (state) {
             is DialogState.Processing, is DialogState.Working -> {
-                speakInfo(out, Utterance.Template(Phrase.PROGRESS))
-                scheduleTimer(out, timings.progressRepeatMs)
+                val line = announcement?.takeIf { state is DialogState.Working }
+                announcement = null
+                speakInfo(out, line ?: Utterance.Template(Phrase.PROGRESS))
+                scheduleTimer(out, timings.progressRepeatMs) // one short sentence is enough for a while
             }
             DialogState.FollowUp -> endSilently(out)
             is DialogState.AwaitingConfirmation -> { // Silence means "no".
@@ -335,6 +410,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         if (s == DialogState.Idle) return
         out += DialogEffect.CancelSpeech
         state = DialogState.Idle
+        if (s is DialogState.Done && s.followUp) out += DialogEffect.StopListening
         if (!s.sessionOpen) return
         out += DialogEffect.StopListening
         cancelTimer(out)
@@ -499,6 +575,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         lastQuestion = null
         lastQuestionRequest = 0
         lastInfo = null
+        announcement = null
         explainToken = 0
     }
 
@@ -514,7 +591,9 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         forgetSession()
         cancelTimer(out)
         out += DialogEffect.SessionEnded
-        state = DialogState.Done(speak(out, utterance), followUp = followUp && spoken && timings.followUpMs > 0)
+        val goesOn = followUp && spoken && timings.followUpMs > 0
+        state = DialogState.Done(speak(out, utterance), followUp = goesOn)
+        if (goesOn) listenForCommands(out)
     }
 
     private fun speak(out: MutableList<DialogEffect>, utterance: Utterance): Int {

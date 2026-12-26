@@ -192,6 +192,11 @@ object DailyTexts {
 
     fun confirmCallNumber(number: String) = "${grouped(number)} numarasını arayayım mı?"
     fun callingNumber() = "Arıyorum."
+    fun confirmAppCall(name: String, app: String, video: Boolean, exact: Boolean): String {
+        val how = if (video) "görüntülü" else "sesli"
+        return if (exact) "$name kişisini $app üzerinden $how arayayım mı?" else "Rehberde en yakın kişi $name. Onu $app üzerinden $how arayayım mı?"
+    }
+    fun appCalling(name: String, video: Boolean) = if (video) "$name için görüntülü arama başlatıyorum." else "$name için sesli arama başlatıyorum."
     fun addContact(name: String?) = if (name == null) "Yeni kişi sayfasını açıyorum. Bilgileri yazıp Kaydet'e dokunun." else "$name için kayıt sayfasını açıyorum. Kontrol edip Kaydet'e dokunun."
     fun confirmAddContact() = "Yeni kişi sayfasını açayım mı?"
     fun calls() = "Aramalarınızı açıyorum."
@@ -203,6 +208,13 @@ object DailyTexts {
         SearchPlace.ROUTE -> "Yol tarifini açıyorum: ${s.query}."
         SearchPlace.YOUTUBE -> "YouTube'da arıyorum: ${s.query}."
     }
+
+    fun play(p: DailyAction.Play) = "YouTube'da açıyorum: ${p.query}."
+    fun confirmPlay(p: DailyAction.Play) = "YouTube'da ${p.query} açayım mı?"
+    fun played(watch: Boolean) = if (watch) "Açıldı. İyi seyirler." else "Açıldı. İyi dinlemeler."
+    fun askPlay(watch: Boolean) = if (watch) "Ne izlemek istersiniz?" else "Ne dinlemek istersiniz?"
+    fun downloads() = "İndirilenler klasörünü açıyorum."
+    fun confirmDownloads() = "İndirilenler klasörünü açayım mı?"
 
     fun confirmSearch(s: DailyAction.Search) = search(s).removeSuffix(".") + ". Doğru mu?"
     fun askQuery(place: SearchPlace) = when (place) {
@@ -217,16 +229,23 @@ object DailyTexts {
     // --- Teaching (B3) ---------------------------------------------------------------------------
 
     fun askWhatToTeach() = "Neyi öğretmemi istersiniz?"
-    fun teach() = "Peki, birlikte yapalım."
-    fun teachStart() = "Ben göstereceğim, siz dokunun."
+    fun teach() = "Tamam."
+    /** One short sentence; the steps themselves say where to touch. */
+    fun teachIntro(t: DailyAction.Teach): String = when (val job = t.task) {
+        is DailyAction.SetAlarm -> "${cap(time(job.hour, job.minute))} için alarm kuralım."
+        is DailyAction.SetSwitch -> cap(toggleObject(job.toggle)) + if (job.on) " açalım." else " kapatalım."
+        else -> "Birlikte yapalım."
+    }
     fun confirmTeach() = "Bunu size adım adım göstereyim mi?"
-    fun cannotTeach() = "Bunu adım adım göstermeyi bilmiyorum. İsterseniz ne istediğinizi söyleyin, ben yapmayı deneyeyim."
+    fun cannotTeach() = "Bunu adım adım gösteremiyorum."
 
     // --- Message text ----------------------------------------------------------------------------
 
     fun confirmMessageText(name: String, app: String, text: String) = "$name kişisine $app ile şunu göndereyim mi: \"$text\"?"
     fun confirmMessageTextInexact(name: String, app: String, text: String) =
         "Rehberde en yakın kişi $name. Ona $app ile şunu göndereyim mi: \"$text\"?"
+    fun callOrMessage(name: String) = "$name. Arayayım mı, mesaj mı yazayım?"
+
     fun askMessageText() = "Ne yazmamı istersiniz?"
 
     private fun cap(s: String): String = if (s.startsWith("i")) "İ" + s.drop(1) else s.replaceFirstChar { it.uppercaseChar() }

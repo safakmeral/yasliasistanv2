@@ -1,6 +1,7 @@
 package tr.yasliasistan.core.dialog
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -66,5 +67,15 @@ class EchoCheckTest {
     fun stemMatchingIsStrictForShortWords() {
         assertTrue(EchoCheck.sameWord("haritalar", "haritalari"))
         assertTrue(!EchoCheck.sameWord("acayim", "acalim"))
+    }
+
+    @Test
+    fun onlyClearWordsCutOurOwnVoice() {
+        assertTrue(EchoCheck.isSurelyUser("dur", "Alarmı akşam 5 için kuruyorum."))
+        assertTrue(EchoCheck.isSurelyUser("akşam beş için dur", "Alarmı akşam 5 için kuruyorum."))
+        assertFalse("a misheard piece", EchoCheck.isSurelyUser("larmı aşkım besin", "Alarmı akşam 5 için kuruyorum."))
+        assertFalse(EchoCheck.isSurelyUser("evet", "Evet mi, hayır mı?"))
+        assertTrue(EchoCheck.endsWithStop("akşam beş için dur", "Alarmı akşam 5 için kuruyorum."))
+        assertFalse(EchoCheck.endsWithStop("telefon dur", "Telefonu durdurdum."))
     }
 }

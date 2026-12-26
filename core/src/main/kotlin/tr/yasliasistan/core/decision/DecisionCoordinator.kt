@@ -40,6 +40,7 @@ class DecisionCoordinator(
 ) {
     private var pendingChoice: List<Action>? = null
     private var pendingQuestion: PendingQuestion? = null
+    private var questions = 0
     private var decidedId: Int? = null
     private var decidedAction: Action? = null
 
@@ -72,7 +73,7 @@ class DecisionCoordinator(
         val newCommand = { decideNew(command).also { reason = it.second }.first }
         val sourced = if (question != null) {
             // The answer to the one clarification question; null = it was a new command instead.
-            question.answer(command)?.let { SourcedDecision(noSecondQuestion(it), DecisionSource.RULE) }
+            question.answer(command)?.let { SourcedDecision(limited(it), DecisionSource.RULE) }
                 ?: newCommand()
         } else if (choice == null) {
             newCommand()
@@ -86,6 +87,7 @@ class DecisionCoordinator(
             }
         }
         val decision = bankGuarded(sourced.decision)
+        questions = if (decision is Decision.Ask) questions + 1 else 0
         context?.record(decision, reason)
         val unnecessary = (decision is Decision.Ask && decision.candidates == 1) ||
             (decision is Decision.Choose && decision.options.size < 2)
@@ -94,11 +96,14 @@ class DecisionCoordinator(
 
     /**
      * B4: [text] heard while a job runs is a command the device rules know for certain (then the old
-     * job gives way). Nothing is remembered and nothing leaves the phone.
+     * job gives way). Nothing is remembered and nothing leaves the phone. While we are only [thinking],
+     * naming a person or half a command counts too: nothing is broken off yet.
      */
     @Synchronized
-    fun isCertainCommand(text: String): Boolean {
-        val act = engine.resolveByRules(Command(text))?.decision as? Decision.Act ?: return false
+    fun isCertainCommand(text: String, thinking: Boolean = false): Boolean {
+        val decision = engine.resolveByRules(Command(text))?.decision
+        if (thinking && decision is Decision.Ask) return true
+        val act = decision as? Decision.Act ?: return false
         return act.certain && (act.action as? DailyAction.Teach)?.goal == null
     }
 
@@ -149,9 +154,9 @@ class DecisionCoordinator(
         return app?.takeIf { apps.verdict(it.packageName, it.label) == AppVerdict.BANK_BLOCKED }
     }
 
-    /** FG-06: at most one clarification question per command; an answer never asks again. */
-    private fun noSecondQuestion(decision: Decision): Decision = when (decision) {
-        is Decision.Ask, is Decision.Choose -> Decision.CannotDo
+    /** FG-06: one question per turn; a job never asks more than [MAX_QUESTIONS] in a row. */
+    private fun limited(decision: Decision): Decision = when (decision) {
+        is Decision.Ask, is Decision.Choose -> if (questions >= MAX_QUESTIONS) Decision.CannotDo else decision
         else -> decision
     }
 
@@ -183,6 +188,10 @@ class DecisionCoordinator(
         pendingQuestion = null
         decidedId = null
         decidedAction = null
+    }
+
+    private companion object {
+        const val MAX_QUESTIONS = 5
     }
 
     private fun toEvent(requestId: Int, decision: Decision, partialOnly: Boolean): DialogEvent = when (decision) {

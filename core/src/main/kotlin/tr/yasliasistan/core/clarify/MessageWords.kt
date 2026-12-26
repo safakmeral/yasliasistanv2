@@ -16,7 +16,7 @@ internal object MessageWords {
             PersonIntent.Kind.MESSAGE -> true
             // "Fotoğraf çek" is the camera; "çek" sends only next to a messaging word or a person.
             PersonIntent.Kind.PHOTO -> !isCamera(t)
-            PersonIntent.Kind.CALL -> p === PersonIntent.UNSUPPORTED
+            PersonIntent.Kind.CALL -> p === PersonIntent.UNSUPPORTED || p.channel.isWhatsApp
         }
     }
 
@@ -56,6 +56,37 @@ internal object MessageWords {
         val text = rest.joinToString(" ") { it.raw }.trim()
         return Split(person, text.replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() }.take(MAX_TEXT))
     }
+
+    /** "... yaz", "... gönder": something is to be written, with no messaging word. */
+    fun endsWithWrite(raw: String): Boolean {
+        val t = TurkishText.tokens(raw).dropLastWhile { it in politeVerbs || it == "lutfen" }
+        return t.size >= 3 && CommandWords.isMessageVerb(t.last()) && t.none(CommandWords::isPhotoNoun)
+    }
+
+    /** "Helenim'e merhaba" (the verb was not said or not heard): a saved person in "to" form, then words. */
+    fun splitBare(raw: String, isNameWord: (String) -> Boolean, knownName: (List<String>) -> Boolean): Split? {
+        val words = SpokenWords.of(raw).words.dropWhile { isLead(it.norm) }
+        val n = personLength(words, knownName)
+        if (n == 0) return null
+        val person = words.take(n).flatMap { it.norm.split(' ') }
+        if (!knownName(person)) return null
+        // "Ayşe saat kaçta gelecek" talks about her; "Ayşe'ye ..." is for her.
+        if (words[n - 1].ending.isEmpty() && isNameWord(person.last())) return null
+        val rest = words.drop(n).filterIndexed { i, w -> !(isLead(w.norm) && i == 0) }.dropLastWhile { it.norm == "diye" }
+        if (rest.isEmpty() || rest.all { CommandWords.isFiller(it.norm) || isLead(it.norm) }) return null
+        return Split(person, capital(rest.joinToString(" ") { it.raw }.trim()).take(MAX_TEXT))
+    }
+
+    /** The answer to "Ne yazmamı istersiniz?": "merhaba yaz", "merhaba diye yaz" -> "Merhaba". */
+    fun answerText(raw: String): String {
+        val words = raw.trim().split(Regex("\\s+"))
+        val last = TurkishText.tokens(words.last()).singleOrNull()
+        var text = if (words.size > 1 && last in setOf("yaz", "yazar", "yazin", "yazsana")) words.dropLast(1) else words
+        if (text.size > 1 && text.size < words.size && TurkishText.tokens(text.last()).singleOrNull() == "diye") text = text.dropLast(1)
+        return capital(text.joinToString(" "))
+    }
+
+    private fun capital(text: String) = text.replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() }
 
     private val politeVerbs = setOf("misin", "misiniz", "musun", "musunuz", "abilir", "olur", "mu")
 

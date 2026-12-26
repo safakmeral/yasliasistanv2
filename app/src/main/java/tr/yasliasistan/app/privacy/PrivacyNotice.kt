@@ -10,8 +10,8 @@ import tr.yasliasistan.core.consent.DataControllerInfo
  * when the texts change without updating its fingerprint.
  */
 object PrivacyNotice {
-    const val TEXT_VERSION = 3
-    const val TEXT_DATE = "25.12.2026"
+    const val TEXT_VERSION = 4
+    const val TEXT_DATE = "26.12.2026"
 
     /** Data controller identity from app/veri-sorumlusu.properties (via BuildConfig). */
     val dataController: DataControllerInfo

@@ -3,7 +3,7 @@ package tr.yasliasistan.app.setup
 import android.content.Context
 
 /** Pages of the first setup, one job on each (B6). */
-enum class WizardPage { WELCOME, MICROPHONE, ACCESSIBILITY, VOICE, CONTACTS, INTERNET, TRY }
+enum class WizardPage { WELCOME, MICROPHONE, ACCESSIBILITY, BATTERY, WAKE, MEMORY, HOME_SCAN, VOICE, CONTACTS, INTERNET, TRY }
 
 /** Page order. Pure logic. */
 object SetupWizard {
@@ -37,8 +37,8 @@ class SetupStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     var done: Boolean
-        get() = prefs.getBoolean(KEY_DONE, false)
-        set(value) = prefs.edit().putBoolean(KEY_DONE, value).apply()
+        get() = prefs.getInt(KEY_DONE_FOR, 0) >= PAGES_VERSION
+        set(value) = prefs.edit().putInt(KEY_DONE_FOR, if (value) PAGES_VERSION else 0).apply()
 
     var page: WizardPage
         get() = SetupWizard.fromName(prefs.getString(KEY_PAGE, null))
@@ -46,7 +46,10 @@ class SetupStore(context: Context) {
 
     private companion object {
         const val FILE = "setup"
-        const val KEY_DONE = "done"
+        const val KEY_DONE_FOR = "done_for"
+
+        /** Raised when a page is added that every phone needs: the setup is then shown once more. */
+        const val PAGES_VERSION = 2
         const val KEY_PAGE = "page"
     }
 }

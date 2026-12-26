@@ -1,6 +1,7 @@
 package tr.yasliasistan.app.session
 
 import org.junit.Assert.assertEquals
+import tr.yasliasistan.app.overlay.BubbleLook
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,7 +10,6 @@ import tr.yasliasistan.app.listen.Microphone
 import tr.yasliasistan.app.listen.VoiceInputUi
 import tr.yasliasistan.app.listen.VoiceNotice
 import tr.yasliasistan.app.overlay.OverlayState
-import tr.yasliasistan.app.overlay.PanelContent
 import tr.yasliasistan.app.overlay.Phase
 import tr.yasliasistan.core.decision.DecisionCoordinator
 import tr.yasliasistan.core.decision.DecisionEngine
@@ -108,23 +108,23 @@ class AssistantSessionTest {
         assertEquals(MetricOutcome.CANNOT_LISTEN, metrics.single { it.kind == MetricKind.TASK_END }.outcome)
     }
 
-    /** B6: the panel shows both sides of the talk, is gone while the assistant works, and closes by itself. */
+    /** The small label is there from the first tap to the last word, and closes by itself. */
     @Test
-    fun panelFollowsTheConversation() {
+    fun theLabelFollowsTheConversation() {
         session.onBubbleTapped()
         mic.open()
-        assertEquals(PanelContent(Phase.LISTENING, null, null, yesNo = false, type = true), ports.last.panel)
+        assertEquals(BubbleLook.LISTENING, ports.last.bubbleLook)
+        assertTrue(ports.last.pillVisible)
         background.defer = true
         mic.hear("Ayarları aç")
         assertEquals(Phase.THINKING, ports.last.phase)
-        assertEquals(null, ports.last.panel) // the screen may be read now
+        assertEquals(BubbleLook.THINKING, ports.last.bubbleLook)
         background.release()
         assertEquals("Ayarları aç", ports.last.heard)
-        assertEquals("Ayarlar açıldı.", ports.last.panel?.said)
+        assertEquals("Ayarlar açıldı.", ports.last.said) // success is said, then everything closes
         speaker.finishAll()
-        assertEquals("Ayarlar açıldı.", ports.last.panel?.said) // still readable
         scheduler.runAll()
-        assertEquals(null, ports.last.panel)
+        assertFalse(ports.last.pillVisible)
         assertEquals(null, ports.last.heard) // nothing of the talk is kept
     }
 
@@ -133,7 +133,7 @@ class AssistantSessionTest {
         session.onTyped("Ayarları aç")
         speaker.finishAll()
         session.onStopPressed()
-        assertEquals(null, ports.last.panel)
+        assertFalse(ports.last.pillVisible)
     }
 
     @Test
@@ -141,7 +141,7 @@ class AssistantSessionTest {
         session.onBubbleTapped()
         assertEquals(1, mic.starts)
         mic.open()
-        // B6: the state also names the phase, which opens the conversation panel.
+        // B6: the state also names the phase, which the label at the top shows.
         assertEquals(OverlayState(sessionActive = true, listening = true, typeVisible = true, phase = Phase.LISTENING), ports.last)
 
         mic.hear("Ayarları aç")

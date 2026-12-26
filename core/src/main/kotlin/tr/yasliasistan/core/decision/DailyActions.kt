@@ -7,7 +7,7 @@ enum class PhoneToggle { WIFI, BLUETOOTH, DARK_MODE, AIRPLANE, LOCATION, MOBILE_
 enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT }
 
 /** Lessons that need no person, number or query. */
-enum class TeachTopic { CALL, MESSAGE, WHATSAPP, WEB_SEARCH, YOUTUBE_SEARCH, MAP_SEARCH }
+enum class TeachTopic { CALL, MESSAGE, WHATSAPP, WHATSAPP_CALL, WEB_SEARCH, YOUTUBE_SEARCH, MAP_SEARCH }
 
 /** Where a search or a way description is opened. */
 enum class SearchPlace { WEB, MAP, ROUTE, YOUTUBE }
@@ -78,6 +78,12 @@ sealed interface DailyAction : Action {
         override fun toString() = "AddContact(<hidden>)"
     }
 
+    /** The "new event" form of the calendar with these fields filled in; the user saves it. [start] null = no time was said. */
+    data class AddEvent(val title: String?, val start: java.time.LocalDateTime?, val allDay: Boolean) : DailyAction {
+        override val spokenName get() = "randevu"
+        override fun toString() = "AddEvent(<hidden>)"
+    }
+
     /** The phone's own call list (no call-log permission). */
     data object ShowCalls : DailyAction {
         override val spokenName get() = "aramalar"
@@ -99,6 +105,17 @@ sealed interface DailyAction : Action {
     data class Search(val place: SearchPlace, val query: String) : DailyAction {
         override val spokenName get() = "arama"
         override fun toString() = "Search($place)"
+    }
+
+    /** A song, singer or video: searched in YouTube and the first fitting result is played. */
+    data class Play(val query: String, val watch: Boolean = false) : DailyAction {
+        override val spokenName get() = "video"
+        override fun toString() = "Play(watch=$watch)"
+    }
+
+    /** The phone's "İndirilenler" folder. */
+    data object ShowDownloads : DailyAction {
+        override val spokenName get() = "indirilenler"
     }
 
     /** Emergency screen with one large 112 button; never calls by itself. */

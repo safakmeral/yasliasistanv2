@@ -4,6 +4,7 @@ import tr.yasliasistan.core.metrics.ScreenMetrics
 import tr.yasliasistan.core.risk.RiskClassifier
 import tr.yasliasistan.core.risk.RiskReason
 import tr.yasliasistan.core.screen.ScreenElement
+import tr.yasliasistan.core.screen.SearchField
 import tr.yasliasistan.core.screen.ScreenSnapshot
 
 /** Plans one step from the current screen; null = the needed element is not there. */
@@ -186,18 +187,35 @@ class ActionExecutor(
                 is Resolved.Missing -> target.prepared
             }
         }
+        is ScreenAction.Enter -> {
+            // The cursor's own field; its text (and so its label) changed when something was typed into it.
+            val field = live.elements.firstOrNull { it.editable && it.focused && !it.secret }
+                ?: action.target?.let { live.element(it.id) }?.takeIf { it.editable }
+                ?: live.elements.singleOrNull { it.editable && !it.secret }
+            if (field == null) blocked(ExecutionCode.ELEMENT_NOT_FOUND) else checked(field, action, expectedPackage) { performer.enter(field) }
+        }
         is ScreenAction.Targeted -> when (val target = resolve(action.target, live)) {
-            is Resolved.Element -> checked(target.element, action, expectedPackage) { perform(action, target.element) }
+            is Resolved.Element -> checked(target.element, action, expectedPackage) { perform(action, target.element, live) }
             is Resolved.Missing -> target.prepared
         }
         is ScreenAction.Wait, is ScreenAction.HandOver, ScreenAction.Done -> error("handled before")
     }
 
-    private fun perform(action: ScreenAction.Targeted, element: ScreenElement): Boolean = when (action) {
-        is ScreenAction.Tap -> performer.tap(element)
+    private fun perform(action: ScreenAction.Targeted, element: ScreenElement, on: ScreenSnapshot): Boolean = when (action) {
+        is ScreenAction.Tap -> if (action.touch) performer.touch(element) else performer.tap(element)
         is ScreenAction.LongPress -> performer.longPress(element)
-        is ScreenAction.TypeText -> performer.type(element, action.text)
+        is ScreenAction.TypeText -> performer.type(element, action.text) && (!SearchField.isField(element, on) || submit(element))
         is ScreenAction.SetSlider -> performer.setSlider(element, action.to, action.by, action.touch)
+    }
+
+    /**
+     * A search is not done by typing alone: the search key follows by itself. When the app has no such key
+     * the text stays in the box (many boxes show results while typing), so this never fails the step.
+     */
+    private fun submit(field: ScreenElement): Boolean {
+        pause.sleep(timing.typedMs)
+        if (!stopped) performer.enter(field)
+        return true
     }
 
     private sealed interface Resolved {

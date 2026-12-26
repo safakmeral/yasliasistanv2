@@ -58,6 +58,8 @@ data class RawNode(
     val viewId: String? = null,
     /** U-4: current value of a slider (rangeInfo.current); a setting's number, never user content. */
     val rangeValue: Float? = null,
+    /** The list can still be scrolled down (it offers that action now). */
+    val moreBelow: Boolean = false,
 ) {
     val isSecret: Boolean get() = SecretField.isSecret(isPassword, inputType, dataSensitive)
 }

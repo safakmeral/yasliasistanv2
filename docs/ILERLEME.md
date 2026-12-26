@@ -40,8 +40,14 @@ Bu yüzden medya sesi sonda 4'e değil, 0'da bırakılır ve kullanıcıya söyl
 - B8 yerel model ölçümü (eklenmedi) ve "Hey yardımcı" (deneysel, kapalı gelir). B9 temizlik ve belgeler.
 - Doğrulama: üç tur, 150 komut, dersler, gitleaks, debug ve release derlemesi.
 
+- 26.12 ürünleştirme turu: ses öncelikli arayüz (durum etiketi), çerçeveli işaretleme, gezinme çubuğu payı, ana ekran taraması, iş defteri,
+  YouTube çalma, İndirilenler, alarm dersinde saat adımları, bütün uygulamalara erişim, yeni kurulum sayfaları, doğal ses seçimi, kilitli telefon kuralı.
+  Birim testleri geçiyor, sürüm telefona kuruldu.
+
+- 26.12 telefon denemeleri (sessiz, yazılı komutla): `docs/RAPOR-2026-12-26.md`.
+
 ## Süren
-- Yok.
+- Yok. Sesli komut, gerçek arama ve gerçek mesaj gönderme kullanıcıya kaldı.
 
 ## Sıradaki
 - Kullanıcının kendi denemeleri: `docs/SENIN-TESTLERIN.md`.
@@ -49,6 +55,13 @@ Bu yüzden medya sesi sonda 4'e değil, 0'da bırakılır ve kullanıcıya söyl
 ## Bilinen hata / not
 - Gemini: "kilit ekranı" son turda olmadı; "depolama" kararsız.
 - Öğretme modu: yarım saniye içinde iki farklı yere dokunulursa ikincisi yanlış dokunuş sayılmayabilir.
+- Bulut yalnız maskeli **metin** alır; ekran görüntüsü göndermek için aracı sunucunun değişip yeniden kurulması ve ayrı rıza gerekir (görüntüdeki yüz, ad ve mesajlar maskelenemez).
 - Release APK imzasız (imza dosyası bu kopyada yok). Başka marka telefonda deneme yok.
 - Medya sesi 0'da bırakıldı (başta 4'tü).
 - Önceki bir denemede yazılı komutla WhatsApp kısa süre açıldı (bir şey okunmadı, gönderilmedi); sonda söylenecek.
+
+## 26.12.2026 akşam: kulaklıkla yapılan sesli denemedeki 8 sorun
+- Sekizi de düzeltildi (ayrıntı `docs/SAPMALAR.md`, son yedi kayıt). Birim testleri: core 1337, speech 141, app 219 (debug ve release); lintRelease 0 hata.
+- Telefonda sessiz konuşma denemesi: `TalkProbeActivity` (yalnız debug) üretilen konuşmayı mikrofon yerine verir; medya ve asistan sesi 0 iken çalışır.
+- Denenemedi (kullanıcıya kaldı): gerçek insan sesi, hoparlörde yankı, Bluetooth'ta ilk hece, gerçek arama ve gerçek mesaj gönderme.
+- Değişiklikler commit edilmedi, push yok.

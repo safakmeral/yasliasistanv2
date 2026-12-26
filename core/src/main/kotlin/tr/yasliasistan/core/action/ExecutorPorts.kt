@@ -20,6 +20,12 @@ interface ActionPerformer {
     fun scroll(target: ScreenElement, direction: ScrollDirection, length: ScrollLength): Boolean
     fun type(target: ScreenElement, text: String): Boolean
 
+    /** Presses the keyboard's search / go key for [target], or for the field with the cursor when null. */
+    fun enter(target: ScreenElement?): Boolean = false
+
+    /** A real touch in the middle of [target]. */
+    fun touch(target: ScreenElement): Boolean = tap(target)
+
     /** Moves a slider with its own accessibility action (no permission needed); false = it has none. */
     fun setSlider(target: ScreenElement, to: Float?, by: Float, touch: Boolean): Boolean = false
     fun back(): Boolean
@@ -55,6 +61,8 @@ data class ExecutorTiming(
     val pollMs: Long = 60,
     /** Longest wait for a reaction; then the next step checks the screen anyway. */
     val settleMaxMs: Long = 1_500,
+    /** After typing into a search box, before its search key is pressed. */
+    val typedMs: Long = 250,
     /** Slices of a Wait action, so "Dur" ends it quickly. */
     val waitSliceMs: Long = 100,
     /** A screen read at most this long ago counts as live; older ones are read again before acting. */

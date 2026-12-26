@@ -2,12 +2,4 @@
 <!-- Dark theme (B6). The bubble keeps its colours in both themes, so it is always recognised. -->
 <resources>
     <color name="background">#FF10141B</color>
-    <color name="panel_background">#FF1B212B</color>
-    <color name="panel_ink">#FFF5F6F8</color>
-    <color name="panel_border">#FF8A94A6</color>
-    <color name="panel_plain">#FF2A3240</color>
-    <color name="panel_accent">#FFA9C7FF</color>
-    <color name="panel_on_accent">#FF0A1F44</color>
-    <color name="panel_stop">#FFF5F6F8</color>
-    <color name="panel_on_stop">#FF111111</color>
 </resources>

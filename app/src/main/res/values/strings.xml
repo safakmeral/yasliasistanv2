@@ -11,7 +11,7 @@
     <string name="a11y_disclosure_reads_title">Ne yaparım?</string>
     <string name="a11y_disclosure_reads">Yalnız siz benden bir iş istediğinizde, o iş için ekrandaki yazılara ve düğmelere bakarım. Size yol gösteririm ya da dokunurum. \"Ben yapayım\" dediğinizde size yol gösterirken, doğru yere bastığınızı anlamak için dokunduğunuz düğmenin adına ve yerine bakarım; bunu kaydetmem, yol gösterme bitince unuturum.</string>
     <string name="a11y_disclosure_not_title">Ne yapmam?</string>
-    <string name="a11y_disclosure_not">Siz istemedikçe ekranınıza bakmam, dokunuşlarınızı izlemem. Ekranın fotoğrafını çekmem. Şifrelerinizi okumam. Banka uygulamalarına dokunmam.</string>
+    <string name="a11y_disclosure_not">Siz istemedikçe ekranınıza bakmam, dokunuşlarınızı izlemem. Ekranın fotoğrafını çekmem. Şifrelerinizi okumam. Banka uygulamalarına dokunmam. Diğer uygulamalardan istemediğinizi Ayarlar sayfamdan kapatabilirsiniz.</string>
     <string name="a11y_disclosure_data">Ekrandan gördüklerim telefonunuzda kalır. İnternete bir şey gönderilecekse sizden ayrıca izin isterim.</string>
     <string name="a11y_disclosure_off">Bu izni istediğiniz zaman Ayarlar\'dan kapatabilirsiniz.</string>
     <string name="a11y_disclosure_accept">Kabul ediyorum, ayarları aç</string>
@@ -34,15 +34,12 @@
     <string name="bubble_description_listening">Sizi dinliyorum. Mikrofon açık.</string>
     <string name="bubble_label_thinking">Bakıyorum</string>
     <string name="bubble_label_working">Yapıyorum</string>
-    <string name="bubble_label_asking">Evet mi?</string>
+    <string name="bubble_label_asking">Evet mi, hayır mı?</string>
+    <string name="pill_speaking">Konuşuyorum</string>
+    <string name="pill_description">%1$s. Durdurmak için dokunun.</string>
     <string name="bubble_description_thinking">Ne yapacağıma bakıyorum.</string>
     <string name="bubble_description_working">İsteğinizi yapıyorum.</string>
     <string name="bubble_description_asking">Size bir soru sordum. Evet ya da hayır deyin.</string>
-    <string name="panel_listening">Dinliyorum</string>
-    <string name="panel_asking">Yapayım mı?</string>
-    <string name="panel_answer">Asistan</string>
-    <string name="panel_heard">Siz: %1$s</string>
-    <string name="panel_speak_now">Şimdi konuşun.</string>
     <string name="stop_label">Dur</string>
     <string name="stop_description">Dur. Asistanı hemen durdurur.</string>
 
@@ -51,10 +48,10 @@
     <string name="voice_notice_pack_missing">İnternetsiz konuşma için Türkçe dil paketi gerekiyor.</string>
     <string name="voice_notice_pack_downloading">Türkçe dil paketi henüz iniyor. Biraz sonra tekrar deneyin.</string>
     <string name="voice_notice_not_supported">Bu telefonda internetsiz Türkçe ses tanıma yok.</string>
-    <string name="voice_notice_nothing_heard">Sizi duyamadım. Tekrar denemek için \"Konuş\" düğmesine dokunun.</string>
+    <string name="voice_notice_nothing_heard">Sizi duyamadım. Yeniden seslenin.</string>
     <string name="voice_notice_busy">Mikrofon şu an başka bir uygulamada. Biraz sonra tekrar deneyin.</string>
-    <string name="voice_notice_blocked">Mikrofon açılamadı. Tekrar denemek için \"Konuş\" düğmesine dokunun.</string>
-    <string name="voice_notice_failed">Bir sorun oldu. Tekrar denemek için \"Konuş\" düğmesine dokunun.</string>
+    <string name="voice_notice_blocked">Mikrofon açılamadı. Yeniden seslenin.</string>
+    <string name="voice_notice_failed">Bir sorun oldu. Yeniden seslenin.</string>
 
     <!-- Dialog sentences (G-09/G-11, NFG-05: short, one question, no percentages) -->
     <string name="dialog_progress">Bakıyorum…</string>
@@ -62,7 +59,7 @@
     <string name="dialog_cancelled">Tamam, yapmıyorum.</string>
     <string name="dialog_stopped">Durdum.</string>
     <string name="dialog_confirm_again">Evet mi, hayır mı?</string>
-    <string name="dialog_not_heard">Sizi duyamadım. Tekrar denemek için \"Konuş\" düğmesine dokunun.</string>
+    <string name="dialog_not_heard">Sizi duyamadım. Yeniden seslenin.</string>
     <string name="dialog_failed">Bunu yapamadım.</string>
     <string name="dialog_closing">Tamam, kapatıyorum.</string>
 
@@ -94,7 +91,7 @@
     <string name="voice_setup_title">Sesli komut</string>
     <string name="voice_setup_privacy">Sesinizi yalnız telefonunuzun içinde yazıya çeviririm. Sesiniz internete gönderilmez ve kaydedilmez.</string>
     <string name="voice_mic_title">1. Mikrofon izni</string>
-    <string name="voice_mic_why">Söylediklerinizi duyabilmem için mikrofon izni gerekiyor. Mikrofonu siz \"Konuş\" düğmesine dokununca açarım. Mikrofon açıkken düğmede \"Dinliyorum\" yazar.</string>
+    <string name="voice_mic_why">Söylediklerinizi duyabilmem için mikrofon izni gerekiyor. Mikrofonu siz bana seslenince ya da \"Konuş\" düğmesine dokununca açarım. Sizi dinlerken ekranın üstünde \"Dinliyorum\" yazar.</string>
     <string name="voice_mic_granted">Mikrofon izni verildi.</string>
     <string name="voice_mic_ask">Mikrofona izin ver</string>
     <string name="voice_mic_denied">İzin kapalı. Aşağıdaki düğmeye basın. \"İzinler\", sonra \"Mikrofon\" bölümüne girin ve \"Uygulama kullanılırken izin ver\" seçin.</string>
@@ -175,14 +172,14 @@
     <string name="privacy_title">Gizlilik ve izinler</string>
     <string name="privacy_intro">Burada bilgilerinizin nerede kaldığını anlatıyorum. Üç ayrı izin var. Her birine ayrı karar verirsiniz. Hiçbirine izin vermeseniz de size yardım ederim.</string>
     <string name="privacy_stays_title">Telefonunuzda kalanlar</string>
-    <string name="privacy_stays">Sesiniz, ekranınızın görüntüsü, rehberiniz ve mesajlarınız telefonunuzdan çıkmaz. Sesinizi telefonun kendisi yazıya çevirir. Mikrofonu siz \"Konuş\" düğmesine dokununca açarım. Ayarlar\'dan \"Hey yardımcı\" özelliğini açarsanız, ekran açıkken bu sözü beklemek için de açık tutarım.</string>
+    <string name="privacy_stays">Sesiniz, ekranınızın görüntüsü, rehberiniz ve mesajlarınız telefonunuzdan çıkmaz. Sesinizi telefonun kendisi yazıya çevirir. Mikrofonu siz \"Konuş\" düğmesine dokununca açarım. \"Hey yardımcı\" özelliğini açarsanız, ekran açıkken bu sözü beklemek için de açık tutarım.</string>
     <string name="privacy_cloud_title">1. İnternetten yardım (yurt dışı)</string>
     <string name="privacy_cloud_body">Bazı işleri telefon tek başına çözemez. O zaman isteğinizin yazısını ve ekrandaki düğme adlarını internetteki bir yapay zekâya sorarım. Bir ayarın yerini sorarken telefonunuzun markasını, modelini, Android ve One UI sürümünü de söylerim; bunlar sizi tanıtan bilgiler değildir. Göndermeden önce adları, numaraları ve mesajları telefonda gizlerim. Yerlerine \"KİŞİ 1\" gibi işaretler koyarım.</string>
     <string name="privacy_cloud_where">Bu yazılar yurt dışına gider: Google\'a (Gemini) ve gerekirse yedek olarak ABD\'deki Groq\'a. Arada Cloudflare adlı bir aracı sunucudan geçer. Google, ücretsiz hizmete gönderilenleri kendi ürünlerini geliştirmek için kullanabilir; çalışanları bunları okuyabilir.</string>
     <string name="privacy_cloud_risk">Gizleme dikkatle yapılır ama kusursuz değildir. Nadiren bir ad ya da bilgi gizlenmeden gidebilir. Emin olamadığımda hiç göndermem.</string>
     <string name="privacy_cloud_no">İzin vermezseniz internete hiçbir şey göndermem. Telefonun kendi bildiği işlerle yardım ederim.</string>
     <string name="privacy_recipe_title">2. Yaptığımız işleri hatırlamam</string>
-    <string name="privacy_recipe_body">Zor bir işi birlikte bitirdiğimizde, bir dahaki sefere daha hızlı yapmak için adımlarını telefonunuzda saklayabilirim. Aynı izinle ana ekranınızın düzenini de (uygulama ve klasör adları, yerleri) ve hangi işi kaç kez başardığımızı hatırlarım. İzin vermezseniz bunları yalnız uygulama açıkken hatırlarım; izni geri alırsanız hepsini silerim. Kişi adları, numaralar ve mesajlar saklanmaz. İzin verseniz de her işten sonra ayrıca sorarım. 180 gün kullanılmayan kayıt kendiliğinden silinir.</string>
+    <string name="privacy_recipe_body">Bir işi başardığımda, bir dahaki sefere daha hızlı yapmak için adımlarını telefonunuzda saklarım. Aynı izinle ana ekranınızın düzenini de (uygulama ve klasör adları, yerleri) ve hangi işi kaç kez başardığımızı hatırlarım. İzin vermezseniz bunları yalnız uygulama açıkken hatırlarım; izni geri alırsanız hepsini silerim. Kişi adları, numaralar ve mesajlar saklanmaz. Kişilerinizle ilgili uygulamalarda yapılan işlerin adımları da saklanmaz. 180 gün kullanılmayan kayıt kendiliğinden silinir.</string>
     <string name="privacy_research_title">3. Araştırma için ses kaydı</string>
     <string name="privacy_research_body">Bu uygulama bir öğrenci projesidir. İzin verirseniz, sizi ne kadar doğru anladığımı ölçmek için sesinizi kısa süre telefonunuzda şifreli saklarım. Kayıt telefondan çıkmaz. Ölçüm bitince, en geç 7 gün içinde silinir. Araştırma için gerekli onaylar alınmadan bu kayıt kullanılmaz.</string>
     <string name="privacy_accept">Kabul ediyorum</string>
@@ -197,7 +194,7 @@
     <string name="privacy_details_button">Ayrıntılı metni oku</string>
     <string name="privacy_done">Bitti</string>
     <string name="data_delete_title">Verilerimi sil</string>
-    <string name="data_delete_what">Bu telefonda uygulamanın sakladığı her şeyi silebilirsiniz: süre kayıtları, verdiğiniz izinler ve internet bağlantı bilgileri. Rehberiniz ve ekranda okunanlar zaten hiçbir yere kaydedilmez.</string>
+    <string name="data_delete_what">Bu telefonda uygulamanın sakladığı her şeyi silebilirsiniz: süre kayıtları, verdiğiniz izinler ve internet bağlantı bilgileri. Hatırladığım işler ve uygulamalarınızın yerleri de silinir. Rehberiniz ve ekranda okunanlar zaten hiçbir yere kaydedilmez.</string>
     <string name="data_delete_button">Tüm verilerimi sil</string>
     <string name="data_delete_ask">Emin misiniz? Verdiğiniz tüm izinler de geri alınır ve uygulama sizden yeniden izin ister.</string>
     <string name="data_delete_yes">Evet, hepsini sil</string>
@@ -211,7 +208,7 @@
     <string name="privacy_d_controller">Veri sorumlusu, bu uygulamayı bitirme projesi olarak geliştiren öğrencidir: %1$s. İletişim: %2$s.</string>
     <string name="privacy_d_data_title">Hangi bilgiler, nerede?</string>
     <string name="privacy_d_data_device">Telefonunuzda kalır, hiçbir yere gönderilmez: sesiniz, sesinizin yazıya çevrilmiş hâli, ekrandaki bilgilerin tamamı, rehberiniz, gizlenen bilgilerin gerçek karşılıkları, kayıtlı işler, kullanım ölçümleri ve izin kayıtlarınız. Ekran görüntüsü hiç alınmaz. \"Hey yardımcı\" özelliği baştan kapalıdır. Açarsanız mikrofon ekran açıkken bu sözü bekler; duyulan ses yalnız telefonun belleğinde işlenir, hemen silinir, kaydedilmez. Ekran kapanınca, pil yüzde 20\'nin altına inince ve telefon görüşmesinde mikrofon kapanır.</string>
-    <string name="privacy_d_data_cloud">Yalnız \"İnternetten yardım\" iznini verirseniz ve telefon bir işi kendi başına çözemezse gönderilir: gizlenmiş komut yazısı, ekrandaki düğme ve başlıkların gizlenmiş kısa özeti, yapılabilecek işlemlerin listesi ve açık olan uygulamanın adı (yalnız izin verilen uygulamalardan). Bir ayar sayfasının yolu sorulurken ayrıca telefonunuzun markası, modeli, Android sürümü ve One UI sürümü gönderilir; bunlar kişisel bilgi değildir, seri numarası ya da telefonu tanıtan bir kimlik gönderilmez. Gizlenmiş yazı bile bağlamdan size ait bir bilgi taşıyabileceği için kişisel veri sayılır.</string>
+    <string name="privacy_d_data_cloud">Yalnız \"İnternetten yardım\" iznini verirseniz ve telefon bir işi kendi başına çözemezse gönderilir: gizlenmiş komut yazısı, ekrandaki düğme ve başlıkların gizlenmiş kısa özeti, yapılabilecek işlemlerin listesi ve açık olan uygulamanın adı (banka ve ödeme uygulamalarından ve kapattığınız uygulamalardan hiçbir şey gönderilmez). Bir ayar sayfasının yolu sorulurken ayrıca telefonunuzun markası, modeli, Android sürümü ve One UI sürümü gönderilir; bunlar kişisel bilgi değildir, seri numarası ya da telefonu tanıtan bir kimlik gönderilmez. Gizlenmiş yazı bile bağlamdan size ait bir bilgi taşıyabileceği için kişisel veri sayılır.</string>
     <string name="privacy_d_purpose_title">Neden?</string>
     <string name="privacy_d_purpose">Söylediğiniz işi anlamak ve telefonda adım adım yapmak ya da size göstermek için. Bilgileriniz reklam, satış ya da başka bir amaçla kullanılmaz.</string>
     <string name="privacy_d_recipients_title">Kimlere, hangi ülkeye?</string>
@@ -223,21 +220,24 @@
     <string name="privacy_d_risks_title">Olası riskler</string>
     <string name="privacy_d_risks">Yurt dışındaki şirketlerde Türkiye\'deki koruma düzeyi olmayabilir. Gizleme kusursuz değildir: nadiren bir ad ya da bilgi gizlenmeden gidebilir ya da gizlenmiş yazıdan size dair bir şey anlaşılabilir. Telefon emin olamadığında isteği hiç göndermez.</string>
     <string name="privacy_d_retention_title">Ne kadar saklanır?</string>
-    <string name="privacy_d_retention">Telefonunuzda: kullanım ölçümleri (içeriksiz) 30 gün; internete giden gizlenmiş isteklerin denetim kopyası 7 gün; kayıtlı işler, ana ekran düzeni (uygulama ve klasör adları, yerleri) ve iş sayaçları yalnız \"Yaptığımız işleri hatırlamam\" iznini verdiyseniz saklanır; izni geri alınca silinir, 180 gün kullanılmazsa kendiliğinden silinir; araştırma ses kaydı ölçüm bitince, en geç 7 gün; izin kayıtlarınız (tarih ve metin sürümü) siz silene dek. Yurt dışında: Groq ve aracı sunucu içerik saklamayacak biçimde ayarlıdır; Google\'ın ücretsiz katmandaki saklama süresini Google belirler, biz değiştiremeyiz.</string>
+    <string name="privacy_d_retention">Telefonunuzda: kullanım ölçümleri (içeriksiz) 30 gün; internete giden gizlenmiş isteklerin denetim kopyası 7 gün; kayıtlı işler, işlerin adımları, ana ekran düzeni (uygulama ve klasör adları, yerleri) ve iş sayaçları yalnız \"Yaptığımız işleri hatırlamam\" iznini verdiyseniz saklanır; izni geri alınca silinir, 180 gün kullanılmazsa kendiliğinden silinir; araştırma ses kaydı ölçüm bitince, en geç 7 gün; izin kayıtlarınız (tarih ve metin sürümü) siz silene dek. Yurt dışında: Groq ve aracı sunucu içerik saklamayacak biçimde ayarlıdır; Google\'ın ücretsiz katmandaki saklama süresini Google belirler, biz değiştiremeyiz.</string>
     <string name="privacy_d_a11y_title">Erişilebilirlik izni ne için?</string>
     <string name="privacy_d_rights_title">Haklarınız</string>
     <string name="privacy_d_rights">KVKK madde 11 gereği; verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya da silinmesini isteme, itiraz etme ve zarar görürseniz giderilmesini isteme hakkınız vardır. Bunun için yukarıdaki iletişim adresine yazabilirsiniz.</string>
     <string name="privacy_d_withdraw">İzinlerinizi \"Gizlilik ve izinler\" sayfasından tek dokunuşla geri alabilirsiniz. Geri aldığınız anda internete gönderim durur; asistan telefonun kendi bildiği işlerle çalışmaya devam eder. Uygulamayı kaldırırsanız uygulamanın telefondaki bütün bilgileri silinir.</string>
 
     <!-- Address book (G-36, V-14: optional permission; NFG-06: reason first; FG-101: ask only on real ambiguity) -->
+    <string name="call_permission_title">Arama izni</string>
+    <string name="call_permission_reason">\"Evet\" dediğiniz kişiyi benim arayabilmem için bu izin gerekiyor. Siz onaylamadan kimseyi aramam.</string>
+    <string name="call_permission_spoken">Arayabilmem için İzin ver\'e dokunun.</string>
     <string name="contacts_permission_title">Rehber izni</string>
     <string name="contacts_permission_reason">Kişilerinizi adıyla bulabilmem için rehberinize bakmam gerekiyor. Örneğin \"Ayşe\'yi ara\" dediğinizde kimi kastettiğinizi rehberden anlarım.</string>
-    <string name="contacts_permission_privacy">Rehberinizden yalnız kişi adlarına bakarım. Rehberiniz bu telefonda kalır; kaydedilmez, internete gönderilmez. İzin vermezseniz de asistan çalışır; kişiyi ekranda birlikte ararız.</string>
+    <string name="contacts_permission_privacy">Rehberinizden yalnız kişi adlarına bakarım. Rehberiniz bu telefonda kalır; kaydedilmez, internete gönderilmez. İzin vermezseniz de asistan çalışır ama kişileri adıyla bulamaz.</string>
     <string name="contacts_permission_allow">Rehbere izin ver</string>
     <string name="contacts_permission_not_now">Şimdi değil</string>
     <string name="contacts_permission_denied_steps">İzin kapalı. Aşağıdaki düğmeye basın. \"İzinler\", sonra \"Kişiler\" bölümüne girin ve \"İzin ver\" seçin.</string>
     <string name="contacts_granted">Rehber izni verildi.</string>
-    <string name="contacts_no_permission">Rehberinize bakma izni vermediğiniz için kişiyi rehberden bulamıyorum. İsterseniz ekranda birlikte arayalım.</string>
+    <string name="contacts_no_permission">Rehberinize bakma izni vermediğiniz için kişiyi rehberden bulamıyorum. İzni Ayarlar sayfamdan açabilirsiniz.</string>
     <string name="contacts_choose">Rehberde birden çok kişi var. Hangisi: %1$s?</string>
     <string name="contacts_too_many">Rehberde bu adla %1$d kişi var. Soyadını da söyler misiniz?</string>
     <string name="contacts_not_found">Rehberde bu adla kimseyi bulamadım. Adını bir daha söyler misiniz?</string>
@@ -245,16 +245,16 @@
     <!-- G-37: clarification rules (call, message, settings). Names never take a case ending. -->
     <string name="clarify_confirm_call">%1$s kişisini arayayım mı?</string>
     <string name="clarify_confirm_call_inexact">Rehberde en yakın kişi %1$s. Onu arayayım mı?</string>
-    <string name="clarify_calling">%1$s için arama ekranını açıyorum.</string>
+    <string name="clarify_calling">%1$s aranıyor.</string>
     <string name="clarify_confirm_message">%1$s kişisine %2$s ile mesaj yazayım mı?</string>
     <string name="clarify_confirm_message_inexact">Rehberde en yakın kişi %1$s. Ona %2$s ile mesaj yazayım mı?</string>
-    <string name="clarify_messaging">%1$s için mesaj ekranını açıyorum.</string>
+    <string name="clarify_messaging">Mesajı hazırlıyorum.</string>
     <string name="clarify_sms_label">Mesajlar</string>
     <string name="clarify_whom_call">Kimi arayayım?</string>
     <string name="clarify_whom_message">Kime mesaj yazayım?</string>
     <string name="clarify_choose_message_app">Mesajı nereden yazayım: %1$s?</string>
     <string name="clarify_app_not_installed">%1$s telefonunuzda yüklü değil.</string>
-    <string name="clarify_still_not_found">Kişiyi yine bulamadım. Baloncuğa dokunup adını ve soyadını söyleyerek yeniden deneyin.</string>
+    <string name="clarify_still_not_found">Kişiyi yine bulamadım. Adını ve soyadını söyleyerek yeniden deneyin.</string>
     <string name="clarify_opening_permission">Kişiyi bulmam için rehber izni gerekiyor. İzin ekranını açıyorum.</string>
     <string name="clarify_confirm_permission">Rehber izni ekranını açayım mı?</string>
     <string name="clarify_confirm_volume_up">Sesi açayım mı?</string>
@@ -264,6 +264,8 @@
     <string name="clarify_volume_up">Sesi açıyorum.</string>
     <string name="clarify_volume_down">Sesi kısıyorum.</string>
     <string name="clarify_volume_show">Ses ayarını gösteriyorum.</string>
+    <string name="clarify_brightness_up">Ekranı parlaklaştırıyorum.</string>
+    <string name="clarify_brightness_down">Ekranın parlaklığını kısıyorum.</string>
     <string name="clarify_brightness">Ekran ayarlarını açıyorum. Parlaklığı oradaki çubukla ayarlayabilirsiniz.</string>
     <string name="clarify_text_size_open">Yazı boyutu ayarını açıyorum.</string>
     <string name="clarify_text_size">Ekran ayarlarını açıyorum. Yazı boyutunu \"Yazı tipi boyutu\" bölümünden değiştirebilirsiniz.</string>
@@ -286,12 +288,14 @@
     <string name="cloud_unsure_plan">Tam emin olamadım. %1$s Evet derseniz yaparım.</string>
     <string name="cloud_plan_declined">Peki, hiçbir şey yapmadım.</string>
     <string name="cloud_confirm_plan">%1$s Evet derseniz başlarım.</string>
-    <string name="cloud_plan_done">Bitti.</string>
+    <string name="cloud_plan_done">Tamamdır, istediğiniz oldu.</string>
+    <string name="phone_locked">Telefonunuz kilitli. Önce kilidi açın, sonra bana yeniden seslenin.</string>
+    <string name="cloud_known_job">Tamam, hemen yapıyorum.</string>
     <string name="cloud_plan_stopped">Durdum.</string>
     <string name="cloud_plan_budget">Bu iş beklediğimden uzun sürdü. Buradan sonrasını siz yapabilirsiniz.</string>
-    <string name="cloud_plan_stuck">Bu işin yolunu bulamadım, durdum. Birlikte yapmak isterseniz “öğret” deyin.</string>
+    <string name="cloud_plan_stuck">Bu işin yolunu bulamadım.</string>
     <string name="cloud_page_handed_over">Sayfayı açtım. Burada ben dokunamıyorum, buradan sonrasını siz yapabilirsiniz.</string>
-    <string name="cloud_plan_stuck_after">“%1$s” sayfasına kadar geldim, sonrasını bulamadım. Birlikte yapmak isterseniz “öğret” deyin.</string>
+    <string name="cloud_plan_stuck_after">“%1$s” sayfasına kadar geldim, sonrasını bulamadım.</string>
     <string name="cloud_connection_lost">İnternet kesildi, iş yarım kaldı. Bağlantı gelince yeniden söyleyin.</string>
     <string name="cloud_offer_internet">İnternete ulaşamadım. İnternet ayarını açayım mı?</string>
     <string name="cloud_offer_consent">Bunu ancak internetten yardım alarak yapabilirim, bunun için izniniz gerekiyor. İzin sayfasını açayım mı?</string>

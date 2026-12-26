@@ -23,6 +23,12 @@ interface SpeechEngine {
      */
     fun startListening(listener: SpeechListener, config: ListenConfig = ListenConfig())
 
+    /**
+     * Our own voice is over during a [ListenConfig.duringSpeech] turn: the same turn goes on as an ordinary
+     * one, with the ordinary waiting time from now on. False when it cannot; then a new turn is opened.
+     */
+    fun speechOver(): Boolean = false
+
     /** The user is done talking: close the microphone and deliver what was heard. */
     fun finishListening()
 

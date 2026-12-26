@@ -77,6 +77,9 @@ interface LlmPhrases {
     /** G-38: the plan reached its end: "Bitti." */
     fun planDone(): String
 
+    /** A job done before, with other words in it, starts: "Tamam, hemen yapıyorum." */
+    fun knownJob(): String = ""
+
     /** G-38: the task ended part-way ("Dur", an unconfirmed new plan): "Durdum." */
     fun planStopped(): String
 
@@ -147,6 +150,8 @@ class LanguageModelLayer(
     private val maxReplans: Int = Defaults.LLM_MAX_REPLANS,
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
     private val maxTaskMs: Long = Defaults.LLM_TASK_MAX_MS,
+    /** Jobs that worked before are done from here, without a call; null = nothing is remembered. */
+    private val notes: PlanNotes? = null,
 ) : DecisionLayer {
 
     private enum class Mode { FIRST, ANSWER, REPLAN }
@@ -175,7 +180,25 @@ class LanguageModelLayer(
         return u.first.takeIf { clock() - u.second <= Defaults.CONTEXT_TTL_MS }
     }
 
-    override fun decide(command: Command): Decision = ask(command.raw, Mode.FIRST)
+    /** The note the next [run] follows, with the plan object that stands for it. */
+    @Volatile
+    private var noted: Pair<PlannedTask, PlanNotes.Found>? = null
+
+    override fun decide(command: Command): Decision = local(command) ?: ask(command.raw, Mode.FIRST)
+
+    /** What needs no call: a job done before, or a search inside an app. */
+    fun local(command: Command): Decision? {
+        if (executor == null) return null
+        val text = command.raw
+        val found = notes?.find(text, screen()?.frontPackage()) ?: run {
+            val open = scope().allowedPackages
+            InAppSearch.parse(text, installedApps().filter { it.packageName in open })?.let(InAppSearch::noteOf)
+        } ?: return null
+        SafeLog.event(TAG, "done before: note with ${found.note.steps.size} steps")
+        val task = PlannedTask(if (found.slot == null || found.note.words.isEmpty()) found.note.readback else phrases.knownJob(), confident = true, steps = emptyList())
+        noted = task to found
+        return Decision.Act(Action.RunPlan(task, text), certain = true, readback = phrases.confirmPlan(task.readback), announcement = task.readback)
+    }
 
     private fun ask(text: String, mode: Mode): Decision {
         val first = call(text, mode)
@@ -250,11 +273,12 @@ class LanguageModelLayer(
 
     /** Masks and audits; null when anything must not leave the phone (nothing is sent then). */
     private fun prepare(masking: MaskingSession, text: String): Prepared? {
-        val command = when (val m = masking.maskCommand(text, inputSource())) {
+        val currentScope = scope()
+        val apps = installedApps().filter { it.packageName in currentScope.allowedPackages }
+        val command = when (val m = masking.maskCommand(text, inputSource(), apps.map { it.label })) {
             is CommandMaskResult.Blocked -> return null
             is CommandMaskResult.Masked -> m.text
         }
-        val currentScope = scope()
         val snapshot = screen()
         val masked = snapshot?.let {
             when (val s = masking.maskScreen(it, currentScope)) {
@@ -266,9 +290,8 @@ class LanguageModelLayer(
             is AuditResult.Blocked -> return null
             is AuditResult.Passed -> a.request
         }
-        val apps = installedApps().filter { it.packageName in currentScope.allowedPackages }
         val front = snapshot?.frontPackage()
-        return Prepared(request, snapshot ?: ScreenSnapshot.EMPTY, masked, apps, front == null || front !in currentScope.allowedPackages)
+        return Prepared(request, snapshot ?: ScreenSnapshot.EMPTY, masked, apps, !currentScope.allows(front))
     }
 
     private fun toDecision(reply: DecodedReply, text: String, mode: Mode): Decision = when (reply) {
@@ -279,7 +302,8 @@ class LanguageModelLayer(
             if (mode != Mode.FIRST) {
                 Decision.Say(rejected(ReplyError.NOT_EXACTLY_ONE)) // a second question is never asked (FG-06)
             } else {
-                Decision.Ask(reply.text, FollowUp(text, reply.text), candidates = 0)
+                // "Size nasıl yardımcı olabilirim?": there was no job yet, so the answer is a command of its own.
+                Decision.Ask(reply.text, if (asksWhatToDo(reply.text)) PendingQuestion { null } else FollowUp(text, reply.text), candidates = 0)
             }
     }
 
@@ -311,13 +335,35 @@ class LanguageModelLayer(
         var on: PlanScreen? = firstPlan?.takeIf { it.first === task }?.second
         firstPlan = null
         var firstRun = true
+        job.startedIn = on?.screen?.frontPackage()
+        noted?.takeIf { it.first === task }?.second?.let { found ->
+            noted = null
+            val steps = PlanNotes.tasksOf(found)
+            val outcome = runner.run(steps, left)
+            SafeLog.event(TAG, "note run: outcome=${outcome.javaClass.simpleName} done=${outcome.stepsDone} of ${steps.size}")
+            when (outcome) {
+                is TaskOutcome.Completed -> {
+                    notes?.used(found.note)
+                    return phrases.planDone()
+                }
+                is TaskOutcome.Stopped -> return phrases.planStopped()
+                is TaskOutcome.Declined, is TaskOutcome.Refused, is TaskOutcome.HandedOver -> return outcome.message ?: phrases.planStopped()
+                is TaskOutcome.NeedsUser, is TaskOutcome.BudgetExceeded, is TaskOutcome.Failed -> Unit
+            }
+            // The phone looks different today: the note goes, and the cloud continues from this screen.
+            notes?.drop(found.note)
+            left -= maxOf(1, outcome.stepsDone)
+            job.startFrom(found, outcome.stepsDone)
+        }
         while (true) {
             val before = previous
             val shown = on
-            if (!firstRun && before != null && shown != null && goalReached(task, before, shown.screen)) return phrases.planDone()
+            if (!firstRun && before != null && shown != null && goalReached(task, before, shown.screen)) return finished(plan, job)
             firstRun = false
             var recovery: Recovery? = null
-            if (job.alreadyTried(task, shown)) {
+            if (task.steps.isEmpty()) {
+                previous = null // only a note led here; the first plan is made now
+            } else if (job.alreadyTried(task, shown)) {
                 recovery = job.nextRecovery() ?: return stuck(plan, job)
                 // Nothing was opened yet, so there is no page to go back from (it would leave the app).
                 if (recovery == Recovery.WENT_BACK && job.lastTouched == null) recovery = job.nextRecovery() ?: return stuck(plan, job)
@@ -327,8 +373,13 @@ class LanguageModelLayer(
                     val back = runner.run(listOf(TaskStep(StepPlanner.fixed(ScreenAction.Back), explore = null)), left)
                     left--
                     if (back is TaskOutcome.Stopped) return phrases.planStopped()
+                    if (back is TaskOutcome.Completed) job.wentBack()
                 }
                 previous = null
+            } else if (task.steps.any { startsCall(it.action, shown) }) {
+                // Calls have their own rule (name read back, then a yes); a plan never leads to one by itself.
+                SafeLog.event(TAG, "plan wanted a call, not done", SafeLog.Level.WARN)
+                return stuck(plan, job)
             } else {
                 val outcome = runner.run(task.steps.map(::toTaskStep), left)
                 left -= charged(task, outcome)
@@ -337,8 +388,8 @@ class LanguageModelLayer(
                     "problem=${(outcome as? TaskOutcome.NeedsUser)?.problem} done=${outcome.stepsDone}")
                 SafeLog.content(TAG) { "plan steps: " + task.steps.joinToString { it.action.toString() } }
                 when (outcome) {
-                    is TaskOutcome.Completed -> if (task.steps.any { it.action == ScreenAction.Done }) return phrases.planDone()
-                    is TaskOutcome.NeedsUser -> if (!replannable(outcome)) return outcome.message
+                    is TaskOutcome.Completed -> if (task.steps.any { it.action == ScreenAction.Done }) return finished(plan, job)
+                    is TaskOutcome.NeedsUser -> if (!replannable(outcome, shown)) return outcome.message
                     is TaskOutcome.Stopped -> return phrases.planStopped()
                     else -> return outcome.message ?: phrases.planStopped()
                 }
@@ -372,6 +423,26 @@ class LanguageModelLayer(
         }
     }
 
+    /** A button of a phone or messaging app that calls somebody ("Geri ara", "Sesli arama"). */
+    private fun startsCall(action: ScreenAction, on: PlanScreen?): Boolean {
+        val ref = (action as? ScreenAction.Tap)?.target ?: return false
+        if (!tr.yasliasistan.core.masking.PersonalApps.holdsPeople(ref.packageName)) return false
+        val element = on?.screen?.element(ref.id)
+        if (element != null && tr.yasliasistan.core.screen.SearchField.isOpener(element)) return false
+        val words = TurkishText.tokens(ref.label.orEmpty())
+        return words.size in 1..4 && (words.last() == "ara" || words.any { it == "call" || it == "arayin" } || words.joinToString(" ").let { "sesli ara" in it || "goruntulu ara" in it })
+    }
+
+    /** The job is done: it is written down, so the next similar command needs no call. */
+    private fun finished(plan: Action.RunPlan, job: Job): String {
+        val steps = job.trace
+        if (notes != null && steps != null) {
+            val kept = notes.add(plan.command, plan.plan.readback, job.startedIn, steps)
+            SafeLog.event(TAG, "job noted=$kept steps=${steps.size}")
+        }
+        return phrases.planDone()
+    }
+
     private fun stuck(plan: Action.RunPlan, job: Job): String {
         unfinished = plan.command.substringBefore('\n') to clock()
         return phrases.planStuck(job.lastTouched)
@@ -382,6 +453,37 @@ class LanguageModelLayer(
         private val tried = HashSet<String>()
         private val lines = ArrayDeque<String>()
         private var repeats = 0
+
+        /** What really worked, for the notebook; null once a step cannot be found again by name. */
+        var trace: List<NoteStep>? = emptyList()
+            private set
+        var startedIn: String? = null
+
+        fun startFrom(found: PlanNotes.Found, done: Int) {
+            startedIn = found.note.startsIn
+            // The words that change are filled in again, so the new note finds them in the command itself.
+            trace = found.note.steps.take(done).map { if (it.fromCommand && it.kind == tr.yasliasistan.core.action.ActionKind.TYPE) it.copy(text = found.slot, fromCommand = false) else it }
+                .takeIf { list -> list.none { it.fromCommand } }
+        }
+
+        /** A page that was left again was a wrong turn: neither the tap nor the way back is worth noting. */
+        fun wentBack() {
+            val steps = trace ?: return
+            trace = if (steps.lastOrNull()?.kind == tr.yasliasistan.core.action.ActionKind.TAP) steps.dropLast(1) else steps + NoteStep(tr.yasliasistan.core.action.ActionKind.BACK)
+        }
+
+        private fun trace(step: ScreenAction, on: PlanScreen?) {
+            val steps = trace ?: return
+            if (step == ScreenAction.Back) return wentBack()
+            if (step is ScreenAction.Scroll && step.direction.vertical) return
+            // Opened (again): what was tried before is not part of the way.
+            if (step is ScreenAction.OpenApp) {
+                trace = PlanNotes.stepOf(step, null)?.let(::listOf)
+                return
+            }
+            val element = (step as? ScreenAction.Targeted)?.target?.let { on?.screen?.element(it.id) }
+            trace = PlanNotes.stepOf(step, element)?.let { steps + it }
+        }
 
         /** The last thing really touched, as the user saw it. */
         var lastTouched: String? = null
@@ -403,6 +505,7 @@ class LanguageModelLayer(
             val steps = counted(task)
             steps.take(outcome.stepsDone).forEach { step ->
                 add(step, on, "oldu")
+                trace(step, on)
                 (step as? ScreenAction.Targeted)?.target?.label?.substringBefore(',')?.trim()
                     ?.takeIf { it.isNotEmpty() && it.length <= MAX_LABEL }?.let { lastTouched = it }
             }
@@ -442,8 +545,14 @@ class LanguageModelLayer(
      * SCREEN_CHANGED; that is the plan's own progress, so a new plan is made on the fresh screen. A
      * change before any step of this part was done is still the user's (NFG-07): the task ends.
      */
-    private fun replannable(outcome: TaskOutcome.NeedsUser): Boolean =
-        outcome.problem in REPLANNABLE || (outcome.problem == StepProblem.SCREEN_CHANGED && outcome.stepsDone > 0)
+    private fun replannable(outcome: TaskOutcome.NeedsUser, shown: PlanScreen?): Boolean =
+        outcome.problem in REPLANNABLE || (outcome.problem == StepProblem.SCREEN_CHANGED && (outcome.stepsDone > 0 || stillThere(outcome, shown)))
+
+    /** The same app is in front: its own page went on loading or refreshed itself, nobody left it. */
+    private fun stillThere(outcome: TaskOutcome.NeedsUser, shown: PlanScreen?): Boolean {
+        val front = outcome.screen?.frontPackage() ?: return false
+        return front == shown?.screen?.frontPackage()
+    }
 
     /**
      * G-38 device finding ("Karanlık modu kapat" kept tapping "Aydınlık" until the re-plan limit):
@@ -489,7 +598,12 @@ class LanguageModelLayer(
      * Element ids come from the screen the plan was made on; no blind search scrolls. The step's
      * result page is derived from the action (G-22); the model's free-text expectation is not trusted.
      */
-    private fun toTaskStep(step: PlannedStep) = TaskStep(StepPlanner.fixed(step.action), explore = null)
+    private fun toTaskStep(step: PlannedStep) = TaskStep(
+        StepPlanner.fixed(step.action), explore = null,
+        // A tap may rightly lead into another app (a link, the file picker): the new screen is judged by the
+        // next plan. Whether the assistant may touch that app is checked again there.
+        verify = step.action !is ScreenAction.Tap,
+    )
 
     /**
      * G-28 (FG-82): a low-confidence plan never turns into actions by itself; only an explicit yes
@@ -512,6 +626,12 @@ class LanguageModelLayer(
     private inner class FollowUp(private val original: String, private val question: String) : PendingQuestion {
         override fun answer(command: Command): Decision =
             ask("$original\nSoru: $question\nCevap: ${command.raw}", Mode.ANSWER)
+    }
+
+    private fun asksWhatToDo(question: String): Boolean {
+        val words = TurkishText.tokens(question)
+        return words.any { it.startsWith("yardimci") } ||
+            (words.any { it == "ne" } && words.any { it.startsWith("yapmami") || it.startsWith("yapayim") || it.startsWith("yapabilirim") })
     }
 
     private fun rejected(error: ReplyError): String {

@@ -23,6 +23,9 @@ class CaptionedSpeaker(
     /** A sentence is being said or waits to be said. */
     val busy: Boolean get() = queue.isNotEmpty()
 
+    /** Id of the sentence being said, or null. */
+    val saying: Int? get() = queue.firstOrNull()?.first
+
     private val queue = ArrayDeque<Pair<Int, String>>()
 
     /** UD-3: called once when a sentence's speech is over (done, interrupted or stopped). */

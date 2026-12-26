@@ -59,7 +59,7 @@ internal object ContactWords {
     private val weakWords = setOf(
         "lutfen", "bana", "benim", "bizim", "bir", "icin", "hemen", "simdi", "su", "sunu", "suna", "o", "onu", "ona",
         "bu", "bunu", "buna", "de", "da", "ki", "mi", "mu", "misin", "musun", "misiniz", "musunuz", "hadi", "haydi",
-        "ve", "ile", "olan", "olani", "olana", "sey", "kisi", "kisiyi", "kisiye",
+        "ve", "ile", "olan", "olani", "olana", "sey", "diye", "kayitli", "kaydettigim", "sadece", "adli", "isimli", "hayir", "yok", "degil", "kisi", "kisiyi", "kisiye",
         "mesaj", "mesaji", "mesajla", "telefon", "telefonla", "telefonu", "whatsapp", "whatsapptan", "whatsappla",
         "sms", "arama", "aramasi", "goruntulu", "sesli", "numara", "numarasi", "numarasini", "merhaba", "selam",
     )
@@ -133,6 +133,14 @@ internal object ContactWords {
         }
         return null
     }
+
+    /** "helenim" -> "helen"; null when there is no "my" ending. */
+    fun withoutMy(word: String): String? = listOf("im", "um", "m").firstNotNullOfOrNull { p ->
+        word.removeSuffix(p).takeIf { it != word && it.length >= 3 && fitsVowel(it, p) }
+    }
+
+    /** "helen" -> "helenim", "helenum"; "ayse" -> "aysem". */
+    fun withMy(word: String): List<String> = if (word.last() in VOWELS) listOf(word + "m") else listOf(word + "im", word + "um")
 
     private fun isCaseEnding(ending: String) = TurkishText.isStemWithSuffix("x$ending", "x")
 

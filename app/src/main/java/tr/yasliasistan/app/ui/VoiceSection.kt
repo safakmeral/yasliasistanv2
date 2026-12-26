@@ -52,6 +52,15 @@ fun VoiceSection(showTitle: Boolean = true) {
     if (status is VoiceStatus.Ready) {
         RateButton(R.string.tts_rate_normal, selected = rate == SpeechRate.NORMAL) { AssistantVoice.setRate(SpeechRate.NORMAL) }
         RateButton(R.string.tts_rate_slow, selected = rate == SpeechRate.SLOW) { AssistantVoice.setRate(SpeechRate.SLOW) }
+        val current = (status as VoiceStatus.Ready).voiceName
+        val voices = AssistantVoice.voices.take(MAX_VOICES)
+        if (voices.size > 1) {
+            BodyText(stringResource(R.string.tts_choose_voice))
+            voices.forEachIndexed { i, name ->
+                val label = stringResource(R.string.tts_voice_number, i + 1) + if (name == current) " " + stringResource(R.string.tts_rate_selected_suffix).trim() else ""
+                if (name == current) PrimaryButton(label) { AssistantVoice.setVoice(name) } else SecondaryButton(label) { AssistantVoice.setVoice(name) }
+            }
+        }
         val sample = stringResource(R.string.tts_try_text)
         SecondaryButton(stringResource(R.string.tts_try)) { AssistantVoice.sayNow(sample) }
     }
@@ -65,6 +74,8 @@ fun VoiceSection(showTitle: Boolean = true) {
     BodyText(stringResource(R.string.caption_setting_hint))
     caption?.let { CaptionBox(it) }
 }
+
+private const val MAX_VOICES = 6
 
 @Composable
 private fun RateButton(label: Int, selected: Boolean, onClick: () -> Unit) {

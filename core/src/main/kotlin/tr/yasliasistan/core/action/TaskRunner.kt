@@ -45,6 +45,8 @@ class TaskRunner(
     private val confirmer: StepConfirmer = StepConfirmer.DENY,
     /** UD-3: the confirmed target must still be the planned element after the answer. */
     private val targetCheck: TargetCheck = TargetCheck(),
+    /** Sleeps between two looks at a page that is still loading; null = never waits ([TaskStep.patienceMs]). */
+    private val pause: ((Long) -> Unit)? = null,
 ) {
     // Narration lines of the verified steps of the current task (memory only).
     private val told = CopyOnWriteArrayList<String>()
@@ -78,11 +80,15 @@ class TaskRunner(
             if (executor.stopped) return TaskOutcome.Stopped(0)
             var current = screen.snapshot() ?: return refused(RefusalReason.NO_ACTIVE_TASK)
             windows = UnexpectedWindows(current)
-            for (step in steps) {
+            var next = 0
+            var moved = 0
+            while (next < steps.size) {
+                val step = steps[next]
                 if (executor.stopped) return TaskOutcome.Stopped(done)
                 alerted(current)?.let { return it } // G-27: not even a search scroll on a code or scam screen
                 windows.expect(step.inPackage)
                 if (windows.foundOn(current)) return ask(StepProblem.UNEXPECTED_WINDOW, current) // G-28, FG-80
+                if (step.inPackage != null && current.frontPackage() != step.inPackage) current = waitFor(step, current) { it.frontPackage() == step.inPackage }
                 if (step.inPackage != null && current.frontPackage() != step.inPackage) {
                     return ask(StepProblem.SCREEN_CHANGED, current)
                 }
@@ -98,6 +104,7 @@ class TaskRunner(
                     is ScreenAction.Wait -> {
                         if (!executor.execute(action).ok) return TaskOutcome.Stopped(done)
                         current = screen.snapshot() ?: return refused(RefusalReason.NO_ACTIVE_TASK)
+                        next++
                         continue
                     }
                     else -> Unit
@@ -106,10 +113,20 @@ class TaskRunner(
                 if (action is ScreenAction.OpenApp) windows.expect(action.app.packageName)
                 gate(action, planned.screen, step.approved)?.let { return it }
                 if (executor.stopped) return TaskOutcome.Stopped(done)
+                val before = done
                 current = when (val r = act(step, action, planned.screen)) {
                     is Acted.Next -> r.screen
                     is Acted.End -> return r.outcome
+                    is Acted.Moved -> {
+                        // Nothing was touched: the page was still filling in and the row had slid away. Look once more.
+                        if (pause == null || moved++ >= MAX_MOVED || r.screen.frontPackage() != planned.screen.frontPackage()) return r.outcome()
+                        pause.invoke(MOVED_MS)
+                        fresh() ?: return refused(RefusalReason.NO_ACTIVE_TASK)
+                    }
                 }
+                if (done == before) continue
+                moved = 0
+                next++
             }
             return TaskOutcome.Completed(done, current)
         }
@@ -181,8 +198,12 @@ class TaskRunner(
         }
 
         /** The step's action on [now]; when the element is not visible, scroll to find it (G-23). */
-        private fun plan(step: TaskStep, now: ScreenSnapshot): Planned {
-            step.planner.plan(now)?.let { return Planned.Act(it, now) }
+        private fun plan(step: TaskStep, first: ScreenSnapshot): Planned {
+            var found = step.planner.plan(first)
+            val now = if (found != null) first else waitFor(step, first) { s -> step.planner.plan(s).also { found = it } != null }
+            found?.let { return Planned.Act(it, now) }
+            alerted(now)?.let { return Planned.End(it) }
+            if (windows.foundOn(now)) return Planned.End(ask(StepProblem.UNEXPECTED_WINDOW, now))
             val direction = step.explore ?: return notFound(step, now)
             narrator.say(texts.searching(direction))
             var latest = now
@@ -208,6 +229,19 @@ class TaskRunner(
             return notFound(step, latest)
         }
 
+        /** Looks again while a slow page loads; the last screen seen, whether or not it became [ready]. */
+        private fun waitFor(step: TaskStep, now: ScreenSnapshot, ready: (ScreenSnapshot) -> Boolean): ScreenSnapshot {
+            val sleep = pause ?: return now
+            val until = clock() + step.patienceMs
+            var latest = now
+            while (clock() < until && !executor.stopped) {
+                sleep(LOOK_AGAIN_MS)
+                latest = fresh() ?: return latest
+                if (ready(latest)) return latest
+            }
+            return latest
+        }
+
         private fun notFound(step: TaskStep, now: ScreenSnapshot): Planned {
             metrics.elementNotFound() // NFG-30 rate
             return Planned.End(ask(StepProblem.NOT_FOUND, now, step.name))
@@ -223,7 +257,8 @@ class TaskRunner(
                 ExecutionCode.STOPPED -> return Acted.End(TaskOutcome.Stopped(done))
                 ExecutionCode.SCREEN_CHANGED -> {
                     failedStep()
-                    return Acted.End(ask(StepProblem.SCREEN_CHANGED, fresh() ?: before))
+                    val now = fresh() ?: before
+                    return Acted.Moved(now) { ask(StepProblem.SCREEN_CHANGED, now) }
                 }
                 ExecutionCode.ELEMENT_NOT_FOUND -> {
                     failedStep()
@@ -232,7 +267,7 @@ class TaskRunner(
                     if (now.frontPackage() != (step.inPackage ?: before.frontPackage())) {
                         return Acted.End(ask(StepProblem.SCREEN_CHANGED, now))
                     }
-                    return Acted.End(ask(StepProblem.NOT_FOUND, now, nameOf(action, before) ?: step.name))
+                    return Acted.Moved(now) { ask(StepProblem.NOT_FOUND, now, nameOf(action, before) ?: step.name) }
                 }
                 ExecutionCode.REFUSED -> {
                     failedStep()
@@ -309,6 +344,9 @@ class TaskRunner(
     private companion object {
         /** UD-3: a step whose risk rises while asking is asked once more at most, then it is "no". */
         const val MAX_ASKS = 2
+        const val LOOK_AGAIN_MS = 250L
+        const val MAX_MOVED = 3
+        const val MOVED_MS = 500L
 
         /** An unlabeled send icon counts as uncertain; it was found by the messaging app's own ids. */
         val APPROVABLE = setOf(RiskReason.BASELINE, RiskReason.MEDIUM_WORD, RiskReason.UNCERTAIN)
@@ -317,6 +355,9 @@ class TaskRunner(
     private sealed interface Acted {
         class Next(val screen: ScreenSnapshot) : Acted
         class End(val outcome: TaskOutcome) : Acted
+
+        /** The target slid away before it was touched. */
+        class Moved(val screen: ScreenSnapshot, val outcome: () -> TaskOutcome) : Acted
     }
 
     /** FG-24 "ekranı yeniden oku": a fresh screen after stopping (null when no task is open). */
@@ -328,6 +369,7 @@ class TaskRunner(
         is ScreenAction.TypeText -> texts.typed(nameOf(action, before))
         is ScreenAction.SetSlider -> texts.moved(nameOf(action, before))
         is ScreenAction.Scroll -> texts.scrolled(action.direction)
+        is ScreenAction.Enter -> texts.entered()
         ScreenAction.Back -> texts.wentBack()
         ScreenAction.Home -> texts.wentHome()
         is ScreenAction.OpenApp -> texts.opened(action.app.label)

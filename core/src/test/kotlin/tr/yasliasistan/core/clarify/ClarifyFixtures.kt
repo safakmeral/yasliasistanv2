@@ -35,7 +35,7 @@ internal object TestClarifyPhrases : ClarifyPhrases {
     override fun confirmVolume(up: Boolean?) = "VOLUME?$up"
     override fun confirmDisplaySettings() = "DISPLAY?"
     override fun volumeAnnouncement(up: Boolean?) = "VOLUME:$up"
-    override fun brightnessAnnouncement() = "BRIGHTNESS"
+    override fun brightnessAnnouncement(up: Boolean?) = "BRIGHTNESS"
     override fun textSizeAnnouncement() = "TEXT_SIZE"
     override fun cancelled() = "CANCELLED"
 }

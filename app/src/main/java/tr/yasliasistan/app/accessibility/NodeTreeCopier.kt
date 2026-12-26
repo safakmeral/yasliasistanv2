@@ -61,6 +61,9 @@ internal class NodeTreeCopier(private val limits: ScreenLimits) {
             children = if (visible) children(node, depth) else emptyList(),
             viewId = node.viewIdResourceName,
             rangeValue = node.rangeInfo?.current,
+            moreBelow = node.isScrollable && node.actionList.let {
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN in it || AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD in it
+            },
         )
     }
 

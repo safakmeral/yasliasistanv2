@@ -22,11 +22,11 @@ class TypeButtonView(context: Context, onType: () -> Unit) : TextView(context) {
         setTextColor(context.getColor(R.color.overlay_ink))
         text = context.getString(R.string.type_button)
         contentDescription = context.getString(R.string.type_button_description)
-        minWidth = resources.getDimensionPixelSize(R.dimen.stop_min_width)
+        minWidth = resources.getDimensionPixelSize(R.dimen.type_min_width)
         val pad = resources.getDimensionPixelSize(R.dimen.caption_padding)
         setPadding(pad, 0, pad, 0)
         background = GradientDrawable().apply {
-            cornerRadius = resources.getDimension(R.dimen.stop_corner)
+            cornerRadius = resources.getDimension(R.dimen.type_corner)
             setColor(context.getColor(R.color.overlay_paper))
             setStroke(resources.getDimensionPixelSize(R.dimen.bubble_border), context.getColor(R.color.overlay_ink))
         }

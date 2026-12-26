@@ -45,7 +45,7 @@ object ActionSchema {
      * Version of the action schema (PLAN G-20). G-35's language-model answer format names this
      * version; bump it whenever a kind or field changes so old recipes and answers are rejected.
      */
-    const val VERSION: Int = 1
+    const val VERSION: Int = 2
 
     fun parse(wire: WireAction, snapshot: ScreenSnapshot, apps: List<InstalledApp>): WireResult {
         val kind = ActionKind.ofWire(wire.kind) ?: return invalid(WireError.UNKNOWN_KIND)
@@ -54,6 +54,7 @@ object ActionSchema {
             ActionKind.LONG_PRESS -> element(wire, snapshot) { ScreenAction.LongPress(ElementRef.of(it)) }
             ActionKind.SCROLL -> scroll(wire, snapshot)
             ActionKind.TYPE -> type(wire, snapshot)
+            ActionKind.ENTER -> if (wire.element == null) WireResult.Ok(ScreenAction.Enter()) else element(wire, snapshot) { ScreenAction.Enter(ElementRef.of(it)) }
             ActionKind.BACK -> WireResult.Ok(ScreenAction.Back)
             ActionKind.HOME -> WireResult.Ok(ScreenAction.Home)
             ActionKind.OPEN_APP -> appNamed(wire.app, apps)
@@ -93,6 +94,7 @@ object ActionSchema {
             length = action.length.wireName,
         )
         is ScreenAction.TypeText -> WireAction(action.kind.wireName, element = action.target.id, text = action.text)
+        is ScreenAction.Enter -> WireAction(action.kind.wireName, element = action.target?.id)
         is ScreenAction.SetSlider -> WireAction(action.kind.wireName, element = action.target.id)
         ScreenAction.Back, ScreenAction.Home, ScreenAction.Done -> WireAction(action.kind.wireName)
         is ScreenAction.OpenApp -> WireAction(action.kind.wireName, app = action.app.packageName)

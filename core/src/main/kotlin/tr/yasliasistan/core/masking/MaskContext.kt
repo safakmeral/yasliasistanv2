@@ -9,6 +9,23 @@ internal class MaskContext(val tokenized: TokenizedText, val dict: MaskingDictio
     val tokens: List<Token> get() = tokenized.tokens
     val accepted = ArrayList<Span>()
 
+    /** Tokens that are the name of an installed app ("Play Store'da"): the app list goes along anyway, it names nobody. */
+    private val appTokens = HashSet<Token>()
+
+    fun knowApps(names: List<String>) {
+        for (name in names) {
+            val words = TokenizedText(TokenizedText.preprocess(name)).tokens.map { it.fold }.filter { it.isNotEmpty() }
+            if (words.isEmpty() || words.joinToString("").length < MIN_APP_NAME) continue
+            for (i in 0..tokens.size - words.size) {
+                val fits = words.indices.all { k ->
+                    val said = tokens[i + k].fold
+                    said == words[k] || (k == words.lastIndex && said.startsWith(words[k]) && said.substring(words[k].length) in dict.suffixEndings)
+                }
+                if (fits) for (k in words.indices) appTokens += tokens[i + k]
+            }
+        }
+    }
+
     fun isCovered(t: Token) = accepted.any { it.overlaps(t.coreStart, t.coreEnd) }
 
     /**
@@ -35,7 +52,7 @@ internal class MaskContext(val tokenized: TokenizedText, val dict: MaskingDictio
      */
     fun isKnown(t: Token, allowPrefix: Boolean = true): Boolean {
         val w = t.fold
-        if (w.isEmpty() || !w[0].isLetter()) return true
+        if (w.isEmpty() || !w[0].isLetter() || t in appTokens) return true
         return dict.isCommandWord(t, allowPrefix) || dict.isKinshipOrHonorific(t) || numberWord(t) != null
     }
 
@@ -70,5 +87,9 @@ internal class MaskContext(val tokenized: TokenizedText, val dict: MaskingDictio
         for (s in ordered) if (chosen.none { it.overlaps(s) }) chosen += s
         accepted.clear()
         accepted += chosen.sortedBy { it.start }
+    }
+
+    private companion object {
+        const val MIN_APP_NAME = 3
     }
 }

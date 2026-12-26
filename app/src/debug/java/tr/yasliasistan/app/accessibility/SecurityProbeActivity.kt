@@ -150,6 +150,6 @@ class SecurityProbeActivity : Activity() {
         val FAKE_SECRETS = listOf("Sahte-Parola-2026", "4321", "482913")
 
         /** Normal policy plus the fake test apps; the bank-like one is listed on purpose. */
-        val GATE = AppPolicy(AppPolicy.DEFAULT_ALLOWED + setOf(TEST, BANK))
+        val GATE = AppPolicy.only(AppPolicy.DEFAULT_ALLOWED + setOf(TEST, BANK))
     }
 }

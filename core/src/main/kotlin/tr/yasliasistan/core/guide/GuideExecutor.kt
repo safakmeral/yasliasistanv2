@@ -62,6 +62,8 @@ class GuideExecutor(
     private val alreadyLine: String? = null,
     /** U-4: the goal's control is on the screen; [taken] = route labels really tapped (null = search used). */
     private val onGoal: (taken: List<String>?) -> Unit = {},
+    /** Height in pixels of the system's navigation bar (buttons or gesture line) at the bottom. */
+    private val bottomBar: () -> Int = { 0 },
 ) {
     /** Index of the step shown now. */
     var index = 0
@@ -310,6 +312,19 @@ class GuideExecutor(
                 else -> Unit
             }
             val inApp = step.inPackage == null || GuideRecipes.samePlace(front, step.inPackage)
+            val value = step.planner as? ValueStep
+            if (inApp && value != null) value.find(screen)?.let { field ->
+                if (value.reached(screen)) {
+                    didSomething = true
+                    confirmedOn[index] = page
+                    index++
+                    return@repeat
+                }
+                // The value is asked for on its own: the next button needs no "first set the time" any more.
+                hinted += steps.indices
+                val said = value.sentence(screen)
+                return Cue(Key(VALUE, index), said, ring = field.bounds, target = field, page = said.hashCode())
+            }
             val slider = step.planner as? SliderAdjust
             if (inApp && slider != null) slider.find(screen)?.let {
                 reachedGoal()
@@ -318,7 +333,7 @@ class GuideExecutor(
             if (inApp && raw is ScreenAction.Targeted) {
                 // U-5: an item half under a floating bar (the A15 Settings search box, a pinned title)
                 // is not ringed there: first the list is moved so the user sees it whole.
-                GuideGeometry.hiddenUnder(raw.target.bounds, raw.target.windowId, screen, size(screen).second)?.let { return scroll(it, screen) }
+                GuideGeometry.hiddenUnder(raw.target.bounds, raw.target.windowId, screen, size(screen).second, bottomBar())?.let { return scroll(it, screen) }
                 return target(raw, screen, label = (step.planner as? LabelTap)?.let { step.name }, name = step.name?.takeIf { step.planner is StateStep })
             }
             // Device finding (A15 Clock tabs): some buttons report no click; one that was ringed and is no
@@ -364,6 +379,15 @@ class GuideExecutor(
     private fun locate(screen: ScreenSnapshot, page: Int) {
         // B3: the current step says it is done (the last step, or a switch in the wanted state).
         if (steps.getOrNull(index)?.planner?.plan(screen) == ScreenAction.Done) return
+        // A value that is on the screen and still wrong comes before every button of that page.
+        val open = steps.indices.firstOrNull { k ->
+            val v = steps[k].planner as? ValueStep
+            v != null && GuideRecipes.samePlace(screen.frontPackage(), steps[k].inPackage) && v.find(screen) != null && !v.reached(screen)
+        }
+        if (open != null) {
+            index = open
+            return
+        }
         for (j in steps.indices.reversed()) {
             if (j < index) break
             val step = steps[j]
@@ -736,10 +760,11 @@ class GuideExecutor(
         const val LAUNCHER = "launcher"
         const val SHADE = "shade"
         const val SLIDER = "slider"
+        const val VALUE = "value"
         const val SEARCH = "search"
         const val BETWEEN = "between"
         const val IMPROVISED = "improvised"
-        val NOT_STEPS = setOf(LAUNCHER, SHADE, SLIDER, SEARCH, IMPROVISED)
+        val NOT_STEPS = setOf(LAUNCHER, SHADE, SLIDER, VALUE, SEARCH, IMPROVISED)
         const val SEARCH_GIVE_UP_MS = 40_000L
         const val MAX_MODEL_ASKS = 3
         const val SHADE_GIVE_UP_MS = 45_000L

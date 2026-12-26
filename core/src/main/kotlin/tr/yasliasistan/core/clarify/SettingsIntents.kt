@@ -102,7 +102,7 @@ internal object SettingsIntents {
         Action.OpenSystemScreen(screen, CommandWords.direction(tokens)),
         certain = true,
         readback = phrases.confirmDisplaySettings(),
-        announcement = if (screen == SystemScreen.BRIGHTNESS) phrases.brightnessAnnouncement() else phrases.textSizeAnnouncement(),
+        announcement = if (screen == SystemScreen.BRIGHTNESS) phrases.brightnessAnnouncement(CommandWords.direction(tokens)) else phrases.textSizeAnnouncement(),
     )
 
     /** Weather apps from the launcher list; none -> null (the language model may still help). */

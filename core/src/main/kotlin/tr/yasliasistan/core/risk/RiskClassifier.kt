@@ -8,9 +8,12 @@ import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.PhoneToggle
+import tr.yasliasistan.core.masking.PersonalApps
 import tr.yasliasistan.core.screen.ScreenAlert
 import tr.yasliasistan.core.screen.ScreenAlerts
+import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
+import tr.yasliasistan.core.screen.SearchField
 import tr.yasliasistan.core.text.TurkishText
 
 /** Why an action got its risk level (tests, "neden?" answers, G-26 confirmation texts). Never holds screen text. */
@@ -61,6 +64,8 @@ data class RiskInput(
     val targetUnknown: Boolean = false,
     /** The target is a text field: touching it starts typing there (G-26 sensitive-field hand-over). */
     val targetEditable: Boolean = false,
+    /** The target is a search box or opens one: nothing is sent, saved or called there. */
+    val targetSearch: Boolean = false,
     val packageName: String? = null,
     val appLabel: String? = null,
     val screenTexts: List<String> = emptyList(),
@@ -106,8 +111,10 @@ class RiskClassifier : RiskAssessor {
         is Action.AdjustVolume, is Action.OpenSystemScreen, is Action.OpenFix, Action.RequestContactsPermission -> low()
         is Action.CallContact, is Action.MessageContact -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
         is DailyAction -> daily(action)
-        // G-38 (FG-07): a model plan is always read back and confirmed first; its steps are rated one by one again.
-        is Action.RunPlan -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.UNCERTAIN))
+        // The user asked for the job, so a sure plan starts at once: every step of it is rated again on the
+        // live screen, and a step that sends, calls, saves or deletes still waits for its own yes. An
+        // unsure plan is read back first (FG-82).
+        is Action.RunPlan -> if (action.plan.confident) low() else RiskAssessment(Risk.MEDIUM, setOf(RiskReason.UNCERTAIN))
         // "Sen yap": the assistant itself presses Send (High, SAPMALAR 18.11.2026); "Ben yapayım": the user does (Medium).
         is Action.SendPhoto -> when {
             BankBlock.isBlocked(action.app.packageName, action.app.label) -> high(RiskReason.BANK_APP)
@@ -131,8 +138,8 @@ class RiskClassifier : RiskAssessor {
         // Showing how changes nothing: the user does every step.
         is DailyAction.Teach -> (action.task as? Action.OpenApp)?.let { if (BankBlock.isBlocked(it.app.packageName, it.app.label)) high(RiskReason.BANK_APP) else null } ?: low()
         is DailyAction.SetAlarm, DailyAction.ShowAlarms, is DailyAction.StartTimer, is DailyAction.Torch, is DailyAction.Silence,
-        is DailyAction.SetVolumeLevel, is DailyAction.AddContact, DailyAction.ShowCalls, is DailyAction.Move, is DailyAction.OpenCamera,
-        is DailyAction.ShowPhotos, is DailyAction.Search, DailyAction.Emergency,
+        is DailyAction.SetVolumeLevel, is DailyAction.AddContact, is DailyAction.AddEvent, DailyAction.ShowCalls, is DailyAction.Move, is DailyAction.OpenCamera,
+        is DailyAction.ShowPhotos, is DailyAction.Search, is DailyAction.Play, DailyAction.ShowDownloads, DailyAction.Emergency,
         -> low()
     }
 
@@ -152,14 +159,23 @@ class RiskClassifier : RiskAssessor {
                 val live = (TARGETS.check(ref, screen) as? TargetMatch.Same)?.element
                     ?: screen.element(ref.id)?.takeIf { it.windowId == ref.windowId && it.packageName == ref.packageName }
                 val label = live?.label ?: ref.label ?: ref.rowName
+                val search = live != null && (SearchField.isField(live, screen) || (step !is ScreenAction.TypeText && (SearchField.isOpener(live) || opensSearch(live, screen))))
                 RiskInput(
                     kind = if (step is ScreenAction.TypeText) StepKind.TYPE else StepKind.TOUCH,
                     targetLabel = label,
                     targetSecret = live?.secret ?: false,
-                    targetUnknown = live == null || label.isNullOrBlank(),
+                    targetUnknown = live == null || (label.isNullOrBlank() && !search),
                     targetEditable = live?.editable ?: false,
+                    targetSearch = search,
                     packageName = live?.packageName ?: ref.packageName ?: screen.frontPackage(),
                     screenTexts = texts,
+                )
+            }
+            is ScreenAction.Enter -> {
+                val field = screen.elements.firstOrNull { it.editable && it.focused } ?: screen.elements.singleOrNull { it.editable }
+                RiskInput(
+                    StepKind.TYPE, targetLabel = field?.label, targetSecret = field?.secret ?: false, targetUnknown = field == null, targetEditable = true,
+                    targetSearch = field != null && SearchField.isField(field, screen), packageName = screen.frontPackage(), screenTexts = texts,
                 )
             }
             is ScreenAction.Scroll -> RiskInput(StepKind.NAVIGATE, packageName = screen.frontPackage(), screenTexts = texts)
@@ -168,11 +184,30 @@ class RiskClassifier : RiskAssessor {
         }
     }
 
+    /**
+     * "Ara" as a tab of the bottom bar, or as the wide bar at the top, is the app's own search. A single "Ara" button
+     * anywhere else ("Kuryeyi ara") and every app that holds people keep the question.
+     */
+    private fun opensSearch(e: ScreenElement, screen: ScreenSnapshot): Boolean {
+        if (e.secret || PersonalApps.holdsPeople(e.packageName)) return false
+        val words = TurkishText.tokens(e.label.orEmpty())
+        if (words.none { it in DangerWords.SEARCH_WORDS }) return false
+        val right = screen.elements.maxOf { it.bounds.right }
+        val bottom = screen.elements.maxOf { it.bounds.bottom }
+        val beside = screen.elements.count {
+            it.id != e.id && it.clickable && it.packageName == e.packageName && it.bounds.top < e.bounds.bottom && it.bounds.bottom > e.bounds.top &&
+                kotlin.math.abs(it.bounds.width - e.bounds.width) < right / 10 && (it.bounds.left >= e.bounds.right - TAB_OVERLAP || it.bounds.right <= e.bounds.left + TAB_OVERLAP)
+        }
+        val tab = words.size == 1 && e.bounds.top > bottom * 3 / 4 && beside >= 2
+        val bar = e.bounds.bottom < bottom / 4 && e.bounds.width > right / 2 && words.last() in DangerWords.SEARCH_WORDS
+        return tab || bar
+    }
+
     /** The rule table (V-07). Each rule can only raise the level. */
     fun classify(input: RiskInput): RiskAssessment {
         val reasons = mutableSetOf(RiskReason.BASELINE)
         var level = when (input.kind) {
-            StepKind.TYPE -> Risk.MEDIUM.also { reasons += RiskReason.FORM_FILL }
+            StepKind.TYPE -> if (input.targetSearch) Risk.LOW else Risk.MEDIUM.also { reasons += RiskReason.FORM_FILL }
             StepKind.TOUCH, StepKind.NAVIGATE, StepKind.OPEN_APP -> Risk.LOW
         }
         fun raise(to: Risk, reason: RiskReason) {
@@ -194,11 +229,12 @@ class RiskClassifier : RiskAssessor {
         val phrase = words.joinToString(" ")
         when {
             words.any(DangerWords::isHigh) || DangerWords.HIGH_PHRASES.any { it in phrase } -> raise(Risk.HIGH, RiskReason.HIGH_WORD)
+            input.targetSearch || (words.all { it in DangerWords.SEARCH_WORDS } && input.packageName in DangerWords.NO_CALL_APPS) -> Unit
             words.any(DangerWords::isMedium) -> raise(Risk.MEDIUM, RiskReason.MEDIUM_WORD)
         }
         val typing = input.kind == StepKind.TYPE || input.targetEditable
         if (typing && words.any(DangerWords::isSensitiveField)) raise(Risk.HIGH, RiskReason.SENSITIVE_INPUT)
-        val screen = TurkishText.normalize(input.screenTexts.joinToString(" "))
+        val screen = TurkishText.normalize(input.screenTexts.joinToString(" ")).let { all -> DangerWords.HARMLESS_NOTES.fold(all) { s, note -> s.replace(note, " ") } }
         if (DangerWords.SCREEN_WARNINGS.any { " $it" in " $screen" }) raise(Risk.HIGH, RiskReason.SCREEN_WARNING)
         if (input.targetUnknown) raise(level.oneUp(), RiskReason.UNCERTAIN)
         return RiskAssessment(level, reasons)
@@ -232,6 +268,7 @@ class RiskClassifier : RiskAssessor {
         val DEFAULT = RiskClassifier()
 
         private val TARGETS = TargetCheck()
+        private const val TAB_OVERLAP = 8
     }
 }
 
@@ -275,9 +312,25 @@ internal object DangerWords {
         "odeme yap", "odemeyi onayla", "odeme yontemi", "satin alma", "iban",
     )
 
+    /** Facts a shop prints under every app; no payment is going on. */
+    val HARMLESS_NOTES = listOf("uygulama ici satin almalar", "uygulama ici satin alma")
+
     fun isHigh(word: String) = HIGH_STEMS.any(word::startsWith)
 
-    fun isMedium(word: String) = word in MEDIUM_WORDS || MEDIUM_STEMS.any(word::startsWith)
+    /** "Ara" in these apps only ever means search. */
+    val SEARCH_WORDS = setOf("ara", "arama", "arayin", "search")
+    val NO_CALL_APPS = setOf(
+        "com.google.android.youtube", "com.google.android.apps.youtube.music", "com.spotify.music", "com.sec.android.app.myfiles",
+        "com.google.android.apps.nbu.files", "com.google.android.documentsui", "com.android.documentsui", "com.android.settings",
+        "com.android.vending", "com.android.chrome", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "com.google.android.googlequicksearchbox",
+        "com.sec.android.gallery3d", "com.google.android.apps.photos", "com.samsung.android.app.notes", "com.google.android.keep",
+        "com.samsung.android.calendar", "com.google.android.calendar", "com.sec.android.app.samsungapps", "com.netflix.mediaclient",
+    )
+
+    /** "İndirilenler" is a folder, "indir" a deed. */
+    private val PLACES = listOf("indirilen", "indirme", "yuklenen", "kaydedilen", "paylasilan", "eklenen", "gonderilen", "guncellemeler", "bildirimler", "cagrilar")
+
+    fun isMedium(word: String) = PLACES.none(word::startsWith) && (word in MEDIUM_WORDS || MEDIUM_STEMS.any(word::startsWith))
 
     fun isSensitiveField(word: String) = word in SENSITIVE_FIELD_WORDS || SENSITIVE_FIELD_STEMS.any(word::startsWith)
 }

@@ -14,6 +14,7 @@ import tr.yasliasistan.core.text.TurkishText
  * 2. The people with the most matching name words win ("Ayşe Yılmaz" beats "Ayşe Demir" when both
  *    words are said). On a tie, people matched on their first name beat those matched only on a
  *    later word ("Ayşe teyze" -> Ayşe Yılmaz, not Fatma Teyze).
+ *    A name saved exactly as it was said beats longer ones ("Ozan" is Ozan, not "Ozan Site").
  * 3. One person left -> [ContactMatch.One], never a "which one?" question. Two or three ->
  *    [ContactMatch.Several] (read out by name). More -> [ContactMatch.TooMany].
  * 4. Only when nothing matched, a one-letter speech-recognition slip is forgiven for longer
@@ -28,6 +29,9 @@ class ContactMatcher private constructor(
 
     val size: Int get() = entries.size
 
+    /** [token] is a word of a saved name as it stands: "Ayşe" is no "to Ay(ş)". */
+    fun isNameWord(token: String): Boolean = wordIndex.containsKey(token)
+
     fun match(spoken: String): ContactMatch {
         val tokens = TurkishText.tokens(spoken)
         val strong = tokens.filterNot(ContactWords::isWeak)
@@ -37,7 +41,8 @@ class ContactMatcher private constructor(
         strongWords.forEach { words -> words.forEach { addWord(masks, it, onlyExisting = false) } }
         var approximate = false
         if (masks.isEmpty()) {
-            strong.forEach { token -> fuzzyWords(token).forEach { addWord(masks, it, onlyExisting = false) } }
+            strong.forEach { token -> ownForms(token).forEach { addWord(masks, it, onlyExisting = false) } }
+            if (masks.isEmpty()) strong.forEach { token -> fuzzyWords(token).forEach { addWord(masks, it, onlyExisting = false) } }
             approximate = masks.isNotEmpty()
         }
         if (masks.isEmpty()) return ContactMatch.None
@@ -73,7 +78,20 @@ class ContactMatcher private constructor(
         val top = masks.values.maxOf(java.lang.Long::bitCount)
         val tied = masks.filterValues { java.lang.Long.bitCount(it) == top }
         val byFirstName = tied.filterValues { it and 1L != 0L }
-        return (byFirstName.ifEmpty { tied }).keys.sorted()
+        // Saved exactly as it was said: "Ozan" is Ozan, not "Ozan Site".
+        val whole = byFirstName.filterKeys { entries[it].words.size == top }
+        return whole.ifEmpty { byFirstName }.ifEmpty { tied }.keys.sorted()
+    }
+
+    /** "Helen'e" for a person saved as "Helenim", and "Helenim'e" for one saved as "Helen". */
+    private fun ownForms(token: String): Set<String> {
+        val found = LinkedHashSet<String>()
+        for (stem in ContactWords.stems(token)) {
+            if (stem.length < OWN_FORM_MIN_LENGTH) continue
+            ContactWords.withoutMy(stem)?.takeIf(wordIndex::containsKey)?.let { found += it }
+            ContactWords.withMy(stem).filterTo(found, wordIndex::containsKey)
+        }
+        return found
     }
 
     /** Saved-name words within one edit of a stem of [token]; only for words of 5+ letters. */
@@ -92,6 +110,7 @@ class ContactMatcher private constructor(
         /** FG-101 / student decision: at most three names are read out as options. */
         const val MAX_SPOKEN_OPTIONS = 3
         private const val FUZZY_MIN_LENGTH = 5
+        private const val OWN_FORM_MIN_LENGTH = 3
 
         fun build(contacts: List<ContactName>): ContactMatcher {
             val entries = contacts.mapNotNull { c ->

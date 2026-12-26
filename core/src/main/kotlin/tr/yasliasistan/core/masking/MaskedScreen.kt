@@ -12,7 +12,11 @@ data class ScreenScope(
     val allowedPackages: Set<String>,
     val hiddenAppNames: Collection<String> = emptyList(),
     val uiLexicon: ScreenUiLexicon = ScreenUiLexicon.DEFAULT,
+    /** Apps without a launcher icon of their own (the system's file picker): judged when they are met. */
+    val alsoAllowed: (String) -> Boolean = { false },
 ) {
+    fun allows(packageName: String?): Boolean = packageName != null && (packageName in allowedPackages || alsoAllowed(packageName))
+
     override fun toString() = "ScreenScope(allowed=${allowedPackages.size}, hidden=${hiddenAppNames.size})"
 }
 

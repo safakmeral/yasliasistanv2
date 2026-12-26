@@ -87,7 +87,13 @@ internal class MicRecorder(
                     error = MicError.UNAVAILABLE
                     break
                 }
-                if (n > 0) callbacks.onFrame(frame, n)
+                val replaced = MicSource.replacement
+                if (replaced != null) {
+                    replaced(frame)
+                    callbacks.onFrame(frame, FRAME)
+                } else if (n > 0) {
+                    callbacks.onFrame(frame, n)
+                }
             }
             frame.fill(0)
         } catch (_: SecurityException) {
@@ -121,4 +127,10 @@ internal class MicRecorder(
         private const val SOURCE_VOICE_COMMUNICATION = 7
         private const val TAG = "WhisperMic"
     }
+}
+
+/** Set only by the debug build's probe (silent end-to-end tests); null = the real microphone. */
+object MicSource {
+    @Volatile
+    var replacement: ((ShortArray) -> Unit)? = null
 }

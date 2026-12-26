@@ -50,7 +50,13 @@ class ClarifyResourceTexts(
         },
     )
 
-    override fun brightnessAnnouncement() = s(R.string.clarify_brightness)
+    override fun brightnessAnnouncement(up: Boolean?) = s(
+        when (up) {
+            true -> R.string.clarify_brightness_up
+            false -> R.string.clarify_brightness_down
+            null -> R.string.clarify_brightness
+        },
+    )
     override fun textSizeAnnouncement() = s(R.string.clarify_text_size_open) // U-5: the route opens the font page itself
     override fun cancelled() = s(R.string.dialog_cancelled)
 }

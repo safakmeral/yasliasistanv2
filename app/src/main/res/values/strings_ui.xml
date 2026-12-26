@@ -17,7 +17,17 @@
     <string name="wizard_a11y_body">Sizin yerinize dokunabilmem için erişilebilirlik izni gerekiyor. Önce ne yapıp ne yapmadığımı okuyacaksınız.</string>
     <string name="wizard_a11y_button">Oku ve izin ver</string>
     <string name="wizard_a11y_ok">Erişilebilirlik izni açık. Telefonu sizin için kullanabilirim.</string>
-    <string name="wizard_battery_hint">Telefon pil için beni kapatırsa Ayarlar sayfamdaki \"Pil kısıtlaması\" bölümüne bakın.</string>
+    <string name="wizard_battery_title">Hep hazır olayım</string>
+    <string name="wizard_battery_body">Telefon pil için beni kapatmasın. Açılan küçük pencerede \"İzin ver\" yazısına dokunun.</string>
+    <string name="wizard_battery_ok">Tamam. Telefon beni kapatmayacak.</string>
+    <string name="wizard_battery_button">İzin ver</string>
+    <string name="wizard_wake_title">Bana seslenin</string>
+    <string name="wizard_scan_title">Uygulamalarınızı tanıyayım</string>
+    <string name="wizard_scan_body">Ana ekranınıza ve klasörlerinize bir kez bakacağım. Böylece her uygulamanın yerini bilirim. Bir dakikadan kısa sürer; bu sırada ekrana dokunmayın. Hiçbir şeyi değiştirmem.</string>
+    <string name="wizard_scan_button">Şimdi bak</string>
+    <string name="wizard_scan_ok">Tamam. %1$d uygulamanın yerini öğrendim.</string>
+    <string name="wizard_scan_failed">Yarım kaldı. Yeniden deneyebilir ya da geçebilirsiniz; gerekince kendim bakarım.</string>
+    <string name="wizard_memory_title">Yaptığım işleri hatırlayayım</string>
     <string name="wizard_voice_title">Sesimi seçin</string>
     <string name="wizard_contacts_title">Kişilerinizi bulayım</string>
     <string name="wizard_contacts_ok">Rehber izni verildi. Kişilerinizi adıyla bulabilirim.</string>
@@ -25,13 +35,13 @@
     <string name="wizard_net_title">İnternetten yardım</string>
     <string name="wizard_net_setup_missing">İnternet yardımının bağlantı bilgisi henüz girilmemiş. Bunu kurulumu yapan kişi girer.</string>
     <string name="wizard_try_title">Şimdi deneyelim</string>
-    <string name="wizard_try_body">Büyük düğmeye dokunun ve isteğinizi söyleyin. Aşağıdaki örneklere dokunmanız da yeter.</string>
+    <string name="wizard_try_body">\"Hey yardımcı\" deyin ya da büyük düğmeye dokunun, sonra isteğinizi söyleyin. Aşağıdaki örneklere dokunmanız da yeter.</string>
 
     <string name="speak_button">Konuş</string>
     <string name="speak_button_description">Konuş. Benden bir şey istemek için dokunun.</string>
     <string name="home_question">Size nasıl yardım edeyim?</string>
     <string name="home_status_ready">Hazırım</string>
-    <string name="home_status_ready_hint">Düğmeye dokunun ve söyleyin.</string>
+    <string name="home_status_ready_hint">\"Hey yardımcı\" deyin ya da düğmeye dokunun.</string>
     <string name="home_missing_a11y">Telefonu kullanma iznim kapalı.</string>
     <string name="home_missing_mic">Mikrofon iznim kapalı. Sizi duyamam.</string>
     <string name="home_fix">Düzelt</string>
@@ -89,26 +99,31 @@
     <string name="settings_version">Sürüm %1$s</string>
 
     <string name="apps_title">İzinli uygulamalar</string>
-    <string name="apps_body">Yalnız açık olan uygulamalarda ekrana bakar ve dokunurum. Diğerlerini yalnızca açabilirim.</string>
+    <string name="apps_body">Bütün uygulamalarda size yardım ederim. İstemediğiniz uygulamayı buradan kapatabilirsiniz. Banka uygulamalarına hiç dokunmam.</string>
     <string name="apps_allowed">Açık olanlar</string>
     <string name="apps_others">Kapalı olanlar</string>
     <string name="apps_bank">Banka ve ödeme uygulaması. Güvenliğiniz için açılamaz.</string>
     <string name="apps_always">Her zaman açık</string>
 
-    <string name="settings_wake">Hey yardımcı (deneysel)</string>
-    <string name="wake_title">Hey yardımcı (deneysel)</string>
-    <string name="wake_body">Düğmeye dokunmadan \"Hey yardımcı\" diyerek beni çağırabilirsiniz.</string>
+    <string name="settings_wake">Hey yardımcı</string>
+    <string name="wake_title">Hey yardımcı</string>
+    <string name="wake_body">\"Hey yardımcı\" deyin, sizi dinlemeye başlarım. Hiçbir şeye dokunmanız gerekmez.</string>
     <string name="wake_mic">Bunun için ekran açıkken mikrofon açık kalır. Ses telefonunuzdan çıkmaz ve kaydedilmez. Ekranın üst köşesinde yeşil mikrofon işareti görürsünüz.</string>
-    <string name="wake_limits">Bu özellik deneme aşamasında. Bazen duymayabilir, bazen yanlış açılabilir. Pil biraz daha çabuk biter. Pil yüzde 20\'nin altına inince ve telefon görüşmesinde kapanır.</string>
+    <string name="wake_limits">Gürültülü yerde duymayabilirim; o zaman yeniden seslenin. Pil biraz daha çabuk biter. Pil yüzde 20\'nin altına inince ve telefon görüşmesinde kapanır; o zaman ekranda yuvarlak bir Konuş düğmesi çıkar.</string>
     <string name="wake_model_needed">Önce küçük bir ses modeli indirmem gerekiyor. Bir kez yeter.</string>
     <string name="wake_on">Açık. \"Hey yardımcı\" deyin.</string>
+    <string name="bubble_setting_hint">İsterseniz ekranda yuvarlak bir Konuş düğmesi de durabilir.</string>
+    <string name="bubble_setting_on">Konuş düğmesini göster</string>
+    <string name="bubble_setting_off">Konuş düğmesini gizle</string>
+    <string name="tts_choose_voice">Hangi sesle konuşayım? Dokunun, sonra "Sesi dene" düğmesiyle dinleyin.</string>
+    <string name="tts_voice_number">%1$d. ses</string>
     <string name="wake_turn_on">Aç</string>
     <string name="wake_turn_off">Kapat</string>
 
     <string name="battery_title">Pil kısıtlaması</string>
-    <string name="battery_body">Bazı telefonlar pili korumak için uygulamaları kapatır. O zaman yuvarlak düğmem kaybolur.</string>
+    <string name="battery_body">Bazı telefonlar pili korumak için uygulamaları kapatır. O zaman sizi duyamam.</string>
     <string name="battery_ok">Şu an kısıtlama yok. Bir şey yapmanız gerekmiyor.</string>
-    <string name="battery_limited">Şu an telefon beni kapatabilir. Düğmem kayboluyorsa aşağıdaki adımları izleyin.</string>
+    <string name="battery_limited">Şu an telefon beni kapatabilir. Aşağıdaki adımları izleyin.</string>
     <string name="battery_steps_samsung">Açılan sayfada \"Pil\" bölümüne girin. \"Kısıtlanmamış\" yazısına dokunun.</string>
     <string name="battery_steps_xiaomi">Açılan sayfada \"Pil tasarrufu\" bölümüne girin ve \"Kısıtlama yok\" yazısına dokunun. Sonra \"Otomatik başlatma\" düğmesini açın.</string>
     <string name="battery_steps_oppo">Açılan sayfada \"Pil kullanımı\" bölümüne girin. \"Arka plan etkinliğine izin ver\" düğmesini açın.</string>

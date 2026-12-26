@@ -26,7 +26,15 @@ import java.util.Locale
  * synthesised on the device. The chosen engine is warmed up with a fixed word so the first real
  * sentence starts quickly.
  */
-class AndroidTtsBackend(context: Context) : TtsBackend {
+class AndroidTtsBackend(
+    context: Context,
+    /** The voice the user picked, or null for the best one. */
+    private val wantedVoice: () -> String? = { null },
+) : TtsBackend {
+
+    /** Offline Turkish voices of the chosen engine, best first. */
+    var voices: List<String> = emptyList()
+        private set
 
     private val appContext = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
@@ -49,8 +57,17 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
         checkEngines()
     }
 
+    private val output = OutputWarmer(appContext, main)
+
+    /** Called when a session opens: by the first answer the output is awake. */
+    fun keepAwake() {
+        output.wake()
+    }
+
     override fun say(key: String, text: String) {
         val tts = active
+        val wait = output.wake()
+        if (wait > 0) tts?.playSilentUtterance(wait, TextToSpeech.QUEUE_ADD, WAIT_KEY)
         val result = tts?.speak(text, TextToSpeech.QUEUE_ADD, offlineParams(), key) ?: TextToSpeech.ERROR
         if (result == TextToSpeech.ERROR) main.post { callbacks?.onError(key) }
     }
@@ -65,6 +82,7 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
     }
 
     override fun shutdown() {
+        output.sleep()
         releaseEngines()
         callbacks = null
     }
@@ -94,8 +112,7 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
     }
 
     /**
-     * Checks engines one at a time. Stops early once a ready engine is found and the phone's
-     * default engine is not still waiting to be checked (the default would be preferred).
+     * Checks engines one at a time, best first; stops once one is ready.
      */
     private fun probeNext(gen: Int, remaining: List<String>, defaultPackage: String?, probes: List<EngineProbe>, startedAt: Long) {
         if (gen != generation) return
@@ -105,7 +122,9 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
             val result = if (ok) probe(tts, next, isDefault = next == defaultPackage) else null
             val all = probes + listOfNotNull(result)
             val readyFound = all.any(VoiceSelector::isReady)
-            if (readyFound && defaultPackage !in rest) {
+            // Google is asked first and is the best one; a voice picked from another engine is still looked for.
+            val wanted = wantedVoice()
+            if (readyFound && (wanted == null || all.any { p -> p.voices.any { it.name == wanted } })) {
                 finish(gen, all, startedAt)
             } else {
                 probeNext(gen, rest, defaultPackage, all, startedAt)
@@ -172,9 +191,14 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
 
     private fun finish(gen: Int, probes: List<EngineProbe>, startedAt: Long) {
         if (gen != generation) return
-        val status = VoiceSelector.choose(probes)
+        val status = VoiceSelector.choose(probes, wantedVoice())
         val ready = status as? VoiceStatus.Ready
         val candidate = ready?.let { probed[it.enginePackage] }
+        voices = probes.firstOrNull { it.enginePackage == ready?.enginePackage }?.voices.orEmpty()
+            .filter { it.installed && !it.networkRequired }
+            .sortedWith(compareByDescending<VoiceInfo> { it.quality }.thenBy { if (VoiceSelector.isNeural(it.name)) 0 else 1 }.thenBy { it.name })
+            .map { it.name }
+        SafeLog.event(TAG, "voices=$voices chosen=${ready?.voiceName}")
         // The exact offline voice must be set; otherwise the engine could pick any voice (UD-1 Ö-5).
         val chosen = candidate?.takeIf { configure(it, ready) }
         probing.filter { it !== chosen }.forEach { it.shutdown() }
@@ -223,7 +247,7 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
     /** Engine callbacks arrive on a binder thread; hand them to the main thread. */
     private inner class ProgressRelay : UtteranceProgressListener() {
         override fun onStart(utteranceId: String) {
-            main.post { callbacks?.onStart(utteranceId) }
+            if (utteranceId != WAIT_KEY) main.post { callbacks?.onStart(utteranceId) }
         }
 
         override fun onDone(utteranceId: String) {
@@ -232,7 +256,7 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
                 SafeLog.event(TAG, "warm-up done")
                 return
             }
-            main.post { callbacks?.onDone(utteranceId) }
+            if (utteranceId != WAIT_KEY) main.post { callbacks?.onDone(utteranceId) }
         }
 
         @Deprecated("Deprecated in Java")
@@ -252,6 +276,7 @@ class AndroidTtsBackend(context: Context) : TtsBackend {
     private companion object {
         const val TAG = "Tts"
         val TURKISH: Locale = Locale.forLanguageTag("tr-TR")
+        const val WAIT_KEY = "wait"
         const val WARMUP_KEY = "warmup"
         const val WARMUP_TEXT = "Merhaba"
         const val WARMUP_FILE = "tts_warmup.wav"

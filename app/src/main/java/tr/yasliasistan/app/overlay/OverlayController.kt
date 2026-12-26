@@ -6,7 +6,6 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -16,7 +15,7 @@ import tr.yasliasistan.app.R
 import tr.yasliasistan.core.screen.Bounds
 
 /**
- * Owns the bubble and "Dur" windows. They are TYPE_ACCESSIBILITY_OVERLAY windows added by
+ * Owns the status label, the optional "Konuş" button and the "Yazı desteği" windows. They are TYPE_ACCESSIBILITY_OVERLAY windows added by
  * the accessibility service, so no "display over other apps" permission is needed (V-20, NFG-68).
  * Must be created and used on the main thread from inside the connected service.
  */
@@ -31,10 +30,7 @@ class OverlayController(
     private val edgeMargin = res.getDimensionPixelSize(R.dimen.bubble_edge_margin)
 
     private val bubbleParams = overlayParams(bubbleSize, bubbleSize)
-    private val stopParams = overlayParams(
-        WindowManager.LayoutParams.WRAP_CONTENT,
-        res.getDimensionPixelSize(R.dimen.stop_height),
-    )
+    private val pillParams = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, res.getDimensionPixelSize(R.dimen.pill_height))
 
     private val bubble = BubbleView(
         context,
@@ -43,9 +39,10 @@ class OverlayController(
         onDragEnd = ::snapAndRemember,
         onTap = callbacks::onBubbleTapped,
     )
-    private val stop = StopButtonView(context, callbacks::onStopPressed)
+    private val pill = StatusPillView(context, callbacks::onStopPressed)
+    private var pillShown = false
 
-    // "Yazarak söyle" (G-11, FG-04), shown above "Dur" while the assistant expects input.
+    // "Yazarak söyle" (G-11, FG-04), only with "Yazı desteği": others answer by voice.
     private val type = TypeButtonView(context, callbacks::onTypePressed)
     private val typeParams = overlayParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -70,12 +67,6 @@ class OverlayController(
         WindowManager.LayoutParams.WRAP_CONTENT,
     ).apply { flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE }
 
-    // B6: conversation panel; while it is on screen it carries "Dur", Evet/Hayır and "Yazarak söyle" itself.
-    private val panel = PanelView(context, callbacks::onStopPressed, callbacks::onTypePressed, callbacks::onConfirmTapped)
-    private val panelParams = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
-    private var panelShown = false
-    private var panelGoneAt = 0L
-
     /** True while a task or the guide reads the screen (set by the service). */
     var readingScreen: () -> Boolean = { false }
     private val captionMaxWidth = res.getDimensionPixelSize(R.dimen.caption_max_width)
@@ -87,93 +78,79 @@ class OverlayController(
 
     private var snapAnimator: ValueAnimator? = null
     private var bubbleShown = false
-    private var stopShown = false
+    private var attached = false
     private var state = OverlayState.IDLE
 
     fun show() {
-        if (bubbleShown) return
+        if (attached) return
+        attached = true
         placeFromStore()
-        windowManager.addView(bubble, bubbleParams)
-        OwnOverlayWindows.register(bubble)
-        bubbleShown = true
         render(state)
     }
 
     fun hide() {
+        attached = false
         snapAnimator?.cancel()
         captionHandler.removeCallbacks(fadeCaption)
         removeIfShown(caption, captionShown).also { captionShown = false }
-        removeIfShown(panel, panelShown).also { panelShown = false }
         removeIfShown(confirm, confirmShown).also { confirmShown = false }
         removeIfShown(type, typeShown).also { typeShown = false }
-        removeIfShown(stop, stopShown).also { stopShown = false }
+        removeIfShown(pill, pillShown).also { pillShown = false }
         removeIfShown(bubble, bubbleShown).also { bubbleShown = false }
     }
+
+    /** The "Konuş" button is wanted: chosen by the user, or "Hey yardımcı" cannot listen now. */
+    var bubbleWanted = false
+        set(value) {
+            if (field == value) return
+            field = value
+            render(state)
+        }
+
+    /** "Yazı desteği": the user reads and touches instead of listening and speaking. */
+    var writing = false
+        set(value) {
+            if (field == value) return
+            field = value
+            render(state)
+        }
 
     /** Called by the session wiring (G-11) whenever the session/listening state changes. */
     fun render(newState: OverlayState) {
         state = newState
         bubble.render(newState.bubbleLook)
-        bubble.visibility = if (ownPageInFront && newState.idle) View.INVISIBLE else View.VISIBLE
-        val panelled = renderPanel(newState.panel.takeIf { bubbleShown && !stepConfirm })
-        val stopAlone = newState.stopVisible && !panelled
-        if (stopAlone && bubbleShown && !stopShown) {
-            positionStop()
-            windowManager.addView(stop, stopParams)
-            OwnOverlayWindows.register(stop)
-            stopShown = true
-        } else if (!stopAlone && stopShown) {
-            removeIfShown(stop, true)
-            stopShown = false
+        val bubbleOn = attached && bubbleWanted && !(ownPageInFront && newState.idle)
+        if (bubbleOn && !bubbleShown) {
+            windowManager.addView(bubble, bubbleParams)
+            OwnOverlayWindows.register(bubble)
+            bubbleShown = true
+        } else if (!bubbleOn && bubbleShown) {
+            removeIfShown(bubble, true)
+            bubbleShown = false
         }
-        renderType(newState.typeVisible && bubbleShown && !panelled)
-        renderConfirm(((newState.confirmVisible && !panelled) || stepConfirm) && bubbleShown)
+        renderPill((newState.pillVisible || stepConfirm) && attached)
+        renderType(newState.typeVisible && writing && attached)
+        renderConfirm((newState.confirmVisible || stepConfirm) && writing && attached)
     }
 
-    /** Shows, updates or removes the panel; true while it is on screen. */
-    private fun renderPanel(content: PanelContent?): Boolean {
-        if (content == null) {
-            if (panelShown) {
-                removeIfShown(panel, true)
-                panelShown = false
-                panelGoneAt = SystemClock.uptimeMillis()
-            }
-            return false
+    private fun renderPill(visible: Boolean) {
+        if (visible) pill.render(if (stepConfirm && !state.listening) BubbleLook.ASKING else state.bubbleLook)
+        if (visible && !pillShown) {
+            placePill()
+            windowManager.addView(pill, pillParams)
+            OwnOverlayWindows.register(pill)
+            pillShown = true
+        } else if (!visible && pillShown) {
+            removeIfShown(pill, true)
+            pillShown = false
         }
-        panel.render(content)
-        placePanel()
-        if (panelShown) {
-            windowManager.updateViewLayout(panel, panelParams)
-        } else {
-            // The panel shows the same words as the caption.
-            captionHandler.removeCallbacks(fadeCaption)
-            removeIfShown(caption, captionShown)
-            captionShown = false
-            windowManager.addView(panel, panelParams)
-            OwnOverlayWindows.register(panel)
-            panelShown = true
-        }
-        return true
     }
 
-    private fun placePanel() {
-        val area = safeArea()
-        val width = minOf(area.width - 2 * edgeMargin, res.getDimensionPixelSize(R.dimen.panel_max_width))
-        panel.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
-        )
-        // Never more than most of the height (large fonts, landscape); then its content scrolls.
-        val height = minOf(panel.measuredHeight, (area.height * PANEL_MAX_SHARE).toInt())
-        panelParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        panelParams.width = width
-        panelParams.height = height
-        panelParams.x = 0
-        panelParams.y = area.bottom - height - edgeMargin
+    private fun placePill() {
+        pillParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        pillParams.x = 0
+        pillParams.y = safeArea().top
     }
-
-    /** The panel left a moment ago; the system's window list may still show it over the app. */
-    fun panelJustGone(): Boolean = SystemClock.uptimeMillis() - panelGoneAt < PANEL_SETTLE_MS
 
     /** B6: our own pages have their own buttons; an idle bubble would only cover their text. */
     var ownPageInFront = false
@@ -223,7 +200,7 @@ class OverlayController(
     fun showCaption(text: String?) {
         captionHandler.removeCallbacks(fadeCaption)
         caption.animate().cancel()
-        if (text.isNullOrBlank() || !bubbleShown || panelShown) {
+        if (text.isNullOrBlank() || !attached) {
             removeIfShown(caption, captionShown)
             captionShown = false
             return
@@ -263,17 +240,13 @@ class OverlayController(
 
     /** Re-fit everything after rotation or a screen-size change. */
     fun onScreenChanged() {
-        if (!bubbleShown) return
+        if (!attached) return
         snapAnimator?.cancel()
         placeFromStore()
-        windowManager.updateViewLayout(bubble, bubbleParams)
-        if (panelShown) {
-            placePanel()
-            windowManager.updateViewLayout(panel, panelParams)
-        }
-        if (stopShown) {
-            positionStop()
-            windowManager.updateViewLayout(stop, stopParams)
+        if (bubbleShown) windowManager.updateViewLayout(bubble, bubbleParams)
+        if (pillShown) {
+            placePill()
+            windowManager.updateViewLayout(pill, pillParams)
         }
         if (typeShown) {
             positionType()
@@ -293,14 +266,11 @@ class OverlayController(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(area.height, View.MeasureSpec.AT_MOST),
         )
-        val pos = CaptionGeometry.place(
-            BubblePosition(bubbleParams.x, bubbleParams.y),
-            bubbleSize,
-            width,
-            caption.measuredHeight,
-            area,
-            captionGap,
-        )
+        val pos = if (bubbleShown) {
+            CaptionGeometry.place(BubblePosition(bubbleParams.x, bubbleParams.y), bubbleSize, width, caption.measuredHeight, area, captionGap)
+        } else {
+            BubblePosition(area.left + (area.width - width) / 2, area.top + pillParams.height + captionGap)
+        }
         val ring = guideRing
         val slot = if (ring == null) {
             CaptionSlot(pos.x, pos.y, caption.measuredHeight)
@@ -401,18 +371,11 @@ class OverlayController(
         }
     }
 
-    private fun positionStop() {
-        val area = safeArea()
-        stopParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        stopParams.x = 0
-        stopParams.y = area.bottom - stopParams.height - res.getDimensionPixelSize(R.dimen.stop_bottom_margin)
-    }
-
     private fun positionType() {
-        positionStop()
+        val area = safeArea()
         typeParams.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         typeParams.x = 0
-        typeParams.y = stopParams.y - typeParams.height - res.getDimensionPixelSize(R.dimen.type_gap)
+        typeParams.y = area.bottom - typeParams.height - res.getDimensionPixelSize(R.dimen.type_gap)
     }
 
     /** Above the "Yazarak söyle" slot (both are offered together during a yes/no question). */
@@ -477,8 +440,6 @@ class OverlayController(
     companion object {
         /** Window title of every own overlay; a secondary marker for NFG-40 filtering. */
         const val OVERLAY_TITLE = "TelefonAsistaniOverlay"
-        private const val PANEL_MAX_SHARE = 0.8f
-        private const val PANEL_SETTLE_MS = 400L
         private const val SNAP_MS = 180L
         private const val LEGACY_BAR_DP = 48
         private const val CAPTION_FADE_MS = 4_000L

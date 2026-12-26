@@ -18,7 +18,14 @@ class CommandTurnCoordinatorTest {
     private val engine = FakeEngine()
     private val ui = RecordingUi()
     private var permission = true
-    private val coordinator = VoiceInputCoordinator(engine, { permission }, ui)
+    private val coordinator = VoiceInputCoordinator(engine, { permission }, ui, { headphones }, { now })
+    private var now = 0L
+    private var headphones = false
+
+    private fun startQuestion(sentence: String) {
+        coordinator.startBargeInTurn { sentence }
+        engine.listener!!.onListening()
+    }
 
     private fun ready() {
         coordinator.prepare()
@@ -92,6 +99,7 @@ class CommandTurnCoordinatorTest {
     fun aQuestionOrANormalTurnReplacesTheCommandTurn() {
         ready()
         startCommands()
+        engine.listener!!.onPartialText("bakalım")
         assertTrue(coordinator.startBargeInTurn { "Hangisini açayım?" })
         assertEquals(1, engine.cancels)
         assertEquals(2, engine.starts)
@@ -113,6 +121,38 @@ class CommandTurnCoordinatorTest {
         assertFalse(coordinator.startCommandTurn { said })
         assertTrue(ui.notices.isEmpty())
         assertEquals(0, ui.nothingHeard) // no loop of retries
+    }
+
+    @Test
+    fun wordsBegunBeforeOurSentenceEndedAreNotLost() {
+        val coordinator = VoiceInputCoordinator(engine, { true }, ui, headphones = { true })
+        coordinator.prepare()
+        engine.answerCheck(EngineAvailability.AVAILABLE)
+        coordinator.startCommandTurn { said }
+        engine.listener!!.onListening()
+        engine.listener!!.onPartialText("helenime merhaba")
+        coordinator.startTurn() // the sentence is over
+        assertEquals("the same turn goes on", 1, engine.starts)
+        assertTrue(coordinator.finishTurn())
+        engine.finish(SpeechOutcome.Heard("helenime merhaba yaz"))
+        assertEquals(listOf("helenime merhaba yaz"), ui.heard)
+    }
+
+    @Test
+    fun onTheLoudspeakerAMisheardOwnVoiceIsDropped() {
+        ready()
+        startCommands()
+        engine.listener!!.onPartialText("ayalar uykusunu")
+        coordinator.startTurn()
+        assertEquals(2, engine.starts)
+    }
+
+    @Test
+    fun stopIsHeardOverOurOwnWords() {
+        ready()
+        startCommands()
+        engine.listener!!.onPartialText("ayarlar uygulamasını dur")
+        assertEquals(listOf("dur"), ui.heard)
     }
 
     @Test
@@ -154,6 +194,134 @@ class CommandTurnCoordinatorTest {
     }
 
     @Test
+    fun anAnswerThatBeginsWithOurLastSyllableIsKept() {
+        ready()
+        engine.goesOn = true
+        startQuestion("Helenim. Arayayım mı, mesaj mı yazayım?")
+        now = 3_000
+        coordinator.startTurn()
+        assertEquals("the same turn goes on", 1, engine.starts)
+        engine.listener!!.onPartialText("mesaj")
+        engine.finish(SpeechOutcome.Heard("mesaj")) // a word of our own question
+        assertEquals(listOf("mesaj"), ui.heard)
+    }
+
+    @Test
+    fun anAnswerBegunJustBeforeTheEndIsKeptToo() {
+        ready()
+        engine.goesOn = true
+        startQuestion("Helenim. Arayayım mı, mesaj mı yazayım?")
+        now = 2_800
+        engine.listener!!.onPartialText("mesaj")
+        now = 3_000
+        coordinator.startTurn()
+        assertEquals(1, engine.starts)
+        engine.finish(SpeechOutcome.Heard("mesaj yaz"))
+        assertEquals(listOf("mesaj yaz"), ui.heard)
+    }
+
+    @Test
+    fun theMicrophoneStaysOpenFromTheJobToTheAnswer() {
+        ready()
+        engine.goesOn = true
+        startCommands()
+        now = 4_000
+        coordinator.startBargeInTurn { "Helenim. Arayayım mı, mesaj mı yazayım?" }
+        now = 7_000
+        coordinator.startTurn()
+        engine.finish(SpeechOutcome.Heard("mesaj yaz"))
+        assertEquals(1, engine.starts)
+        assertEquals(listOf("mesaj yaz"), ui.heard)
+    }
+
+    @Test
+    fun theEchoOfAShortResultIsNoCommand() {
+        ready()
+        engine.goesOn = true
+        startCommands()
+        now = 6_000
+        coordinator.ourVoiceStarted()
+        now = 6_900
+        engine.listener!!.onPartialText("ayarlar uygulamasını")
+        now = 7_200
+        coordinator.startTurn()
+        assertEquals("a fresh turn", 2, engine.starts)
+        assertTrue(ui.heard.isEmpty())
+    }
+
+    @Test
+    fun aLateEchoIsNeverTheYes() {
+        ready()
+        engine.goesOn = true
+        startQuestion("Bunu yapacağım. Evet derseniz başlarım.")
+        now = 3_000
+        coordinator.startTurn()
+        assertEquals("a fresh turn without our voice", 2, engine.starts)
+        engine.finish(SpeechOutcome.Heard("evet"))
+        assertEquals(listOf("evet"), ui.heard)
+    }
+
+    @Test
+    fun theNextCommandRightAfterAShortResultIsKept() {
+        ready()
+        engine.goesOn = true
+        startCommands()
+        coordinator.ourVoiceStarted()
+        now = 1_100
+        coordinator.startTurn()
+        now = 1_400
+        engine.listener!!.onPartialText("feneri")
+        engine.finish(SpeechOutcome.Heard("feneri kapat"))
+        assertEquals(1, engine.starts)
+        assertEquals(listOf("feneri kapat"), ui.heard)
+    }
+
+    @Test
+    fun aLateEchoOfAShortResultIsDroppedAndListeningGoesOn() {
+        ready()
+        engine.goesOn = true
+        startCommands()
+        coordinator.ourVoiceStarted()
+        now = 900
+        coordinator.startTurn()
+        now = 1_100
+        engine.listener!!.onPartialText("ayarlar uygulamasını")
+        engine.finish(SpeechOutcome.Heard("ayarlar uygulamasını"))
+        assertTrue(ui.heard.isEmpty())
+        assertEquals(2, engine.starts)
+    }
+
+    @Test
+    fun withHeadphonesEverythingHeardIsTheUser() {
+        ready()
+        engine.goesOn = true
+        headphones = true
+        startQuestion("Evet mi, hayır mı?")
+        now = 700
+        engine.listener!!.onPartialText("evet")
+        coordinator.startTurn()
+        engine.finish(SpeechOutcome.Heard("evet"))
+        assertEquals(listOf("evet"), ui.heard)
+        assertEquals(1, engine.starts)
+    }
+
+    @Test
+    fun aShortQuestionOrAHeardEchoOpensAFreshTurn() {
+        ready()
+        engine.goesOn = true
+        startQuestion("Evet mi, hayır mı?")
+        now = 1_000
+        coordinator.startTurn()
+        assertEquals(2, engine.starts)
+        engine.finish(SpeechOutcome.NothingHeard)
+        startQuestion("Ozan kişisini arayayım mı?")
+        engine.listener!!.onPartialText("ozan kişisini")
+        now = 9_000
+        coordinator.startTurn()
+        assertEquals(4, engine.starts)
+    }
+
+    @Test
     fun answerTurnNeverOpensWithoutPermission() {
         permission = false
         ready()
@@ -181,6 +349,9 @@ class CommandTurnCoordinatorTest {
         }
 
         fun finish(outcome: SpeechOutcome) = listener!!.onOutcome(outcome)
+
+        var goesOn = false
+        override fun speechOver() = goesOn
 
         override fun finishListening() = Unit
 

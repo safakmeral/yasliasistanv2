@@ -68,6 +68,8 @@ class DailyRuleTest {
         is DailyAction.OpenCamera -> if (a.video) "VIDEO" else "CAMERA"
         is DailyAction.ShowPhotos -> if (a.latest) "LAST_PHOTO" else "PHOTOS"
         is DailyAction.Search -> "${a.place} ${a.query}"
+        is DailyAction.Play -> "PLAY ${a.query}"
+        DailyAction.ShowDownloads -> "DOWNLOADS"
         DailyAction.Emergency -> "EMERGENCY"
         is DailyAction.Teach -> "TEACH " + action(a.task!!)
         is Action.OpenApp -> "OPEN ${a.app.label}"
@@ -316,7 +318,13 @@ class DailyRuleTest {
 
     @Test
     fun searches() = all(
-        check("YOUTUBE Zeki Müren", "YouTube'da Zeki Müren aç", "youtube'dan Zeki Müren çal", "YouTube'da Zeki Müren ara", "youtubeda Zeki Müren bul", "YouTube'dan Zeki Müren dinlet", "youtube'da Zeki Müren izlemek istiyorum", "bana YouTube'dan Zeki Müren aç", "yutubdan Zeki Müren aç"),
+        check("YOUTUBE Zeki Müren", "YouTube'da Zeki Müren ara", "youtubeda Zeki Müren bul"),
+        // "Dinlemek istiyorum" means the song itself, not a page of results.
+        check(
+            "PLAY Zeki Müren", "YouTube'da Zeki Müren aç", "youtube'dan Zeki Müren çal", "YouTube'dan Zeki Müren dinlet", "youtube'da Zeki Müren izlemek istiyorum",
+            "bana YouTube'dan Zeki Müren aç", "yutubdan Zeki Müren aç", "Zeki Müren dinlemek istiyorum", "Zeki Müren çal", "bana Zeki Müren çalar mısın", "Zeki Müren dinleyelim",
+        ),
+        check("DOWNLOADS", "indirilenler klasörünü aç", "indirilenleri göster", "indirdiğim dosyaları göster", "indirilen dosyalarımı aç", "indirdiklerim nerede"),
         check("WEB mercimek çorbası tarifi", "internette mercimek çorbası tarifi ara", "Google'da mercimek çorbası tarifi ara", "internetten mercimek çorbası tarifi bul", "mercimek çorbası tarifi ara internetten", "google'a mercimek çorbası tarifi yaz", "netten mercimek çorbası tarifi araştır", "internette mercimek çorbası tarifi arar mısın", "lütfen internetten mercimek çorbası tarifi bak"),
         check("ROUTE Taksim", "Taksim'e yol tarifi ver", "Taksim'e nasıl giderim", "Taksim'e nasıl gidilir", "Taksim'e giden yolu göster", "Taksim'e yol tarifi", "haritada Taksim'e yol tarifi al", "Taksim'e gitmek istiyorum", "beni Taksim'e nasıl gidebilirim"),
         check("ROUTE hastane", "hastaneye nasıl giderim"),

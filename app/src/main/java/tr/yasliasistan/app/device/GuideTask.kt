@@ -12,6 +12,7 @@ import tr.yasliasistan.app.voice.AssistantVoice
 import tr.yasliasistan.core.action.HandOverReason
 import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.TaskStep
+import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.action.isBlank
 import tr.yasliasistan.core.guide.AppIconSearch.Move
 import tr.yasliasistan.core.guide.FolderPlace
@@ -172,7 +173,10 @@ internal object GuideTask {
     }
 
     /** [setup] runs on the guide's own thread first (it may ask the route over the network). */
-    fun start(context: Context, finalLine: String?, setup: () -> Setup) {
+    fun start(context: Context, finalLine: String?, setup: () -> Setup) = start(context, finalLine, rescan = false, setup)
+
+    /** [rescan]: an icon was not where it had been; the home screen is looked through again first. */
+    private fun start(context: Context, finalLine: String?, rescan: Boolean, setup: () -> Setup) {
         stop()
         PhotoGuideTask.stop() // one guide at a time
         val reader = ScreenActions.reader ?: return AssistantVoice.sayNow("Önce asistanın erişilebilirlik iznini açmanız gerekiyor.")
@@ -192,6 +196,26 @@ internal object GuideTask {
                 active = false
                 return@Thread
             }
+            // Started from our own page (the lessons list): the guide begins on the home screen.
+            if (tr.yasliasistan.app.ui.OwnPages.inFront.value) {
+                ScreenActions.global?.invoke(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+                try {
+                    Thread.sleep(HOME_MS)
+                } catch (_: InterruptedException) {
+                    return@Thread
+                }
+            }
+            // The assistant looks for the icon itself; the user is never sent from folder to folder.
+            val app = s.steps.firstNotNullOfOrNull { (it.planner.plan(ScreenSnapshot.EMPTY) as? tr.yasliasistan.core.action.ScreenAction.OpenApp)?.app }
+            val scan = app != null && !tr.yasliasistan.core.guide.GuideRecipes.isSettings(app.packageName) && (rescan || (!GuideMemory.knowsPlace(app.label) && GuideMemory.mapIsOld()))
+            if (scan && reader.snapshot()?.frontPackage() != app?.packageName) {
+                say(res.getString(R.string.guide_scanning))
+                try {
+                    HomeScan.runAndWait(context)
+                } catch (_: InterruptedException) {
+                    return@Thread // "dur" or another command meanwhile
+                }
+            }
             // G-42 (FG-35): less detail as the same built-in task keeps succeeding.
             val level = s.key?.let { GuideLevelPolicy.levelFor(GuideMemory.guideSuccesses(it)) } ?: GuideLevel.FULL
             val texts = LeveledGuideTexts(ResourceGuideTexts(res), ResourceShortGuideTexts(res), level)
@@ -210,6 +234,7 @@ internal object GuideTask {
                 stepAsker = s.stepAsker,
                 alreadyLine = s.already,
                 onGoal = s.onGoal,
+                bottomBar = { ScreenActions.guide?.bottomBar() ?: 0 },
                 // U-5 (user report "too much talking"): a step is said once and reminded once at most.
                 guard = tr.yasliasistan.core.guide.GuideLoopGuard(maxShows = 2, repeatMs = 40_000L),
             )
@@ -217,12 +242,13 @@ internal object GuideTask {
             val r = Running(s.steps, executor, texts, s.key, s.action)
             running = r
             screen = s.screen
-            run(reader, r, finished, res)
+            run(reader, r, finished, res, onMoved = if (scan) null else { { main.post { start(context, finalLine, rescan = true) { s } } } })
         }, "assistant-guide2").also { it.start() }
     }
 
     fun stop() {
         active = false
+        HomeScan.stop()
         thread?.interrupt()
         thread = null
         taps.clear()
@@ -240,7 +266,7 @@ internal object GuideTask {
         taps.offer(tap)
     }
 
-    private fun run(reader: ScreenReader, r: Running, finished: String, res: Resources) {
+    private fun run(reader: ScreenReader, r: Running, finished: String, res: Resources, onMoved: (() -> Unit)?) {
         val executor = r.executor
         val started = SystemClock.elapsedRealtime()
         // G-42 (FG-36, V-18): help is offered once per step after the idle time.
@@ -289,6 +315,10 @@ internal object GuideTask {
                     }
                     waited = 0
                     executor.onScreen(seen, SystemClock.elapsedRealtime())
+                }
+                if (executor.mapMissed && onMoved != null) {
+                    onMoved()
+                    return
                 }
                 val at = SystemClock.elapsedRealtime()
                 if (tap != null || out.ring != lastRing) idle.activity(at)
@@ -368,7 +398,7 @@ internal object GuideTask {
         return s
     }
 
-    private fun say(text: String) = main.post { AssistantVoice.sayNow(text) }
+    private fun say(text: String) = main.post { AssistantVoice.sayStep(text) }
 
     /** The guide arrow on the screen now (guide thread only). */
     private var lastSwipe: tr.yasliasistan.core.action.Swipe? = null
@@ -381,6 +411,7 @@ internal object GuideTask {
 
     private const val TAG = "Guide"
     private const val POLL_MS = 600L
+    private const val HOME_MS = 900L
     private const val SETTLE_POLL_MS = 300L
 
     /** Reads of a page that is still empty after a tap (about a second). */

@@ -43,14 +43,25 @@ class VoiceSelectorTest {
     }
 
     @Test
-    fun defaultEngineWinsWhenItHasTurkish() {
+    fun googlesNaturalVoiceWinsOverThePhonesOwn() {
         val result = VoiceSelector.choose(
             listOf(
-                probe(google, voices = listOf(voice("tr-google"))),
+                probe(google, voices = listOf(voice("tr-TR-language"), voice("tr-tr-x-ama-local"))),
                 probe(samsung, isDefault = true, voices = listOf(voice("tr-samsung"))),
             ),
         )
-        assertEquals(VoiceStatus.Ready(samsung, "tr-samsung"), result)
+        assertEquals(VoiceStatus.Ready(google, "tr-tr-x-ama-local"), result)
+    }
+
+    @Test
+    fun theChosenVoiceIsKeptWhileItIsThere() {
+        val probes = listOf(
+            probe(google, voices = listOf(voice("tr-tr-x-ama-local"), voice("tr-tr-x-mfm-local"))),
+            probe(samsung, isDefault = true, voices = listOf(voice("tr-samsung"))),
+        )
+        assertEquals(VoiceStatus.Ready(google, "tr-tr-x-mfm-local"), VoiceSelector.choose(probes, "tr-tr-x-mfm-local"))
+        assertEquals(VoiceStatus.Ready(samsung, "tr-samsung"), VoiceSelector.choose(probes, "tr-samsung"))
+        assertEquals(VoiceStatus.Ready(google, "tr-tr-x-ama-local"), VoiceSelector.choose(probes, "gone"))
     }
 
     @Test

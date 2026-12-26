@@ -29,23 +29,56 @@ internal object ScreenTextClassifier {
         ElementRole.SWITCH, ElementRole.CHECKBOX, ElementRole.RADIO, ElementRole.TAB, ElementRole.SLIDER,
     )
 
-    fun parts(e: ScreenElement, lexicon: ScreenUiLexicon): List<ScreenPart> {
+    fun parts(e: ScreenElement, lexicon: ScreenUiLexicon, said: SaidWords? = null): List<ScreenPart> {
         if (e.secret || e.role == ElementRole.PASSWORD_FIELD) return listOf(ScreenPart(ScreenTextClass.SECRET, ""))
         val label = e.label ?: return emptyList()
         if (e.labelSource == LabelSource.HINT) return listOf(ScreenPart(ScreenTextClass.UI, label))
-        if (e.editable || e.textKind == TextKind.USER_INPUT) return listOf(ScreenPart(ScreenTextClass.INPUT, label))
+        if (e.editable || e.textKind == TextKind.USER_INPUT) {
+            // The search words typed for the user: seen as typed, or the model asks to type them again.
+            val own = said != null && said.coversAll(label)
+            return listOf(ScreenPart(if (own) ScreenTextClass.UI else ScreenTextClass.INPUT, label))
+        }
         if (e.textKind == TextKind.UI_LABEL && e.labelSource != LabelSource.CHILD_TEXT &&
-            (e.packageName in lexicon.trustedUiPackages || e.role in TOGGLE_ROLES || lexicon.isUiPhrase(label))
+            (e.packageName in lexicon.trustedUiPackages || e.role in TOGGLE_ROLES || lexicon.isUiPhrase(label, e.packageName) ||
+                    (e.role in BUTTON_ROLES && isButtonText(label) && !PersonalApps.holdsPeople(e.packageName)))
         ) {
             return listOf(ScreenPart(ScreenTextClass.UI, label))
         }
         // Merged row texts ("Wi-Fi, Ev ağı") are judged part by part; other texts as a whole.
         val pieces = if (e.labelSource == LabelSource.CHILD_TEXT) label.split(MERGE_SEPARATOR) else listOf(label)
         return pieces.map { p ->
-            ScreenPart(if (lexicon.isUiPhrase(p, e.packageName)) ScreenTextClass.UI else ScreenTextClass.CONTENT, p)
+            val open = lexicon.isUiPhrase(p, e.packageName) || said?.coversAll(p) == true
+            ScreenPart(if (open) ScreenTextClass.UI else ScreenTextClass.CONTENT, p)
         }
     }
 
+    private val BUTTON_ROLES = setOf(ElementRole.BUTTON, ElementRole.ICON_BUTTON)
+    private const val MAX_BUTTON_WORDS = 4
+    private const val MAX_BUTTON_CHARS = 32
+
+    /** A short caption without numbers, as buttons have ("Abone ol", "Yeni klasör"). */
+    private fun isButtonText(label: String) =
+        label.length <= MAX_BUTTON_CHARS && label.none(Char::isDigit) && label.trim().split(' ').size <= MAX_BUTTON_WORDS
+
     /** Joins masked parts back the way the compressor joined them. */
     fun join(parts: List<String>) = parts.joinToString(MERGE_SEPARATOR)
+}
+
+/**
+ * Apps whose buttons may carry a person's name or words (chat titles are clickable there). Elsewhere a
+ * short button caption outside a list is written by the app's maker, and the model needs it to find its way.
+ */
+internal object PersonalApps {
+    private val PARTS = listOf(
+        "whatsapp", "messag", "mms", "sms", "dialer", "phone", "incall", "contact", "mail", ".gm", "outlook", "instagram", "facebook", "orca", "katana",
+        "telegram", "viber", "signal", "turkcell.bip", "skype", "discord", "twitter", "linkedin", "snapchat", "tiktok", "musically", "threads",
+        "note", "keep", "calendar", "health", "saglik", "enabiz", "gallery", "photos", "reminder", "diary", "journal", "tachyon", "meet", "zoom", "teams",
+        "edevlet", "turkiye.gov", "launcher", "systemui", "dating", "tinder", "family", "life360",
+    )
+
+    /** An unknown app counts as personal. */
+    fun holdsPeople(packageName: String?): Boolean {
+        val p = packageName?.lowercase() ?: return true
+        return PARTS.any { it in p }
+    }
 }

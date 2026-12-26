@@ -19,6 +19,8 @@ internal class PersonIntent(
     val guide: Boolean = false,
     /** Dictated message text (B2); null = only a message was asked for. */
     val text: String? = null,
+    /** "Görüntülü ara". */
+    val video: Boolean = false,
 ) {
 
     enum class Kind { CALL, MESSAGE, PHOTO }
@@ -26,12 +28,13 @@ internal class PersonIntent(
     override fun toString() = "PersonIntent($kind, ${personTokens.size} words, $channel)"
 
     companion object {
-        /** Marker: a call/message the rules do not handle (video call, call through WhatsApp, mixed verbs). */
+        /** Marker: a call/message the rules do not handle (mixed verbs). */
         val UNSUPPORTED = PersonIntent(Kind.CALL, emptyList(), ChannelRequest.ANY)
 
         /** null when the command is neither a call nor a message. */
         fun parse(tokens: List<String>): PersonIntent? {
-            val call = tokens.any(CommandWords::isCallVerb)
+            val video = tokens.any(CommandWords::isVideo)
+            val call = tokens.any(CommandWords::isCallVerb) || (video && tokens.any(CommandWords::isTalk))
             val messageVerb = tokens.any(CommandWords::isMessageVerb)
             val whatsApp = tokens.any(CommandWords::isWhatsApp)
             val messageWord = tokens.any { CommandWords.isMessageNoun(it) || CommandWords.isSms(it) } || whatsApp
@@ -47,7 +50,13 @@ internal class PersonIntent(
                     guide = tokens.any(CommandWords::isGuideWord),
                 )
                 call && message -> UNSUPPORTED
-                call && tokens.any(CommandWords::isAppCallWord) -> UNSUPPORTED
+                // Video calls and "WhatsApp'tan ara" go through WhatsApp.
+                call && tokens.any(CommandWords::isAppCallWord) -> PersonIntent(
+                    Kind.CALL,
+                    personWords(tokens).filterNot { CommandWords.isVideo(it) || CommandWords.isTalk(it) || it == "sesli" || it == "istiyorum" || it == "isterim" },
+                    if (tokens.any(CommandWords::isBusiness)) ChannelRequest.WHATSAPP_BUSINESS else ChannelRequest.WHATSAPP,
+                    video = video,
+                )
                 call -> PersonIntent(Kind.CALL, personWords(tokens), ChannelRequest.ANY)
                 message -> PersonIntent(Kind.MESSAGE, personWords(tokens), channelOf(tokens))
                 else -> null

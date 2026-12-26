@@ -88,8 +88,8 @@ object PhotoGuideScreens {
      * is "<name>, <status>", or `conversation_contact_name`); null when no chat header is shown.
      * Compared in memory only, never stored or logged.
      */
-    fun chatTitle(s: ScreenSnapshot): String? =
-        s.elements.firstOrNull { e -> e.packageName == WHATSAPP && SendButtonLocator.viewEntry(e) in TITLE_IDS && e.label != null }
+    fun chatTitle(s: ScreenSnapshot, pkg: String = WHATSAPP): String? =
+        s.elements.firstOrNull { e -> e.packageName == pkg && SendButtonLocator.viewEntry(e) in TITLE_IDS && e.label != null }
             ?.label?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
 
     /**

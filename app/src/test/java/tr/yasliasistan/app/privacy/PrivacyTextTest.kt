@@ -87,11 +87,11 @@ class PrivacyTextTest {
         val canonical = noticeTexts.toSortedMap().entries.joinToString("\n") { "${it.key}=${it.value}" }
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
         val fingerprint = digest.joinToString("") { "%02x".format(it) }
-        assertEquals("v3:$FINGERPRINT_V3", "v${PrivacyNotice.TEXT_VERSION}:$fingerprint")
+        assertEquals("v4:$FINGERPRINT_V4", "v${PrivacyNotice.TEXT_VERSION}:$fingerprint")
     }
 
     private companion object {
-        // 25.12.2026: two unused home-screen button labels were removed; the notice itself is the same, so still v3.
-        const val FINGERPRINT_V3 = "a14b8ac73ac50608eb89ddf5331581ed2f4a88b8bed4c43f3f4cc3e1cc88063e"
+        // 26.12.2026, v4: steps of finished jobs are kept without asking after each one; every app except banks is open.
+        const val FINGERPRINT_V4 = "7461cf9e75401b2645258d9319a7da22296a95673d494bfa554b803639f5bfaf"
     }
 }

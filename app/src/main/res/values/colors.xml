@@ -9,14 +9,7 @@
     <color name="overlay_paper">#FFFFFFFF</color>
     <color name="overlay_accent">#FF0B3D91</color>
     <color name="overlay_highlight">#FFFFD400</color>
+    <!-- Dim around the marked button -->
+    <color name="overlay_shade">#73000000</color>
 
-    <!-- Conversation panel (B6); dark values in values-night -->
-    <color name="panel_background">#FFFFFFFF</color>
-    <color name="panel_ink">#FF111111</color>
-    <color name="panel_border">#FF5A6475</color>
-    <color name="panel_plain">#FFEAF0FA</color>
-    <color name="panel_accent">#FF0B3D91</color>
-    <color name="panel_on_accent">#FFFFFFFF</color>
-    <color name="panel_stop">#FF111111</color>
-    <color name="panel_on_stop">#FFFFFFFF</color>
 </resources>

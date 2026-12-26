@@ -29,7 +29,7 @@ class ActionSchemaTest {
     fun everyKindHasAUniqueWireName() {
         val names = ActionKind.MODEL_KINDS.map { it.wireName }
         assertEquals(names.size, names.toSet().size)
-        assertEquals(1, ActionSchema.VERSION)
+        assertEquals(2, ActionSchema.VERSION)
     }
 
     @Test
@@ -84,7 +84,7 @@ class ActionSchemaTest {
             action(WireAction("long_press", element = 3)),
             action(WireAction("scroll", element = 1, direction = "left", length = "long")),
             action(WireAction("type", element = 4, text = "ses")),
-            ScreenAction.Back, ScreenAction.Home, ScreenAction.Done,
+            ScreenAction.Back, ScreenAction.Home, ScreenAction.Done, action(WireAction("enter")),
             ScreenAction.OpenApp(settingsApp),
             ScreenAction.Wait(500),
             ScreenAction.HandOver(HandOverReason.SECRET_FIELD),

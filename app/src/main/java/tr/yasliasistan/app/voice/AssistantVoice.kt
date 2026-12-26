@@ -56,13 +56,32 @@ object AssistantVoice {
         rateStore = SpeechRateStore(context)
         captionStore = CaptionSettingsStore(context)
         mutableCaptionsOn.value = captionStore.load()
-        val speaker = QueuedSpeaker(AndroidTtsBackend(context), MainThreadDelay())
+        voicePrefs = context.applicationContext.getSharedPreferences("voice_choice", Context.MODE_PRIVATE)
+        val engine = AndroidTtsBackend(context) { voicePrefs?.getString(VOICE_KEY, null) }
+        backend = engine
+        val speaker = QueuedSpeaker(engine, MainThreadDelay())
         mutableRate.value = rateStore.load()
         speaker.setRate(mutableRate.value)
         speaker.setStatusListener { mutableStatus.value = it }
         captioned = CaptionedSpeaker(speaker, MainThreadDelay(), show = { mutableCaption.value = it })
         queued = speaker
         speaker.start()
+    }
+
+    private var backend: AndroidTtsBackend? = null
+    private var voicePrefs: android.content.SharedPreferences? = null
+    private const val VOICE_KEY = "voice"
+
+    /** Turkish voices to choose from (names the engine gives them; shown as "1. ses", "2. ses"). */
+    val voices: List<String> get() = backend?.voices.orEmpty()
+
+    /** The voice speaking now. */
+    val voice: String? get() = (mutableStatus.value as? VoiceStatus.Ready)?.voiceName
+
+    /** Speaks with [name] from now on. */
+    fun setVoice(name: String) {
+        voicePrefs?.edit()?.putString(VOICE_KEY, name)?.apply()
+        queued?.recheck()
     }
 
     fun setRate(rate: SpeechRate) {
@@ -92,6 +111,28 @@ object AssistantVoice {
     /** Says [text] after whatever is being said (G-22 step narration). Main thread. */
     fun sayNext(text: String) {
         captioned.speak(--lastOwnId, text)
+    }
+
+    private var lastStepId = 0
+
+    /**
+     * A lesson's sentence. It replaces the lesson's own older sentence (that step is over) but never cuts
+     * anything else: the introduction is always heard to its end. Main thread.
+     */
+    fun sayStep(text: String) {
+        if (captioned.saying == lastStepId && lastStepId != 0) captioned.stop()
+        captioned.speak(--lastOwnId, text)
+        lastStepId = lastOwnId
+    }
+
+    /** The sound path is kept awake while a session is open, so no sentence loses its first syllable. */
+    fun keepAwake() {
+        backend?.keepAwake()
+    }
+
+    /** [sayNext], then [onEnded] once this sentence is over. */
+    fun sayNext(text: String, onEnded: () -> Unit) {
+        captioned.speak(--lastOwnId, text, onEnded)
     }
 
     fun stop() = captioned.stop()

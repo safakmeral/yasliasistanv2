@@ -9,12 +9,11 @@ enum class Phase { IDLE, LISTENING, THINKING, WORKING, ASKING, ANSWERING }
  *
  * @property sessionActive an assistant session is running (FG-11: "Dur" must be on screen).
  * @property listening the microphone is open right now (privacy: always visibly indicated).
- * @property typeVisible the "Yazarak söyle" button is offered (FG-04; only while input is expected).
- * @property confirmVisible the large "Evet" / "Hayır" buttons are offered (FG-07; only while a
+ * @property typeVisible the "Yazarak söyle" button is offered (FG-04; with "Yazı desteği", while input is expected).
+ * @property confirmVisible the large "Evet" / "Hayır" buttons are offered (FG-07; with "Yazı desteği", while a
  *   yes/no question is asked; UD-1 Ö-3).
  * @property cloudBusy a request to the cloud proxy is on its way (G-34, NFG-58: visible indicator).
- * @property heard the user's own words of this turn, [said] the assistant's last sentence (B6 panel;
- *   memory only).
+ * @property heard the user's own words of this turn, [said] the assistant's last sentence (memory only).
  */
 data class OverlayState(
     val sessionActive: Boolean = false,
@@ -42,15 +41,8 @@ data class OverlayState(
         else -> BubbleLook.IDLE
     }
 
-    /**
-     * B6: the conversation panel; null while the assistant thinks or works, because it reads and
-     * touches the screen then (a touchable window hides what lies below it).
-     */
-    val panel: PanelContent? get() = when (phase) {
-        Phase.LISTENING, Phase.ASKING, Phase.ANSWERING ->
-            if (phase == Phase.ANSWERING && said.isNullOrBlank()) null else PanelContent(phase, heard, said, confirmVisible, typeVisible)
-        Phase.IDLE, Phase.THINKING, Phase.WORKING -> null
-    }
+    /** The small label at the top is on the screen: a session, a cloud request, or the last answer being said. */
+    val pillVisible: Boolean get() = !idle
 
     /** Transcripts are never printed. */
     override fun toString() = "OverlayState(phase=$phase, session=$sessionActive, listening=$listening)"

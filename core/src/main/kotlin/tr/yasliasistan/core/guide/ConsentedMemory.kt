@@ -99,7 +99,7 @@ class ConsentedMemory(
     companion object {
         const val SEP = "\u001F"
         const val UNUSED_LIMIT_MS = 180L * 24 * 60 * 60 * 1000
-        val PERSONAL_PREFIXES = listOf("route_", "launcher_map", "folder_", "guide_level_")
+        val PERSONAL_PREFIXES = listOf("route_", "launcher_map", "folder_", "guide_level_", "plan_notes")
 
         fun isPersonal(key: String) = PERSONAL_PREFIXES.any { key.startsWith(it) }
     }

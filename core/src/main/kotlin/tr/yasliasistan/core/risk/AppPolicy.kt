@@ -6,10 +6,10 @@ import tr.yasliasistan.core.text.TurkishText
 
 /** What the assistant may do in one app (PLAN G-24; FG-60, FG-78, KD-02). */
 enum class AppVerdict {
-    /** On the allowed list and not a bank/payment app. */
+    /** An ordinary app: everything that is not a bank and was not turned off by the user. */
     ALLOWED,
 
-    /** Not on the allowed list (deny by default). */
+    /** Turned off by the user, or a protected part of the phone (permission windows, password safes). */
     NOT_ALLOWED,
 
     /** Bank or payment app: blocked from the start, even if someone put it on the allowed list. */
@@ -20,9 +20,9 @@ enum class AppVerdict {
  * Bank / payment block (FG-78, KD-02, V-07 "uygulama (banka engelli)"). An app is blocked when its
  * package is a known Turkish bank / payment app, or its package or launcher name contains a bank /
  * payment word ("Bank", "Banka", "Ödeme", "Cüzdan", "Wallet", "Pay" ...). The package list is a best
- * effort; an unknown bank app that slips through is still refused by the allowlist for every screen
- * action (deny by default), but opening it by voice is limited only by these lists (UD-3), so they
- * also cover banks and payment apps whose names carry no bank word (Hayat Finans, Cepteteb, QNB ...).
+ * effort. Every other app is open to the assistant, so these lists are what keeps banks closed: they
+ * also cover banks and payment apps whose names carry no bank word (Hayat Finans, Cepteteb, QNB ...),
+ * and payment screens inside other apps are caught by the risk words ([RiskClassifier]).
  */
 object BankBlock {
     /** Known Turkish bank and payment apps (package names as published on Google Play). */
@@ -56,7 +56,7 @@ object BankBlock {
     /** Whole words (normalized, Turkish letters folded) that mark payment apps. */
     private val PAYMENT_WORDS = setOf(
         "odeme", "odemeler", "cuzdan", "cuzdanim", "wallet", "pay", "paypal", "papara", "param", "tosla",
-        "ininal", "enpara", "iscep", "kredi", "kart", "kartim", "bankacilik", "cepsube", "cepsubesi",
+        "ininal", "enpara", "iscep", "kredi", "bankacilik", "cepsube", "cepsubesi",
         // UD-3: banks and payment / investment apps whose names have no "bank" in them. Voice "aç" may
         // open apps outside the allowed list (launcher), so this name list is what keeps them closed.
         "finans", "katilim", "cepteteb", "fups", "qnb", "bbva", "kuveyt", "albaraka", "hepsipay", "paycell",
@@ -64,10 +64,20 @@ object BankBlock {
         "binance", "borsa", "yatirim",
     )
 
+    /** "Kart" marks a bank app ("Kart Mobil") unless it is a travel or city card ("İstanbul Kart", "Ankarakart"). */
+    private val CARD_WORDS = setOf("kart", "kartim")
+    private val CITY_CARD_WORDS = setOf(
+        "istanbul", "ankara", "izmir", "izmirim", "bursa", "antalya", "adana", "konya", "kayseri", "eskisehir", "kocaeli", "gaziantep",
+        "samsun", "mersin", "kent", "sehir", "ulasim", "otobus", "metro", "akilli", "ogrenci", "kimlik", "hafiza", "oyun", "oyunu",
+    )
+
     fun isBlocked(packageName: String?, label: String? = null): Boolean {
         if (packageName != null && packageName.lowercase() in PACKAGES) return true
-        return words(packageName).any(::isBankWord) || words(label).any(::isBankWord)
+        return isBankText(words(packageName)) || isBankText(words(label))
     }
+
+    private fun isBankText(words: List<String>) =
+        words.any(::isBankWord) || (words.any { it in CARD_WORDS } && words.none { it in CITY_CARD_WORDS })
 
     private fun isBankWord(word: String) = word in PAYMENT_WORDS || BANK_PARTS.any { it in word }
 
@@ -77,23 +87,27 @@ object BankBlock {
 }
 
 /**
- * Apps the assistant may act in (FG-60) with the bank block on top (FG-78, KD-02). The bank block
- * always wins: a bank app on the allowed list is still blocked. Used as the executor's [PackageGate] before
- * every screen action and by the decision layer before opening an app (G-24).
+ * Apps the assistant may act in (FG-60): every app of the phone except
+ * - banks and payment apps ([BankBlock], FG-78, KD-02; always wins, checked on the package and on the
+ *   app's own name, which [labelOf] gives),
+ * - apps the user turned off on the "Uygulamalar" page ([removedNow], asked at every check),
+ * - [isProtected] parts of the phone: permission and install windows, password safes, the launcher.
  *
- * The list defaults to V-14 (Telefon, Mesajlar, WhatsApp, Ayarlar, Galeri, Kamera, Saat, Hava durumu)
- * with the package names of the A15 (One UI), Google and AOSP versions. The list is asked for at every
- * check, so a change on the "İzinli uygulamalar" page counts at once (B5/B6).
+ * Used as the executor's [PackageGate] before every screen action and by the decision layer before
+ * opening an app (G-24). [onlyNow] narrows it to a fixed list (security measurement, tests).
  */
-class AppPolicy(private val allowedNow: () -> Set<String>) : PackageGate {
-
-    constructor(allowed: Set<String> = DEFAULT_ALLOWED) : this({ allowed })
+class AppPolicy(
+    private val labelOf: (String) -> String? = { null },
+    private val removedNow: () -> Set<String> = { emptySet() },
+    private val onlyNow: (() -> Set<String>)? = null,
+) : PackageGate {
 
     fun verdict(packageName: String?, label: String? = null): AppVerdict = when {
         packageName == null -> AppVerdict.NOT_ALLOWED
-        BankBlock.isBlocked(packageName, label) -> AppVerdict.BANK_BLOCKED
-        packageName in allowedNow() -> AppVerdict.ALLOWED
-        else -> AppVerdict.NOT_ALLOWED
+        BankBlock.isBlocked(packageName, label ?: labelOf(packageName)) -> AppVerdict.BANK_BLOCKED
+        onlyNow != null -> if (packageName in onlyNow.invoke()) AppVerdict.ALLOWED else AppVerdict.NOT_ALLOWED
+        isProtected(packageName) || packageName in removedNow() -> AppVerdict.NOT_ALLOWED
+        else -> AppVerdict.ALLOWED
     }
 
     override fun allows(packageName: String): Boolean = verdict(packageName) == AppVerdict.ALLOWED
@@ -102,13 +116,34 @@ class AppPolicy(private val allowedNow: () -> Set<String>) : PackageGate {
         if (verdict(packageName) == AppVerdict.BANK_BLOCKED) RefusalReason.BANK_APP_BLOCKED else RefusalReason.PACKAGE_NOT_ALLOWED
 
     companion object {
+        /** Only the apps in [allowed] (the bank block still wins). */
+        fun only(allowed: Set<String>) = AppPolicy(onlyNow = { allowed })
+
+        /**
+         * Never touched by the assistant, whatever is asked: windows that grant permissions or install
+         * apps, password safes and code generators, the assistant itself, the home screen and the
+         * system's own panels (those have their own fixed recipes).
+         */
+        fun isProtected(packageName: String): Boolean {
+            val p = packageName.lowercase()
+            return p in PROTECTED || PROTECTED_PARTS.any { it in p } || p.endsWith(".home")
+        }
+
+        private val PROTECTED = setOf(
+            "android", "com.android.systemui", "com.android.credentialmanager", "tr.yasliasistan.app",
+            "com.samsung.android.samsungpass", "com.samsung.android.samsungpassautofill", "com.samsung.knox.securefolder",
+            "com.x8bit.bitwarden", "com.agilebits.onepassword", "com.onepassword.android", "com.lastpass.lpandroid", "com.dashlane",
+            "com.google.android.apps.authenticator2", "com.azure.authenticator", "com.authy.authy",
+        )
+        private val PROTECTED_PARTS = listOf("permissioncontroller", "packageinstaller", "launcher", "keepass", "authenticator", "biometrics")
+
         /**
          * Settings and the pages of it that Samsung ships as packages of their own (Cihaz bakımı,
          * Erişilebilirlik). Those have no launcher icon, so a list of installed apps never names them.
          */
         val SETTINGS_PARTS: Set<String> = setOf("com.android.settings", "com.samsung.android.lool", "com.samsung.accessibility")
 
-        /** V-14 default allowed apps. */
+        /** Everyday apps named by the plan (V-14, B5): used where a fixed list is needed (measurements, tests). */
         val DEFAULT_ALLOWED: Set<String> = setOf(
             // Ayarlar
             "com.android.settings",

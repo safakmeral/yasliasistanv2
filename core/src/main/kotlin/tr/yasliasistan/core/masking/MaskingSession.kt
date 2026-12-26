@@ -31,10 +31,13 @@ class MaskingSession(
     private val dict = MaskingDictionary(lexicon)
     internal val table = PlaceholderTable()
     private val screenMasker = ScreenTextMasker(dict, contacts, table)
+    private var said: SaidWords? = null
     private val finalAudit = FinalAudit(dict, contacts)
 
-    fun maskCommand(input: String, source: InputSource): CommandMaskResult {
+    /** [appNames]: installed apps the model is told about anyway; their names in the command stay readable (a contact's name never does). */
+    fun maskCommand(input: String, source: InputSource, appNames: List<String> = emptyList()): CommandMaskResult {
         val ctx = MaskContext(TokenizedText(TokenizedText.preprocess(input)), dict)
+        ctx.knowApps(appNames)
 
         SecretDetector.detect(ctx)?.let { reason ->
             SafeLog.event(TAG, "command blocked: $reason")
@@ -57,6 +60,7 @@ class MaskingSession(
         if (mode == MaskMode.INTENT) IntentModeRule.apply(ctx)
 
         val masked = renderSpans(ctx.text, ctx.accepted, table)
+        said = SaidWords(masked)
         SafeLog.event(TAG, "command masked: mode=$mode ${categoryCounts(ctx.accepted.map { it.category })}")
         return CommandMaskResult.Masked(MaskedText(masked), mode)
     }
@@ -70,11 +74,11 @@ class MaskingSession(
     fun maskScreen(snapshot: ScreenSnapshot, scope: ScreenScope): ScreenMaskResult {
         val hidden = scope.hiddenAppNames.mapTo(HashSet()) { ScreenUiLexicon.key(it) }
         val kept = snapshot.elements.filter { e ->
-            e.packageName != null && e.packageName in scope.allowedPackages &&
+            scope.allows(e.packageName) &&
                 (e.label == null || ScreenUiLexicon.key(e.label) !in hidden)
         }
         val parts = kept.map { e ->
-            ScreenTextClassifier.parts(e, scope.uiLexicon).filterNot { ScreenUiLexicon.key(it.text) in hidden }
+            ScreenTextClassifier.parts(e, scope.uiLexicon, said).filterNot { ScreenUiLexicon.key(it.text) in hidden }
         }
         val labels = when (val r = maskParts(parts)) {
             is PartsResult.Block -> return ScreenMaskResult.Blocked(r.reason)
@@ -87,7 +91,7 @@ class MaskingSession(
                 enabled = e.enabled, unlabeledIcon = e.unlabeledIcon,
             )
         }
-        val active = snapshot.windows.firstOrNull { it.active }?.packageName?.takeIf { it in scope.allowedPackages }
+        val active = snapshot.windows.firstOrNull { it.active }?.packageName?.takeIf(scope::allows)
         SafeLog.event(TAG, "screen masked: elements=${elements.size} dropped=${snapshot.elements.size - kept.size}")
         return ScreenMaskResult.Masked(MaskedScreen(active, elements, snapshot.truncated))
     }
@@ -118,7 +122,7 @@ class MaskingSession(
     /** Masks the classified parts of each element; one text per element (parts joined back). */
     internal fun maskParts(elements: List<List<ScreenPart>>): PartsResult {
         val flat = elements.flatten()
-        val outcomes = screenMasker.maskAll(flat)
+        val outcomes = screenMasker.maskAll(flat, said)
         (outcomes.singleOrNull() as? ScreenTextMasker.Outcome.Block)?.let {
             SafeLog.event(TAG, "screen blocked: ${it.reason}")
             return PartsResult.Block(it.reason)
@@ -135,7 +139,10 @@ class MaskingSession(
     fun unmask(response: String): UnmaskResult = ResponseDecoder.decode(response, table, dict)
 
     /** Ends the task: forgets every real value. */
-    fun clear() = table.clear()
+    fun clear() {
+        table.clear()
+        said = null
+    }
 
     private fun categoryCounts(categories: List<MaskCategory>) =
         categories.groupingBy { it }.eachCount().entries.joinToString(",") { "${it.key}=${it.value}" }

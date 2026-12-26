@@ -48,7 +48,7 @@ class ConfirmButtonsView(context: Context, onAnswer: (yes: Boolean) -> Unit) : L
             contentDescription = context.getString(description)
             minWidth = resources.getDimensionPixelSize(R.dimen.confirm_min_width)
             background = GradientDrawable().apply {
-                cornerRadius = resources.getDimension(R.dimen.stop_corner)
+                cornerRadius = resources.getDimension(R.dimen.type_corner)
                 setColor(context.getColor(fill))
                 setStroke(resources.getDimensionPixelSize(R.dimen.bubble_border), context.getColor(R.color.overlay_ink))
             }

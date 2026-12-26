@@ -47,6 +47,8 @@ sealed interface ContactLookup {
 class ContactFinder(private val access: ContactAccess) {
     fun hasPermission(): Boolean = access.isGranted()
 
+    fun isNameWord(token: String): Boolean = access.isGranted() && access.book().matcher.isNameWord(token)
+
     fun find(spoken: String): ContactLookup =
         if (!access.isGranted()) ContactLookup.NoPermission else ContactLookup.Matched(access.book().matcher.match(spoken))
 }

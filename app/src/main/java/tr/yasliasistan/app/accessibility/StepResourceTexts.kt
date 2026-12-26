@@ -28,6 +28,7 @@ class StepResourceTexts(private val context: Context) : StepTexts {
         },
     )
 
+    override fun entered() = text(R.string.step_entered)
     override fun wentBack() = text(R.string.step_went_back)
     override fun wentHome() = text(R.string.step_went_home)
     override fun opened(appName: String): String = context.getString(R.string.step_opened, appName)

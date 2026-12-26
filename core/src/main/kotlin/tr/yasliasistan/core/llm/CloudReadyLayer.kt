@@ -15,6 +15,8 @@ import tr.yasliasistan.core.decision.DecisionLayer
 class CloudReadyLayer(
     private val client: CloudClient,
     private val layer: DecisionLayer,
+    /** Jobs the phone can do without the cloud; asked first when the cloud may not be used. */
+    private val local: ((Command) -> Decision?)? = null,
     /** B5: the question that opens the consent page; null = nothing is offered. */
     private val offerConsent: (() -> Decision?)? = null,
 ) : DecisionLayer {
@@ -24,6 +26,7 @@ class CloudReadyLayer(
     override fun decide(command: Command): Decision? {
         val state = client.precheck()
         if (state !in NOT_READY) return layer.decide(command)
+        local?.invoke(command)?.let { return it }
         if (state != CloudFailure.NO_CONSENT || offered) return null
         return offerConsent?.invoke()?.also { offered = true }
     }

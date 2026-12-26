@@ -32,6 +32,35 @@ object WakePhrase {
         return false
     }
 
+    /**
+     * The words after a call at the start of [text] ("hey yardımcı feneri aç" gives "feneri aç"), an empty
+     * text when only the call was said, null when it does not start with one.
+     */
+    fun after(text: String): String? {
+        var rest = text.trim()
+        var called = false
+        while (true) {
+            val next = withoutCall(rest) ?: break
+            called = true
+            rest = next
+        }
+        return rest.takeIf { called }
+    }
+
+    private fun withoutCall(text: String): String? {
+        val raw = text.split(Regex("\\s+")).filter { TurkishText.tokens(it).isNotEmpty() }
+        if (raw.isEmpty()) return null
+        val words = raw.map { TurkishText.tokens(it).joinToString("") }
+        if (words.size <= 2 && heardIn(text)) return ""
+        val used = when {
+            CALLS.any { it.length >= 2 && words[0].startsWith(it) && isName(words[0].removePrefix(it)) } -> 1
+            words[0] in CALLS && isName(words[1]) -> 2
+            else -> return null
+        }
+        if (words[used].startsWith("ol")) return null // "yardımcı ol" is a wish
+        return raw.drop(used).joinToString(" ")
+    }
+
     private fun isName(word: String): Boolean =
         word.length in NAME.length - 1..NAME.length + 2 && word.take(2) == NAME.take(2) && distance(word, NAME) <= MAX_ERRORS
 

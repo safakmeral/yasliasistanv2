@@ -1,16 +1,15 @@
 package tr.yasliasistan.core.risk
 
-/** The user's changes to the default list of allowed apps (B6, "İzinli uygulamalar"). */
-data class AllowedAppChoices(val added: Set<String> = emptySet(), val removed: Set<String> = emptySet()) {
+/** The apps the user turned off for the assistant (every other app except banks is on). */
+data class AllowedAppChoices(val removed: Set<String> = emptySet()) {
 
-    fun allowed(defaults: Set<String> = AppPolicy.DEFAULT_ALLOWED): Set<String> = defaults + added - removed
+    fun isOn(packageName: String): Boolean = packageName !in removed
 
-    /** Bank apps cannot be turned on; Settings cannot be turned off (most jobs go through it). */
+    /** Settings cannot be turned off (most jobs go through it); a bank is never on, whatever is stored ([AppPolicy]). */
     fun with(packageName: String, on: Boolean): AllowedAppChoices = when {
-        on && BankBlock.isBlocked(packageName) -> this
-        !on && packageName == ALWAYS_ON -> this
-        on -> copy(added = added + packageName, removed = removed - packageName)
-        else -> copy(added = added - packageName, removed = removed + packageName)
+        on -> copy(removed = removed - packageName)
+        packageName == ALWAYS_ON -> this
+        else -> copy(removed = removed + packageName)
     }
 
     companion object {

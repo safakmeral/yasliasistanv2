@@ -27,10 +27,19 @@ class OfflineOnlyGuardTest {
 
     @Test
     fun audioIsNeverRecordedToFiles() {
-        val fileOutputs = Regex("""EXTRA_AUDIO_SOURCE|EXTRA_SEGMENTED_SESSION|MediaRecorder|FileOutputStream|openFileOutput""")
+        val fileOutputs = Regex("""EXTRA_SEGMENTED_SESSION|MediaRecorder|FileOutputStream|openFileOutput""")
         // G-15: ModelDownloader writes the downloaded Whisper MODEL file (never audio); it has no
         // access to the microphone or to audio buffers. Any other file writer here fails the test.
         val allowedModelWriters = listOf("ModelDownloader.kt")
         assertEquals(emptyList<String>(), filesContaining(fileOutputs) - allowedModelWriters)
+    }
+
+    /** Our sound is handed over in one place only, through a pipe, to the on-device recognizer. */
+    @Test
+    fun soundGoesOnlyToTheOnDeviceRecognizer() {
+        assertEquals(listOf("PipedListening.kt"), filesContaining(Regex("EXTRA_AUDIO_SOURCE")))
+        val text = sources.single { it.name == "PipedListening.kt" }.readText()
+        assertTrue("createOnDeviceSpeechRecognizer(" in text && "createPipe()" in text)
+        assertTrue(!Regex("""\bFile\(|openFile|Socket|URL\(""").containsMatchIn(text))
     }
 }

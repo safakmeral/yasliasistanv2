@@ -66,6 +66,7 @@ class ScreenActionRunner internal constructor(
         narrator = narrator,
         metrics = metrics,
         confirmer = confirmer ?: StepConfirmer.DENY,
+        pause = ::sleep,
     )
 
     /**
@@ -182,6 +183,12 @@ class ScreenActionRunner internal constructor(
         launch(debug = true, work = { work(probe, source) }, crashed = { "crashed" }, describe = { "probe finished" }, onDone = onDone)
     }
 
+    /** Looks through the launcher ([tr.yasliasistan.app.device.HomeScan]): only pages, folders and the app list are opened. */
+    internal fun runScan(work: (AndroidActionPerformer, () -> tr.yasliasistan.core.screen.ScreenSnapshot?) -> Int, onDone: (Int) -> Unit) {
+        val hands = AndroidActionPerformer(service, TouchIndicator.NONE)
+        launch(debug = false, work = { work(hands, reader::snapshot) }, crashed = { -1 }, describe = { "scan finished" }, onDone = onDone)
+    }
+
     /** "Baştan anlat" (FG-12): the finished steps are said again from the first one. */
     fun retell() = tasks.retell()
 
@@ -244,6 +251,10 @@ object ScreenActions {
     /** System moves (home, back, notifications, screenshot) of the running service; null while it is off (B2). */
     @Volatile
     var global: ((Int) -> Boolean)? = null
+
+    /** The app plays on in a small floating window: opened anew it would stay in there, so it is brought back to full size first. */
+    @Volatile
+    var floating: ((String) -> Boolean)? = null
         internal set
 
     /** Screen reader of the running service, for the "Ben yapayım" guide (reads only while a task or guide runs). */
@@ -258,7 +269,10 @@ object ScreenActions {
 }
 
 /**
- * The app gate of "Sen yap" (G-24): V-14 allowed apps with the bank / payment block on top
- * (FG-60, FG-78, KD-02). Everything else is refused by default; G-48 family settings will pass their list.
+ * The app gate of "Sen yap": every app except banks, protected system windows and the apps the user
+ * turned off (FG-60, FG-78, KD-02). A bank is recognized by its package and by its own name.
  */
-internal val AssistantAppPolicy = AppPolicy { tr.yasliasistan.app.apps.AllowedApps.current.value }
+internal val AssistantAppPolicy = AppPolicy(
+    labelOf = tr.yasliasistan.app.apps.AllowedApps::labelOf,
+    removedNow = { tr.yasliasistan.app.apps.AllowedApps.removed.value },
+)

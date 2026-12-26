@@ -42,11 +42,13 @@ object IconWords {
         val iconLike = e.unlabeledIcon || e.role == ElementRole.ICON_BUTTON || e.role == ElementRole.IMAGE ||
             (e.labelSource == LabelSource.DESCRIPTION && (e.label?.length ?: 0) <= MAX_ICON_LABEL)
         if (!iconLike) return null
+        // Twice as wide as high with a name: words are written on it ("Kaydet", id menu_done), whatever its id says.
+        if (e.label != null && e.bounds.width >= 2 * e.bounds.height) return null
         val keys = buildList {
             e.label?.let { add(TurkishText.normalize(it)) }
             SendButtonLocator.viewEntry(e)?.let { add(it.lowercase().replace('_', ' ')) }
         }
-        return SHAPES.firstOrNull { (words, _) -> keys.any { k -> words.any { w -> k == w || k.startsWith("$w ") } } }?.second
+        return SHAPES.firstOrNull { (words, _) -> keys.any { k -> words.any { w -> k == w || (w != "menu" && k.startsWith("$w ")) } } }?.second
     }
 
     /** "sağ üstteki", "sol alttaki", "ortadaki": thirds of the screen. */

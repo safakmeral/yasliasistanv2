@@ -84,8 +84,8 @@ interface ClarifyPhrases : ContactPhrases {
     /** "Sesi açıyorum." / "Sesi kısıyorum." / "Ses ayarını gösteriyorum." */
     fun volumeAnnouncement(up: Boolean?): String
 
-    /** "Ekran ayarlarını açıyorum. Parlaklığı oradaki çubukla ayarlayabilirsiniz." */
-    fun brightnessAnnouncement(): String
+    /** "Ekranı parlaklaştırıyorum." / "Ekranı karartıyorum." / "... Parlaklığı oradaki çubukla ayarlayabilirsiniz." */
+    fun brightnessAnnouncement(up: Boolean?): String
 
     /** "Ekran ayarlarını açıyorum. Yazı boyutunu "Yazı tipi boyutu" bölümünden değiştirebilirsiniz." */
     fun textSizeAnnouncement(): String

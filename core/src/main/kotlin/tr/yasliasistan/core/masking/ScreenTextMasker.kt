@@ -23,7 +23,7 @@ internal class ScreenTextMasker(
      * Checks every part for a verification code or secret first (§5.9: one hit stops the whole
      * screen), then masks. Nothing is written to the table when the screen is blocked.
      */
-    fun maskAll(parts: List<ScreenPart>): List<Outcome> {
+    fun maskAll(parts: List<ScreenPart>, said: SaidWords? = null): List<Outcome> {
         val contexts = parts.map { if (it.cls == ScreenTextClass.SECRET) null else context(it.text) }
         contexts.forEach { ctx -> ctx?.let { SecretDetector.detect(it) }?.let { return listOf(Outcome.Block(it)) } }
         return parts.mapIndexed { i, part ->
@@ -32,7 +32,7 @@ internal class ScreenTextMasker(
                 ctx == null -> Outcome.Text("", emptyList())
                 ctx.tokens.isEmpty() -> Outcome.Text("", emptyList())
                 part.cls == ScreenTextClass.UI -> maskUi(ctx)
-                else -> maskWhole(ctx, keepStatus = part.cls == ScreenTextClass.CONTENT)
+                else -> withSaidWords(maskWhole(ctx, keepStatus = part.cls == ScreenTextClass.CONTENT), ctx, said)
             }
         }
     }
@@ -58,6 +58,19 @@ internal class ScreenTextMasker(
         if (keepStatus && isHarmless(ctx.text)) return Outcome.Text(ctx.text, emptyList())
         val all = Span(0, ctx.text.length, MaskCategory.METIN, ctx.text, TurkishFold.lower(ctx.text))
         return Outcome.Text(render(ctx, listOf(all)), listOf(MaskCategory.METIN))
+    }
+
+    /**
+     * A hidden text that holds words the user said names them next to its placeholder ("[METIN_3] (Müslüm
+     * Gürses)"), so the model can pick the right row of a list; the rest of the text stays hidden.
+     */
+    private fun withSaidWords(masked: Outcome, ctx: MaskContext, said: SaidWords?): Outcome {
+        if (said == null || said.isEmpty || masked !is Outcome.Text || masked.categories != listOf(MaskCategory.METIN)) return masked
+        // A person's name, number or special term in the text is never picked out, even when it was said.
+        val covered = StructuralDetector.detect(ctx) + AddressDetector.detect(ctx) + ContactDetector.detect(ctx, contacts) + SensitiveTermDetector.detect(ctx)
+        val open = StringBuilder(ctx.text).also { sb -> covered.forEach { s -> for (i in s.start until minOf(s.end, sb.length)) sb.setCharAt(i, ' ') } }
+        val shown = said.within(open.toString())
+        return if (shown.isEmpty()) masked else masked.copy(value = "${masked.value} (${shown.joinToString(" ")})")
     }
 
     /** The single accepted span that covers every word of the text, if there is one. */

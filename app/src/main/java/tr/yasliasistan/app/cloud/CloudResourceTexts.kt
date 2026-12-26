@@ -20,6 +20,7 @@ class CloudResourceTexts(private val context: Context) : LlmPhrases {
     override fun planDeclined() = s(R.string.cloud_plan_declined)
     override fun confirmPlan(readback: String): String = context.getString(R.string.cloud_confirm_plan, readback)
     override fun planDone() = s(R.string.cloud_plan_done)
+    override fun knownJob() = s(R.string.cloud_known_job)
     override fun planStopped() = s(R.string.cloud_plan_stopped)
     override fun planBudgetExceeded() = s(R.string.cloud_plan_budget)
     override fun planStuck(after: String?): String =

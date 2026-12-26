@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Test
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.cloud.CloudClient
@@ -154,6 +155,15 @@ class LanguageModelLayerTest {
         assertTrue(second, "Yeni soru sorma" in second)
         assertTrue(second, "Kime yazayım?" in second && "[KISI_1]" in second)
         assertFalse(second, "Ayşe" in second)
+    }
+
+    @Test
+    fun askingWhatToDoIsAnsweredByACommandOfItsOwn() {
+        for (q in listOf("Size nasıl yardımcı olabilirim?", "Ne yapmamı istersiniz?")) {
+            val question = """{"geri_okuma":"","netlestirme_sorusu":"$q","yapamam":null,"guven":"dusuk","adimlar":[]}"""
+            val ask = layer(result(question)).decide(Command("akşam geliyorum")) as Decision.Ask
+            assertNull(ask.pending.answer(Command("feneri aç")))
+        }
     }
 
     @Test

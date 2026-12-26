@@ -48,6 +48,24 @@ object EchoCheck {
         }
     }
 
+    /** Words that may cut the assistant short by themselves; anything else waits for the end of the sentence. */
+    private val cutWords = setOf("dur", "durdur", "durun", "sus", "yeter", "vazgec", "vazgectim", "iptal", "hayir", "evet", "kes")
+
+    /**
+     * Live text over our own voice on the loudspeaker: is it surely the user? A misheard piece of our own
+     * sentence must never make the assistant interrupt itself, so only clear answer and stop words count.
+     */
+    fun isSurelyUser(heard: String, spoken: String): Boolean {
+        val reference = TurkishText.tokens(spoken)
+        return TurkishText.tokens(heard).any { word -> word in cutWords && reference.none { sameWord(word, it) || it.startsWith(word) || it.endsWith(word) } }
+    }
+
+    /** "dur" said over a sentence: leftovers of our own voice may stand before it. */
+    fun endsWithStop(heard: String, spoken: String): Boolean {
+        val last = TurkishText.tokens(heard).lastOrNull() ?: return false
+        return VoiceCommands.match(last) == VoiceCommand.STOP && last in cutWords && isSurelyUser(last, spoken)
+    }
+
     /**
      * Final transcript of a turn that ran while the assistant spoke: returns the user's part (a leading
      * echoed run removed), or null when the text is only echo and must not reach the dialog.

@@ -7,6 +7,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,10 @@ data class WizardState(
     val cloudConsent: ConsentStatus,
     val cloudDecidedAt: Long?,
     val cloudReady: Boolean,
+    val batteryFree: Boolean,
+    val wakeOn: Boolean,
+    val memoryConsent: ConsentStatus,
+    val memoryDecidedAt: Long?,
 )
 
 class WizardActions(
@@ -40,6 +46,9 @@ class WizardActions(
     val startAccessibility: () -> Unit,
     val askContacts: () -> Unit,
     val decideCloud: (Boolean) -> Unit,
+    val decideMemory: (Boolean) -> Unit,
+    val askBattery: () -> Unit,
+    val scanHome: () -> Unit,
     val openPrivacyDetails: () -> Unit,
     val openCloudSetup: () -> Unit,
     val speak: () -> Unit,
@@ -67,7 +76,11 @@ fun WizardScreen(state: WizardState, actions: WizardActions) {
                 WizardPage.WELCOME -> Welcome(actions)
                 WizardPage.MICROPHONE -> Microphone(state, actions)
                 WizardPage.ACCESSIBILITY -> Accessibility(state, actions)
+                WizardPage.BATTERY -> Battery(state, actions)
+                WizardPage.WAKE -> Wake(state, actions)
+                WizardPage.HOME_SCAN -> Scan(state, actions)
                 WizardPage.VOICE -> Voice(actions)
+                WizardPage.MEMORY -> Memory(state, actions)
                 WizardPage.CONTACTS -> Contacts(state, actions)
                 WizardPage.INTERNET -> Internet(state, actions)
                 WizardPage.TRY -> Try(state, actions)
@@ -120,11 +133,63 @@ private fun Accessibility(state: WizardState, actions: WizardActions) {
     Head(R.drawable.ic_access, R.string.wizard_a11y_title, R.string.wizard_a11y_body)
     if (state.accessibilityOn) {
         NoticeCard(Notice.GOOD, stringResource(R.string.wizard_a11y_ok))
-        BodyText(stringResource(R.string.wizard_battery_hint))
     } else {
         PrimaryButton(stringResource(R.string.wizard_a11y_button), onClick = actions.startAccessibility)
     }
     Onward(state.accessibilityOn, actions.next)
+}
+
+@Composable
+private fun Battery(state: WizardState, actions: WizardActions) {
+    Head(R.drawable.ic_battery, R.string.wizard_battery_title, R.string.wizard_battery_body)
+    if (state.batteryFree) {
+        NoticeCard(Notice.GOOD, stringResource(R.string.wizard_battery_ok))
+    } else {
+        PrimaryButton(stringResource(R.string.wizard_battery_button), onClick = actions.askBattery)
+        // Xiaomi, Oppo and others have a second switch of their own.
+        BodyText(stringResource(tr.yasliasistan.app.setup.BatteryMenu.of(android.os.Build.MANUFACTURER).steps))
+    }
+    Onward(state.batteryFree, actions.next)
+}
+
+@Composable
+private fun Wake(state: WizardState, actions: WizardActions) {
+    IconBadge(R.drawable.ic_mic, size = 88)
+    PageTitle(stringResource(R.string.wizard_wake_title))
+    WakeSection()
+    Onward(state.wakeOn, actions.next)
+}
+
+@Composable
+private fun Scan(state: WizardState, actions: WizardActions) {
+    Head(R.drawable.ic_apps, R.string.wizard_scan_title, R.string.wizard_scan_body)
+    val scan by tr.yasliasistan.app.device.HomeScan.state.collectAsState()
+    val known = (scan as? tr.yasliasistan.app.device.HomeScan.State.Finished)?.apps
+    when {
+        !state.accessibilityOn -> NoticeCard(Notice.ATTENTION, stringResource(R.string.home_service_off)) {
+            PrimaryButton(stringResource(R.string.wizard_a11y_button), onClick = actions.startAccessibility)
+        }
+        known != null -> NoticeCard(Notice.GOOD, stringResource(R.string.wizard_scan_ok, known))
+        else -> {
+            if (scan == tr.yasliasistan.app.device.HomeScan.State.Failed) BodyText(stringResource(R.string.wizard_scan_failed))
+            PrimaryButton(stringResource(R.string.wizard_scan_button), onClick = actions.scanHome)
+        }
+    }
+    Onward(known != null, actions.next)
+}
+
+@Composable
+private fun Memory(state: WizardState, actions: WizardActions) {
+    IconBadge(R.drawable.ic_book, size = 88)
+    PageTitle(stringResource(R.string.wizard_memory_title))
+    ConsentCard(
+        purpose = ConsentPurpose.RECIPE_MEMORY,
+        status = state.memoryConsent,
+        decidedAt = state.memoryDecidedAt,
+        onAccept = { actions.decideMemory(true) },
+        onRefuse = { actions.decideMemory(false) },
+    )
+    Onward(state.memoryConsent == ConsentStatus.GRANTED || state.memoryConsent == ConsentStatus.REFUSED, actions.next)
 }
 
 @Composable

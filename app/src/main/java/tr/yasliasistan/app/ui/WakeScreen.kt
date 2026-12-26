@@ -31,6 +31,21 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 @Composable
 fun WakeScreen(onBack: () -> Unit) {
+    ScreenColumn {
+        PageTitle(stringResource(R.string.wake_title))
+        WakeSection()
+        val bubble by tr.yasliasistan.app.overlay.BubbleSettings.on.collectAsState()
+        BodyText(stringResource(R.string.bubble_setting_hint))
+        SecondaryButton(stringResource(if (bubble) R.string.bubble_setting_off else R.string.bubble_setting_on)) {
+            tr.yasliasistan.app.overlay.BubbleSettings.set(!bubble)
+        }
+        SecondaryButton(stringResource(R.string.page_back), onClick = onBack)
+    }
+}
+
+/** The same choice in the first setup and in the settings. */
+@Composable
+fun WakeSection() {
     val context = LocalContext.current
     val on by WakeSettings.on.collectAsState()
     val scope = rememberCoroutineScope()
@@ -56,39 +71,35 @@ fun WakeScreen(onBack: () -> Unit) {
     }
 
     val texts = listOf(R.string.wake_title, R.string.wake_body, R.string.wake_mic, R.string.wake_limits)
-    ScreenColumn {
-        PageTitle(stringResource(R.string.wake_title))
-        texts.drop(1).forEach { BodyText(stringResource(it)) }
-        ReadAloudButton(texts)
-        val state = download
-        when {
-            ready -> {
-                if (on) {
-                    NoticeCard(Notice.GOOD, stringResource(R.string.wake_on))
-                    PrimaryButton(stringResource(R.string.wake_turn_off)) { WakeSettings.set(false) }
-                } else {
-                    PrimaryButton(stringResource(R.string.wake_turn_on), R.drawable.ic_mic) { WakeSettings.set(true) }
-                }
-            }
-            state is ModelDownloadUi.Running -> {
-                BodyText(stringResource(R.string.voice_model_downloading, state.percent))
-                SecondaryButton(stringResource(R.string.voice_model_cancel)) { stop.set(true) }
-            }
-            else -> {
-                (state as? ModelDownloadUi.Ended)?.let { ended ->
-                    when (ended.result) {
-                        DownloadResult.NETWORK -> R.string.voice_model_failed_network
-                        DownloadResult.CHECKSUM -> R.string.voice_model_failed_checksum
-                        DownloadResult.NO_SPACE -> R.string.voice_model_failed_space
-                        DownloadResult.DONE, DownloadResult.CANCELLED -> null
-                    }?.let { BodyText(stringResource(it)) }
-                }
-                BodyText(stringResource(R.string.wake_model_needed))
-                val metered = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
-                BodyText(stringResource(if (metered) R.string.voice_model_mobile_data else R.string.voice_model_wifi_advice))
-                PrimaryButton(stringResource(R.string.voice_model_download, WakeListener.MODEL.megabytes), onClick = ::fetch)
+    texts.drop(1).forEach { BodyText(stringResource(it)) }
+    ReadAloudButton(texts)
+    val state = download
+    when {
+        ready -> {
+            if (on) {
+                NoticeCard(Notice.GOOD, stringResource(R.string.wake_on))
+                PrimaryButton(stringResource(R.string.wake_turn_off)) { WakeSettings.set(false) }
+            } else {
+                PrimaryButton(stringResource(R.string.wake_turn_on), R.drawable.ic_mic) { WakeSettings.set(true) }
             }
         }
-        SecondaryButton(stringResource(R.string.page_back), onClick = onBack)
+        state is ModelDownloadUi.Running -> {
+            BodyText(stringResource(R.string.voice_model_downloading, state.percent))
+            SecondaryButton(stringResource(R.string.voice_model_cancel)) { stop.set(true) }
+        }
+        else -> {
+            (state as? ModelDownloadUi.Ended)?.let { ended ->
+                when (ended.result) {
+                    DownloadResult.NETWORK -> R.string.voice_model_failed_network
+                    DownloadResult.CHECKSUM -> R.string.voice_model_failed_checksum
+                    DownloadResult.NO_SPACE -> R.string.voice_model_failed_space
+                    DownloadResult.DONE, DownloadResult.CANCELLED -> null
+                }?.let { BodyText(stringResource(it)) }
+            }
+            BodyText(stringResource(R.string.wake_model_needed))
+            val metered = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
+            BodyText(stringResource(if (metered) R.string.voice_model_mobile_data else R.string.voice_model_wifi_advice))
+            PrimaryButton(stringResource(R.string.voice_model_download, WakeListener.MODEL.megabytes), onClick = ::fetch)
+        }
     }
 }

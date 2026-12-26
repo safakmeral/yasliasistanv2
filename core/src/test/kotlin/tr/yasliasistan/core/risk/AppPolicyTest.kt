@@ -44,20 +44,24 @@ class AppPolicyTest {
     }
 
     @Test
-    fun appsOutsideTheListAndUnknownWindowsAreRefused() {
-        // Final plan B5: maps, YouTube, Chrome ... are allowed by default now; a game or a shop is not.
-        assertEquals(AppVerdict.ALLOWED, policy.verdict("com.google.android.apps.maps"))
-        assertEquals(AppVerdict.NOT_ALLOWED, policy.verdict("com.example.shop"))
-        assertEquals(AppVerdict.NOT_ALLOWED, policy.verdict("com.example.game"))
+    fun everyOtherAppIsOpenButProtectedPartsAndRemovedAppsAreNot() {
+        for (pkg in listOf("com.google.android.apps.maps", "com.example.shop", "com.belbim.istanbulkart")) assertTrue(pkg, policy.allows(pkg))
+        for (pkg in listOf(
+            "com.google.android.permissioncontroller", "com.google.android.packageinstaller", "com.android.systemui",
+            "com.x8bit.bitwarden", "com.google.android.apps.authenticator2", "com.sec.android.app.launcher", "tr.yasliasistan.app",
+        )) {
+            assertEquals(pkg, AppVerdict.NOT_ALLOWED, policy.verdict(pkg))
+        }
+        assertEquals(AppVerdict.NOT_ALLOWED, AppPolicy(removedNow = { setOf("com.example.game") }).verdict("com.example.game"))
+        // A bank is known by its own name too, even with an unknown package.
+        assertEquals(AppVerdict.BANK_BLOCKED, AppPolicy(labelOf = { "Hayat Finans" }).verdict("com.example.hf"))
         assertEquals(AppVerdict.NOT_ALLOWED, policy.verdict(null))
-        assertFalse(policy.allows("com.example.game"))
-        assertEquals(RefusalReason.PACKAGE_NOT_ALLOWED, policy.refusalFor("com.example.game"))
         assertEquals(RefusalReason.PACKAGE_NOT_ALLOWED, policy.refusalFor(null))
     }
 
     @Test
     fun familyListReplacesTheDefault() {
-        val own = AppPolicy(setOf("com.google.android.apps.maps"))
+        val own = AppPolicy.only(setOf("com.google.android.apps.maps"))
         assertTrue(own.allows("com.google.android.apps.maps"))
         assertFalse(own.allows("com.android.settings"))
     }
@@ -66,7 +70,7 @@ class AppPolicyTest {
 
     @Test
     fun everyKnownBankPackageIsBlockedEvenWhenAllowed() {
-        val careless = AppPolicy(AppPolicy.DEFAULT_ALLOWED + BankBlock.PACKAGES)
+        val careless = AppPolicy.only(AppPolicy.DEFAULT_ALLOWED + BankBlock.PACKAGES)
         for (pkg in BankBlock.PACKAGES) {
             assertEquals(pkg, AppVerdict.BANK_BLOCKED, careless.verdict(pkg))
             assertFalse(pkg, careless.allows(pkg))
@@ -118,8 +122,8 @@ class AppPolicyTest {
     private val performer = RecordingPerformer()
     private val time = FakeTime()
 
-    private fun executor(screen: ScriptedScreen) =
-        ActionExecutor(screen = screen, performer = performer, gate = policy, pause = time, clock = { time.now })
+    private fun executor(screen: ScriptedScreen, gate: AppPolicy = policy) =
+        ActionExecutor(screen = screen, performer = performer, gate = gate, pause = time, clock = { time.now })
 
     @Test
     fun noActionIsProducedInABankApp() {
@@ -144,13 +148,14 @@ class AppPolicyTest {
     }
 
     @Test
-    fun noActionIsProducedInAnAppOutsideTheList() {
+    fun noActionIsProducedInAnAppTheUserTurnedOff() {
+        val policy = AppPolicy(removedNow = { setOf("com.example.game") })
         val other = "com.example.game"
         val button = ActionFixtures.el(1, "Başla", Bounds(0, 300, 1080, 420), pkg = other)
         val screen = ActionFixtures.screen(button, pkg = other)
-        val tap = executor(ScriptedScreen(screen)).execute(ScreenAction.Tap(ElementRef.of(button)))
+        val tap = executor(ScriptedScreen(screen), policy).execute(ScreenAction.Tap(ElementRef.of(button)))
         assertEquals(RefusalReason.PACKAGE_NOT_ALLOWED, tap.refusal)
-        val open = executor(ScriptedScreen(ActionFixtures.home)).execute(ScreenAction.OpenApp(InstalledApp("Oyun", other, "M")))
+        val open = executor(ScriptedScreen(ActionFixtures.home), policy).execute(ScreenAction.OpenApp(InstalledApp("Oyun", other, "M")))
         assertEquals(RefusalReason.PACKAGE_NOT_ALLOWED, open.refusal)
         assertTrue(performer.calls.isEmpty())
     }

@@ -169,11 +169,27 @@ class VoiceCommandSessionTest {
     }
 
     @Test
-    fun afterTheAnswerTheNextCommandNeedsNoTap() {
+    fun afterAFinishedJobItListensUntilItClosesItself() {
         val q = Quiet()
         q.session.onBubbleTapped()
         say("feneri aç")
         q.running!!(DeviceResult.Done("Fener yanıyor."))
+        assertEquals("Fener yanıyor.", speaker.said.last())
+        speaker.finishAll()
+        // Changed on purpose (user test 26.12.2026): "Dinliyorum" stays until the waiting time is over.
+        assertEquals("open for the next command", 2, engine.starts)
+        assertEquals(tr.yasliasistan.app.overlay.Phase.LISTENING, ports.last.phase)
+        timers.fire(8_000)
+        assertFalse(ports.last.sessionActive)
+        assertEquals("Fener yanıyor.", speaker.said.last())
+    }
+
+    @Test
+    fun afterAFailedJobTheNextCommandNeedsNoCall() {
+        val q = Quiet()
+        q.session.onBubbleTapped()
+        say("feneri aç")
+        q.running!!(DeviceResult.Failed("Feneri açamadım."))
         assertEquals("closed while speaking", 1, engine.starts)
         speaker.finishAll()
         assertEquals("open again", 2, engine.starts)

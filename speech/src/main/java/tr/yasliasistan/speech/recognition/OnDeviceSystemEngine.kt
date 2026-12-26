@@ -41,7 +41,24 @@ class OnDeviceSystemEngine(context: Context) : SpeechEngine, LanguagePackInstall
         }
     }
 
+    private val piped: PipedListening? by lazy {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else PipedListening(appContext, handler, scheduler, ::recognizerIntent)
+    }
+
+    /** We record; the recognizer only gets the sound ([PipedListening]). */
+    val ownMicrophone: Boolean get() = piped?.refused == false
+
     override fun startListening(listener: SpeechListener, config: ListenConfig) {
+        val own = piped?.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !it.refused }
+        if (own != null) own.start(listener, config) else listen(listener, config, mayRetry = true)
+    }
+
+    /**
+     * Device finding: a turn opened right after the last one was cancelled fails at once with "client" or
+     * "busy" (the service is still closing). Before the microphone ever opened that is not the user's problem:
+     * a new recognizer tries once more.
+     */
+    private fun listen(listener: SpeechListener, config: ListenConfig, mayRetry: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             listener.onOutcome(SpeechOutcome.Failed(FailureReason.ENGINE_UNAVAILABLE))
             return
@@ -50,6 +67,8 @@ class OnDeviceSystemEngine(context: Context) : SpeechEngine, LanguagePackInstall
         val rec = recognizer ?: SpeechRecognizer.createOnDeviceSpeechRecognizer(appContext)
             .also { recognizer = it }
         val startedAt = SystemClock.elapsedRealtime()
+        var opened = false
+        lateinit var self: RecognitionTurn
         val newTurn = RecognitionTurn(
             config = config,
             scheduler = scheduler,
@@ -59,31 +78,51 @@ class OnDeviceSystemEngine(context: Context) : SpeechEngine, LanguagePackInstall
             },
             listener = object : SpeechListener by listener {
                 override fun onListening() {
+                    opened = true
                     SafeLog.event(TAG, "mic open after ${SystemClock.elapsedRealtime() - startedAt} ms")
                     listener.onListening()
                 }
 
                 override fun onOutcome(outcome: SpeechOutcome) {
+                    val early = outcome is SpeechOutcome.Failed && !opened &&
+                        (outcome.reason == FailureReason.OTHER || outcome.reason == FailureReason.BUSY)
+                    if (early && mayRetry) {
+                        SafeLog.event(TAG, "not open yet, trying once more")
+                        handler.postDelayed({
+                            if (turn !== self) return@postDelayed // another turn has begun, or this one was given up
+                            recognizer?.destroy()
+                            recognizer = null
+                            listen(listener, config, mayRetry = false)
+                        }, RETRY_MS)
+                        return
+                    }
                     SafeLog.event(TAG, "turn over: ${outcome.kind()} after ${SystemClock.elapsedRealtime() - startedAt} ms")
                     if (outcome is SpeechOutcome.Heard) SafeLog.content(TAG) { "heard: ${outcome.text}" }
                     listener.onOutcome(outcome)
                 }
             },
         )
+        self = newTurn
         turn = newTurn
         rec.setRecognitionListener(PlatformListener(newTurn))
         rec.startListening(recognizerIntent(config))
     }
 
+    override fun speechOver(): Boolean = piped?.speechOver() == true
+
     override fun finishListening() {
+        piped?.finish()
         turn?.finishRequested()
     }
 
     override fun cancel() {
+        piped?.cancel()
         turn?.cancelRequested()
+        turn = null // a waiting second try is given up too
     }
 
     override fun release() {
+        piped?.cancel()
         turn?.cancelRequested()
         turn = null
         recognizer?.destroy()
@@ -145,14 +184,8 @@ class OnDeviceSystemEngine(context: Context) : SpeechEngine, LanguagePackInstall
             bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
     }
 
-    private fun SpeechOutcome.kind(): String = when (this) {
-        is SpeechOutcome.Heard -> "heard"
-        SpeechOutcome.NothingHeard -> "nothing"
-        SpeechOutcome.Cancelled -> "cancelled"
-        is SpeechOutcome.Failed -> "failed:$reason"
-    }
-
     private companion object {
         const val TAG = "OnDeviceSpeech"
+        const val RETRY_MS = 350L
     }
 }

@@ -4,6 +4,7 @@ import tr.yasliasistan.core.dialog.EchoCheck
 import tr.yasliasistan.core.dialog.VoiceCommand
 import tr.yasliasistan.core.dialog.VoiceCommands
 import tr.yasliasistan.core.log.SafeLog
+import tr.yasliasistan.core.text.TurkishText
 import tr.yasliasistan.speech.recognition.EngineAvailability
 import tr.yasliasistan.speech.recognition.FailureReason
 import tr.yasliasistan.speech.recognition.ListenConfig
@@ -37,6 +38,9 @@ interface Microphone {
      */
     fun startCommandTurn(spokenText: () -> String): Boolean = false
 
+    /** A sentence of ours begins to sound: what is heard from now on may be its echo. */
+    fun ourVoiceStarted() = Unit
+
     /** Closes a running [startCommandTurn] without an outcome (the assistant is about to speak). */
     fun stopCommandTurn() = Unit
 
@@ -69,6 +73,9 @@ class VoiceInputCoordinator(
     private val engine: SpeechEngine,
     private val micPermissionGranted: () -> Boolean,
     private val ui: VoiceInputUi,
+    /** Headphones: our own voice cannot reach the microphone, so any word is the user's. */
+    private val headphones: () -> Boolean = { false },
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : Microphone {
     private var availability: EngineAvailability? = null
     private var waitingForCheck = false
@@ -81,11 +88,24 @@ class VoiceInputCoordinator(
 
     /** A turn that runs while the assistant speaks or works; [commandsOnly] for G-17 command turns. */
     private class BargeInTurn(
-        val spokenText: () -> String,
-        val commandsOnly: Boolean = false,
+        var spokenText: () -> String,
+        var commandsOnly: Boolean = false,
         val answerOnly: Boolean = false,
     ) {
         var interrupted = false
+
+        /** Our sentence is over and the user was already talking: this turn is now an ordinary one. */
+        var taken = false
+
+        /** The user's words so far. */
+        var words = ""
+
+        /** Everything heard so far, our own voice too. */
+        var raw = ""
+        var openedAt: Long? = null
+
+        /** When the first words of any kind were heard. */
+        var wordsAt: Long? = null
     }
 
     /** Warm-up without the microphone, so the first tap starts listening at once (NFG-23). */
@@ -94,13 +114,21 @@ class VoiceInputCoordinator(
     }
 
     override fun startBargeInTurn(spokenText: () -> String): Boolean {
+        val commands = bargeIn?.takeIf { turnRunning && it.commandsOnly && !it.taken }
+        if (commands != null && commands.raw.isEmpty() && commands.openedAt != null) {
+            // The microphone is open and nothing was said yet: it simply stays open for the answer.
+            commands.commandsOnly = false
+            commands.spokenText = spokenText
+            commands.openedAt = clock()
+            return true
+        }
         if (bargeIn?.commandsOnly == true) dropBargeInTurn() // a question replaces the command turn
         if (turnRunning || waitingForCheck || bargeInFailures >= MAX_BARGE_IN_FAILURES) return false
         // Only when a normal turn would open at once: no checks, notices or setup screens here.
         if (!micPermissionGranted() || availability?.canListen != true) return false
         val turn = BargeInTurn(spokenText)
         bargeIn = turn
-        openMicrophone(ListenConfig(duringSpeech = true), turn)
+        openMicrophone(ALONGSIDE, turn)
         return true
     }
 
@@ -110,12 +138,16 @@ class VoiceInputCoordinator(
         if (!micPermissionGranted() || availability?.canListen != true) return false
         val turn = BargeInTurn(spokenText, commandsOnly = true)
         bargeIn = turn
-        openMicrophone(ListenConfig(duringSpeech = true), turn)
+        openMicrophone(ALONGSIDE, turn)
         return true
     }
 
+    override fun ourVoiceStarted() {
+        bargeIn?.let { if (it.openedAt != null && !it.taken) it.openedAt = clock() }
+    }
+
     override fun stopCommandTurn() {
-        if (bargeIn?.commandsOnly == true) dropBargeInTurn()
+        if (bargeIn?.let { it.commandsOnly && !it.taken } == true) dropBargeInTurn()
     }
 
     override fun startAnswerTurn(): Boolean {
@@ -134,7 +166,26 @@ class VoiceInputCoordinator(
     }
 
     override fun startTurn() {
-        bargeIn?.let { if (!it.interrupted) dropBargeInTurn() }
+        bargeIn?.let {
+            when {
+                it.interrupted || it.taken -> Unit
+                // The user began before our sentence ended: their first words are not thrown away.
+                it.words.isNotEmpty() && isUser(it.words, it) -> {
+                    SafeLog.event(TAG, "the user is already talking; the turn goes on")
+                    it.taken = true
+                    ui.showMic(MicIndicator.OPEN)
+                    ui.onPartialHeard(it.words)
+                    engine.speechOver()
+                }
+                // An answer that begins with our last syllable must not fall between two turns.
+                mayGoOn(it) && engine.speechOver() -> {
+                    it.taken = true
+                    ui.showMic(MicIndicator.OPEN)
+                    if (it.raw.isNotEmpty()) ui.onPartialHeard(it.raw)
+                }
+                else -> dropBargeInTurn()
+            }
+        }
         when {
             turnRunning || waitingForCheck -> Unit
             !micPermissionGranted() -> needsSetup(VoiceNotice.NEEDS_MIC_PERMISSION)
@@ -143,8 +194,34 @@ class VoiceInputCoordinator(
         }
     }
 
+    /**
+     * The turn may simply go on after our sentence. Not when our own voice was heard in it, and not after a
+     * sentence with "evet" in it: its late echo must never be the yes (NFG-07); a fresh turn cannot hear it.
+     */
+    private fun mayGoOn(turn: BargeInTurn): Boolean = when {
+        turn.answerOnly || turn.openedAt == null -> false
+        headphones() -> true
+        TurkishText.tokens(turn.spokenText()).any { it.startsWith("evet") } -> false
+        else -> turn.raw.isEmpty() || noEcho(turn)
+    }
+
+    /** Our voice was in the air for a while before the first words came: they are the user's. */
+    private fun noEcho(turn: BargeInTurn): Boolean {
+        val opened = turn.openedAt ?: return false
+        return (turn.wordsAt ?: return false) - opened >= NO_ECHO_AFTER_MS
+    }
+
+    /** The user's part of [text]; null = only our own voice. */
+    private fun userPart(text: String, turn: BargeInTurn): String? = when {
+        !turn.taken -> EchoCheck.userPart(text, turn.spokenText())
+        headphones() -> text
+        // One or two words of our question are an answer ("mesaj", "Ozan Site"), a whole piece of it is not.
+        noEcho(turn) && TurkishText.tokens(text).size <= 2 -> text
+        else -> EchoCheck.userPart(text, turn.spokenText())
+    }
+
     override fun finishTurn(): Boolean {
-        if (!turnRunning || bargeIn?.interrupted == false) return false
+        if (!turnRunning || bargeIn?.let { !it.interrupted && !it.taken } == true) return false
         engine.finishListening()
         return true
     }
@@ -197,7 +274,8 @@ class VoiceInputCoordinator(
 
                 override fun onListening() {
                     if (!current()) return
-                    if (barge != null) bargeInFailures = 0
+                    bargeInFailures = 0
+                    barge?.openedAt = clock()
                     ui.showMic(MicIndicator.OPEN)
                 }
 
@@ -205,12 +283,21 @@ class VoiceInputCoordinator(
                 override fun onPartialText(text: String) {
                     if (!current()) return
                     if (barge != null && barge.answerOnly) return // the answer is judged only when complete
+                    if (barge != null) {
+                        barge.raw = text
+                        if (barge.wordsAt == null) barge.wordsAt = clock()
+                        barge.words = userPart(text, barge).orEmpty()
+                    }
+                    if (barge?.taken == true) {
+                        if (barge.words.isNotEmpty()) ui.onPartialHeard(barge.words)
+                        return
+                    }
                     if (barge != null && barge.commandsOnly) {
                         stopAtOnce(barge, text)
                         return
                     }
                     if (barge != null && !barge.interrupted &&
-                        EchoCheck.classify(text, barge.spokenText()) == EchoCheck.Verdict.USER
+                        isUser(text, barge)
                     ) {
                         interrupt(barge)
                     }
@@ -219,7 +306,7 @@ class VoiceInputCoordinator(
 
                 override fun onUserVoice() {
                     // In a command turn only a recognized command counts, not any voice.
-                    if (current() && barge != null && !barge.commandsOnly && !barge.answerOnly && !barge.interrupted) interrupt(barge)
+                    if (current() && barge != null && !barge.commandsOnly && !barge.answerOnly && !barge.taken && !barge.interrupted) interrupt(barge)
                 }
 
                 override fun onOutcome(outcome: SpeechOutcome) {
@@ -229,6 +316,7 @@ class VoiceInputCoordinator(
                     ui.showMic(MicIndicator.CLOSED)
                     when {
                         barge == null -> handle(outcome)
+                        barge.taken -> handleTaken(barge, outcome)
                         barge.answerOnly -> handleAnswerTurn(outcome)
                         barge.commandsOnly -> handleCommandTurn(barge, outcome)
                         else -> handleBargeIn(barge, outcome)
@@ -239,6 +327,19 @@ class VoiceInputCoordinator(
         )
     }
 
+    /** On the loudspeaker a misheard piece of our own voice must not count: only clear words do. */
+    private fun isUser(text: String, turn: BargeInTurn): Boolean {
+        val spoken = turn.spokenText()
+        return EchoCheck.isSurelyUser(text, spoken) ||
+            ((headphones() || spoken.isBlank()) && EchoCheck.classify(text, spoken) == EchoCheck.Verdict.USER)
+    }
+
+    private fun handleTaken(turn: BargeInTurn, outcome: SpeechOutcome) {
+        if (outcome !is SpeechOutcome.Heard) return handle(outcome)
+        val words = userPart(outcome.text, turn)
+        if (words != null) ui.onHeard(words, outcome.partialOnly) else openMicrophone() // the user has not spoken yet
+    }
+
     private fun interrupt(turn: BargeInTurn) {
         turn.interrupted = true
         SafeLog.event(TAG, "barge-in: user talked over the assistant")
@@ -247,7 +348,9 @@ class VoiceInputCoordinator(
 
     /** "Dur" must act at once (FG-23): a live text that is "dur" ends the command turn now. */
     private fun stopAtOnce(turn: BargeInTurn, partial: String) {
-        val userText = EchoCheck.userPart(partial, turn.spokenText()) ?: return
+        val spoken = turn.spokenText()
+        val leftovers = spoken.isNotBlank() && EchoCheck.endsWithStop(partial, spoken)
+        val userText = if (leftovers) STOP_WORD else EchoCheck.userPart(partial, spoken) ?: return
         if (VoiceCommands.match(userText) != VoiceCommand.STOP) return
         SafeLog.event(TAG, "command turn: stop heard")
         turn.interrupted = true
@@ -349,8 +452,15 @@ class VoiceInputCoordinator(
     }
 
     companion object {
-        /** Consecutive barge-in failures after which it stays off (this app run); taps still work. */
+        /** Consecutive barge-in failures after which it stays off until an ordinary turn works again; taps still work. */
         const val MAX_BARGE_IN_FAILURES = 2
+
+        /** While we talk or work the user may be silent for long; the turn is not opened again and again. */
+        private val ALONGSIDE = ListenConfig(duringSpeech = true, noSpeechMs = 30_000L)
+
+        /** Our voice was in the air this long and nothing of it was recognized. */
+        private const val NO_ECHO_AFTER_MS = 1_500L
+        private const val STOP_WORD = "dur"
         private const val TAG = "VoiceInput"
 
         fun noticeFor(availability: EngineAvailability): VoiceNotice = when (availability) {

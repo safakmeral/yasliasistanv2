@@ -22,16 +22,26 @@ import tr.yasliasistan.speech.whisper.WakeListener
  * looked at again on each change and every few seconds (a call has no event without a permission).
  * Main thread only.
  */
-class WakeController(private val context: Context, onWake: () -> Unit) {
+class WakeController(private val context: Context, onStop: () -> Boolean = { false }, onWake: () -> Unit) {
 
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(AudioManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
-    private val listener = WakeListener(context, onWake)
+    private val listener = WakeListener(context, onStop, onWake)
     private val scope = MainScope()
     private var battery = 100
     private var charging = false
     private var closed = false
+    private val mutableUsable = kotlinx.coroutines.flow.MutableStateFlow(true)
+
+    /** "Hey yardımcı" works on this phone now (a call, a dark screen or our own talking do not count against it). */
+    val usable: kotlinx.coroutines.flow.StateFlow<Boolean> = mutableUsable
+
+    private val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+    private val mutableLocked = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** The lock screen is showing: nothing of the assistant is drawn over it. */
+    val locked: kotlinx.coroutines.flow.StateFlow<Boolean> = mutableLocked
 
     /** The assistant is listening, talking or working; its own microphone goes first. */
     var assistantBusy = false
@@ -60,6 +70,7 @@ class WakeController(private val context: Context, onWake: () -> Unit) {
         val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
         // Protected system broadcasts only.
         context.registerReceiver(receiver, filter)?.let(::readBattery)
@@ -88,7 +99,8 @@ class WakeController(private val context: Context, onWake: () -> Unit) {
 
     private fun update() {
         if (closed) return
-        val may = WakeConditions(
+        mutableLocked.value = keyguard?.isKeyguardLocked == true
+        val now = WakeConditions(
             enabled = WakeSettings.on.value,
             micGranted = context.hasMicPermission(),
             modelReady = listener.modelReady,
@@ -97,8 +109,9 @@ class WakeController(private val context: Context, onWake: () -> Unit) {
             charging = charging,
             inCall = audio != null && audio.mode != AudioManager.MODE_NORMAL,
             assistantBusy = assistantBusy,
-        ).mayListen
-        if (may) listener.start() else listener.stop()
+        )
+        mutableUsable.value = now.copy(screenOn = true, inCall = false, assistantBusy = false).mayListen
+        if (now.mayListen) listener.start() else listener.stop()
     }
 
     private companion object {

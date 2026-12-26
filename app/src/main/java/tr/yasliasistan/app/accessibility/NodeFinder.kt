@@ -31,6 +31,36 @@ internal class NodeFinder(private val service: AccessibilityService, private val
         }
     }
 
+    /** Middle of the keyboard's search / go / enter key, read from the keyboard window; null when it shows none. */
+    fun keyboardGoKey(): tr.yasliasistan.core.action.Point? {
+        val windows = service.windows
+        try {
+            val root = windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }?.root ?: return null
+            val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+            var visited = 0
+            while (queue.isNotEmpty() && visited < maxNodes) {
+                val node = queue.removeFirst()
+                visited++
+                val name = (node.contentDescription ?: node.text)?.toString()?.lowercase(java.util.Locale.forLanguageTag("tr"))?.trim()
+                if (name in GO_KEYS) {
+                    node.getBoundsInScreen(rect)
+                    recycleNode(node)
+                    queue.forEach(::recycleNode)
+                    return tr.yasliasistan.core.action.Point(rect.centerX(), rect.centerY())
+                }
+                for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+                recycleNode(node)
+            }
+            return null
+        } finally {
+            windows.forEach(::recycleWindowInfo)
+        }
+    }
+
+    private companion object {
+        val GO_KEYS = setOf("ara", "arama", "git", "enter", "giriş", "search", "go", "tamam", "bitti", "done")
+    }
+
     private fun search(root: AccessibilityNodeInfo, target: Bounds, need: NodeNeed): AccessibilityNodeInfo? {
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
         var visited = 0

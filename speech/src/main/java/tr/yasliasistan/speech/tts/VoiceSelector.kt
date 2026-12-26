@@ -29,7 +29,8 @@ data class EngineProbe(
  * Picks the engine and voice to use. Rules:
  * - Only named Turkish voices that are installed and need no network (text never leaves the device);
  *   an English voice is never used to read Turkish. No voice: no speech, text only.
- * - The phone's default engine is preferred, then Google's, then any other.
+ * - A voice the user chose comes first. Else Google's engine is preferred (its offline neural voices sound
+ *   the most natural), then the phone's default, then any other.
  * - If none is ready, point at an engine that can download Turkish data.
  */
 object VoiceSelector {
@@ -40,8 +41,11 @@ object VoiceSelector {
     fun bestOfflineVoice(probe: EngineProbe): VoiceInfo? =
         probe.voices
             .filter { it.language == TURKISH && it.installed && !it.networkRequired }
-            .sortedWith(compareByDescending<VoiceInfo> { it.quality }.thenBy { it.name })
+            .sortedWith(compareByDescending<VoiceInfo> { it.quality }.thenBy { if (isNeural(it.name)) 0 else 1 }.thenBy { it.name })
             .firstOrNull()
+
+    /** Google's newer recordings ("tr-tr-x-ama-local"); "tr-TR-language" is only an alias of one of them or the old voice. */
+    fun isNeural(name: String): Boolean = "-x-" in name && name.endsWith("-local")
 
     /** True when [probe] alone can speak Turkish offline. */
     fun isReady(probe: EngineProbe): Boolean = readyStatus(probe) != null
@@ -55,9 +59,13 @@ object VoiceSelector {
         return probes.filter { it.allVoicesKey.isEmpty() || seen.add(it.allVoicesKey) }
     }
 
-    fun choose(probes: List<EngineProbe>): VoiceStatus {
+    fun choose(probes: List<EngineProbe>, wanted: String? = null): VoiceStatus {
         if (probes.isEmpty()) return VoiceStatus.InitFailed
         val ordered = dropFallbacks(probes).sortedBy(::rank)
+        if (wanted != null) {
+            ordered.firstOrNull { p -> p.voices.any { it.name == wanted && it.language == TURKISH && it.installed && !it.networkRequired } }
+                ?.let { return VoiceStatus.Ready(it.enginePackage, wanted) }
+        }
         ordered.firstNotNullOfOrNull(::readyStatus)?.let { return it }
         ordered.firstOrNull(::canDownloadTurkish)?.let { return VoiceStatus.MissingData(it.enginePackage) }
         return VoiceStatus.NotSupported
@@ -81,8 +89,8 @@ object VoiceSelector {
         probe.language != LanguageSupport.NOT_SUPPORTED || probe.voices.any { it.language == TURKISH }
 
     private fun rank(probe: EngineProbe): Int = when {
-        probe.isDefault -> 0
-        probe.enginePackage == GOOGLE_ENGINE -> 1
+        probe.enginePackage == GOOGLE_ENGINE -> 0
+        probe.isDefault -> 1
         else -> 2
     }
 }

@@ -29,6 +29,7 @@ class AssistantApp : Application() {
         tr.yasliasistan.app.device.FolderMemory.init(this)
         tr.yasliasistan.app.device.GuideMemory.init(this)
         tr.yasliasistan.app.apps.AllowedApps.init(this)
+        tr.yasliasistan.app.overlay.BubbleSettings.init(this)
         tr.yasliasistan.app.wake.WakeSettings.init(this)
         registerActivityLifecycleCallbacks(PageWatcher)
     }

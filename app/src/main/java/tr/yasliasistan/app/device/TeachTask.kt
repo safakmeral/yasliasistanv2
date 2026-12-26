@@ -42,6 +42,7 @@ internal class PhoneHelperApps(private val context: Context) : HelperApps {
         HelperApp.BROWSER -> listOf(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
         HelperApp.YOUTUBE -> listOf(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com")))
         HelperApp.MAPS -> listOf(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")))
+        HelperApp.FILES -> listOf(Intent("android.intent.action.VIEW_DOWNLOADS"))
         HelperApp.WHATSAPP -> listOf(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send")))
     }
 
@@ -107,14 +108,14 @@ internal class TeachTask(private val context: Context, private val asker: () -> 
                     GuideTask.Setup(lesson.steps, stepAsker = stepAsker, already = lesson.already, action = teach.task)
                 }
             }, START_DELAY_MS)
-            done(DeviceResult.Done(DailyTexts.teachStart()))
+            done(DeviceResult.Done(DailyTexts.teachIntro(teach)))
         }
     }
 
     private companion object {
         const val TAG = "Teach"
 
-        /** The start sentence is said first. */
-        const val START_DELAY_MS = 3_000L
+        /** The first step waits for the start sentence by itself ([AssistantVoice.sayStep]). */
+        const val START_DELAY_MS = 600L
     }
 }

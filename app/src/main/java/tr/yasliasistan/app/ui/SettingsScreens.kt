@@ -106,7 +106,7 @@ fun BatteryScreen(free: Boolean, onBack: () -> Unit) {
 @Composable
 fun AllowedAppsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val allowed by AllowedApps.current.collectAsState()
+    val removed by AllowedApps.removed.collectAsState()
     val apps by produceState(emptyList<InstalledApp>()) {
         value = withContext(Dispatchers.IO) {
             val order = java.text.Collator.getInstance(java.util.Locale.forLanguageTag("tr"))
@@ -117,14 +117,14 @@ fun AllowedAppsScreen(onBack: () -> Unit) {
         }
     }
     // The order is fixed while the page is open: a row must not jump away from the finger.
-    val firstOnes = remember(apps) { apps.filter { it.packageName in allowed && !BankBlock.isBlocked(it.packageName, it.label) } }
+    val firstOnes = remember(apps) { apps.filter { it.packageName !in removed && !BankBlock.isBlocked(it.packageName, it.label) } }
     ScreenColumn(gap = Arrangement.spacedBy(LIST_GAP)) {
         PageTitle(stringResource(R.string.apps_title))
         BodyText(stringResource(R.string.apps_body))
         SectionTitle(stringResource(R.string.apps_allowed))
-        firstOnes.forEach { AppRow(it, it.packageName in allowed) }
+        firstOnes.forEach { AppRow(it, it.packageName !in removed) }
         SectionTitle(stringResource(R.string.apps_others))
-        (apps - firstOnes.toSet()).forEach { AppRow(it, it.packageName in allowed) }
+        (apps - firstOnes.toSet()).forEach { AppRow(it, it.packageName !in removed) }
         SecondaryButton(stringResource(R.string.page_back), onClick = onBack)
     }
 }

@@ -158,7 +158,8 @@ class MainActivity : ComponentActivity() {
             }
             Page.SETTINGS -> {
                 BackHandler { page.value = Page.HOME }
-                SettingsScreen(SettingsState(has.contacts, has.cloudReady, has.batteryFree, tr.yasliasistan.app.wake.WakeSettings.on.value), ::openSetting) { page.value = Page.HOME }
+                val wakeOn by tr.yasliasistan.app.wake.WakeSettings.on.collectAsState()
+                SettingsScreen(SettingsState(has.contacts, has.cloudReady, has.batteryFree, wakeOn), ::openSetting) { page.value = Page.HOME }
             }
             Page.VOICE -> SubPage { back -> VoiceSettingsScreen(back) }
             Page.WAKE -> SubPage { back -> tr.yasliasistan.app.ui.WakeScreen(back) }
@@ -182,6 +183,7 @@ class MainActivity : ComponentActivity() {
     private fun Wizard(connected: Boolean, has: Granted) {
         val current = wizardPage.value
         val consents by AppConsents.status.collectAsState()
+        val wakeOn by tr.yasliasistan.app.wake.WakeSettings.on.collectAsState()
         val back = { SetupWizard.back(current)?.let(::showWizardPage) ?: Unit }
         BackHandler(enabled = SetupWizard.back(current) != null, onBack = back)
         WizardScreen(
@@ -193,6 +195,10 @@ class MainActivity : ComponentActivity() {
                 cloudConsent = consents[ConsentPurpose.CLOUD_TRANSFER] ?: ConsentStatus.NOT_ASKED,
                 cloudDecidedAt = AppConsents.decidedAt(ConsentPurpose.CLOUD_TRANSFER),
                 cloudReady = has.cloudReady,
+                batteryFree = has.batteryFree,
+                wakeOn = wakeOn,
+                memoryConsent = consents[ConsentPurpose.RECIPE_MEMORY] ?: ConsentStatus.NOT_ASKED,
+                memoryDecidedAt = AppConsents.decidedAt(ConsentPurpose.RECIPE_MEMORY),
             ),
             WizardActions(
                 next = { SetupWizard.next(current)?.let(::showWizardPage) ?: finishWizard() },
@@ -205,6 +211,11 @@ class MainActivity : ComponentActivity() {
                 decideCloud = { yes ->
                     if (yes) AppConsents.grant(ConsentPurpose.CLOUD_TRANSFER) else AppConsents.refuse(ConsentPurpose.CLOUD_TRANSFER)
                 },
+                decideMemory = { yes ->
+                    if (yes) AppConsents.grant(ConsentPurpose.RECIPE_MEMORY) else AppConsents.refuse(ConsentPurpose.RECIPE_MEMORY)
+                },
+                askBattery = { if (!BatteryGuide.ask(this)) Toast.makeText(this, R.string.open_failed, Toast.LENGTH_LONG).show() },
+                scanHome = ::scanHome,
                 openPrivacyDetails = { page.value = Page.NOTICE },
                 openCloudSetup = { open(CloudSetupActivity::class.java) },
                 speak = ::speak,
@@ -216,6 +227,14 @@ class MainActivity : ComponentActivity() {
     private fun showWizardPage(new: tr.yasliasistan.app.setup.WizardPage) {
         wizardPage.value = new
         setup.page = new
+    }
+
+    /** The assistant looks through the home screen and comes back to this page. */
+    private fun scanHome() {
+        val app = applicationContext
+        tr.yasliasistan.app.device.HomeScan.start(app) {
+            app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
     }
 
     private fun finishWizard() {

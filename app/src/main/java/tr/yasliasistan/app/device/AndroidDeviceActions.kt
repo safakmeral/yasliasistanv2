@@ -103,12 +103,14 @@ class AndroidDeviceActions(
                 is DeviceResult.Done -> done(direct)
                 is DeviceResult.Failed -> SoundModeTask(context).run(action.on, done)
             }
+            is DailyAction.Play -> PlayTask(context).run(action, done, onMissing = { done(daily.run(action)) })
             is DailyAction.Teach -> lessons.run(action, done)
             is DailyAction.SetSwitch -> switches.run(action, done)
             is DailyAction.CallNumber -> press.call(action.number, done)
             is Action.CallContact -> {
                 val number = PhoneNumbers.pick(phoneEntries(action.contact))
-                if (number == null) done(DeviceResult.Failed(context.getString(R.string.device_no_number))) else press.call(number, done)
+                if (number == null) done(DeviceResult.Failed(context.getString(R.string.device_no_number)))
+                else action.app?.let { press.appCall(number, action.contact.displayName, it.packageName, action.video, done) } ?: press.call(number, done)
             }
             is Action.MessageContact -> {
                 val text = action.text
@@ -308,8 +310,8 @@ class AndroidDeviceActions(
     private companion object {
         const val TAG = "DeviceAction"
 
-        /** The start sentence is said first; then the first step (as in the photo guide). */
-        const val GUIDE_START_DELAY_MS = 4_000L
+        /** The first step waits for the start sentence by itself (AssistantVoice.sayStep). */
+        const val GUIDE_START_DELAY_MS = 600L
 
         /** Volume keys pressed per "sesi aç / kıs" command; the system panel shows the result. */
         const val VOLUME_STEPS = 2

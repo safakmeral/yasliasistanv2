@@ -20,7 +20,7 @@ import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.text.TurkishText
 
 /** Everyday apps a lesson needs; `:app` finds them by intent, never by a fixed package. */
-enum class HelperApp { CLOCK, CAMERA, GALLERY, PHONE, CONTACTS, MESSAGES, BROWSER, YOUTUBE, MAPS, WHATSAPP }
+enum class HelperApp { CLOCK, CAMERA, GALLERY, PHONE, CONTACTS, MESSAGES, BROWSER, YOUTUBE, MAPS, WHATSAPP, FILES }
 
 fun interface HelperApps {
     /** The phone's app for [app] as the launcher shows it, or null when there is none. */
@@ -88,6 +88,9 @@ class TeachRecipes(private val apps: HelperApps) {
         is DailyAction.SetAlarm -> clock(
             tap("Alarm", "Alarmlar", "Alarms"),
             tap("Alarm ekle", "Ekle", "Yeni alarm", "Alarm oluştur", "Add alarm", "Add"),
+            TaskStep(TimeField(TimeField.Part.HALF, a.hour, a.minute), explore = null),
+            TaskStep(TimeField(TimeField.Part.HOUR, a.hour, a.minute), explore = null),
+            TaskStep(TimeField(TimeField.Part.MINUTE, a.hour, a.minute), explore = null),
             save("Önce saati ${DailyTexts.time(a.hour, a.minute)} yapın."),
             finalLine = "Alarmınız kuruldu.",
         )
@@ -123,6 +126,8 @@ class TeachRecipes(private val apps: HelperApps) {
                 SearchPlace.MAP, SearchPlace.ROUTE -> TeachTopic.MAP_SEARCH
             },
         )
+        is DailyAction.Play -> topic(TeachTopic.YOUTUBE_SEARCH)
+        DailyAction.ShowDownloads -> open(HelperApp.FILES, "İndirdiğiniz dosyalar bu ekranda.", tap("İndirilenler", "İndirmeler", "Downloads", "Download"))
         DailyAction.ShowCalls -> open(
             HelperApp.PHONE, "Kaçırdığınız aramalar bu listede kırmızı görünür.",
             tap("Son aramalar", "Aramalar", "Geçmiş", "Son", "Yakındakiler", "Recents", "Call history"),
@@ -132,7 +137,9 @@ class TeachRecipes(private val apps: HelperApps) {
             tap("Kişi ekle", "Yeni kişi", "Yeni kişi oluştur", "Kişi oluştur", "Ekle", "Create contact", "Add"),
             save("Önce adı ve numarayı yazın."),
         )
-        is DailyAction.CallNumber, is Action.CallContact -> topic(TeachTopic.CALL)
+        is DailyAction.AddEvent -> Lesson.Unknown
+        is DailyAction.CallNumber -> topic(TeachTopic.CALL)
+        is Action.CallContact -> if (a.app == null) topic(TeachTopic.CALL) else topic(TeachTopic.WHATSAPP_CALL)
         is Action.MessageContact -> topic(TeachTopic.MESSAGE)
         DailyAction.Emergency -> Lesson.Tell(
             "Telefon uygulamasını açın, tuşlardan 1, 1, 2 yazın ve yeşil düğmeye basın. Bana \"imdat\" derseniz o sayfayı ben açarım.",
@@ -153,6 +160,10 @@ class TeachRecipes(private val apps: HelperApps) {
         )
         TeachTopic.WHATSAPP -> open(
             HelperApp.WHATSAPP, "Kişiyi seçin, mesajınızı yazın ve yeşil gönder düğmesine dokunun.",
+            tap("Yeni sohbet", "Yeni sohbet başlat", "New chat"),
+        )
+        TeachTopic.WHATSAPP_CALL -> open(
+            HelperApp.WHATSAPP, "Kişinin sohbetine girin. Yukarıdaki kamera görüntülü, telefon sesli arar.",
             tap("Yeni sohbet", "Yeni sohbet başlat", "New chat"),
         )
         TeachTopic.WEB_SEARCH -> open(HelperApp.BROWSER, "Üstteki kutuya dokunun, aradığınızı yazın ve klavyedeki Git düğmesine basın.")

@@ -25,12 +25,16 @@ class ManifestPermissionTest {
         "android.permission.RECORD_AUDIO",
         // G-36 (V-14): optional; names only, in memory, asked when a command needs a person.
         "android.permission.READ_CONTACTS",
+        // 26.12.2026: optional; places a call the user said "evet" to. Asked once, at the first call.
+        "android.permission.CALL_PHONE",
         // G-15 (V-21): one-time Whisper model download after consent; HttpGateway + NetworkAllowlist only.
         "android.permission.INTERNET",
         // G-15: Wi-Fi or mobile data? Mobile data use is said before the model download.
         "android.permission.ACCESS_NETWORK_STATE",
         // Final plan B2: alarms and timers in the phone's own clock app (AlarmClock intents); reads nothing.
         "com.android.alarm.permission.SET_ALARM",
+        // The one-tap battery window of the first setup: a voice assistant the phone puts to sleep cannot be called.
+        "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     )
 
     /** Must never appear, whatever later tasks add. */

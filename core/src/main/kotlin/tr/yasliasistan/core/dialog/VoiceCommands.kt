@@ -1,6 +1,7 @@
 package tr.yasliasistan.core.dialog
 
 import tr.yasliasistan.core.text.TurkishText
+import tr.yasliasistan.core.wake.WakePhrase
 
 /** Fixed spoken commands (PLAN G-17, V-12/TK-16; FG-12, FG-13, FG-23). */
 enum class VoiceCommand {
@@ -79,12 +80,31 @@ object VoiceCommands {
         "baska yok", "hayir", "hayir tesekkurler", "hayir tesekkur ederim", "gerek yok", "istemiyorum", "kapat", "gorusuruz", "allah razi olsun",
     )
 
+    private val loneStop = Regex("d[ou][a-z]{0,2}|[st]ur|yet[ae]r")
+
+    /**
+     * "Dur" as the small model of "Hey yardımcı" writes it ("doş", "sür"; measured 26.12.2026). Only during a
+     * lesson and only when it is all that was said: the worst that can happen is that the lesson stops.
+     */
+    fun soundsLikeStop(text: String): Boolean {
+        if (match(text) == VoiceCommand.STOP) return true
+        val words = TurkishText.tokens(text).filterNot { it in fillers }
+        return words.size == 1 && loneStop.matches(words[0])
+    }
+
     /** B4: "teşekkürler", "tamam bu kadar": the user needs nothing more. Whole utterance only. */
     fun isFarewell(text: String): Boolean =
         TurkishText.tokens(text).filterNot { it in setOf("lutfen", "simdilik", "artik", "canim", "yavrum", "evladim", "kizim", "oglum") }.joinToString(" ") in farewells
 
+    /** A command that ends with a lone "dur" or "vazgeç": nothing is to be done. */
+    fun takenBack(text: String): Boolean {
+        val words = TurkishText.tokens(text)
+        return words.size >= 3 && words.last() in setOf("dur", "vazgec", "vazgectim")
+    }
+
     fun match(text: String): VoiceCommand? {
-        val all = TurkishText.tokens(text)
+        // "Hey yardımcı, dur" counts like "dur".
+        val all = TurkishText.tokens(WakePhrase.after(text) ?: text)
         if (all.size == 1 && all[0] in stopSoundAlikes) return VoiceCommand.STOP
         val words = all.filterNot { it in fillers }
         if (words.isEmpty() || words.size > MAX_WORDS) return null

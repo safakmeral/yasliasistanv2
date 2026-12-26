@@ -47,7 +47,12 @@ sealed interface Action {
      * Open the dialer with the person's number filled in (G-37). The call itself starts only when
      * the user presses the call button; still Medium risk (Table 3, FG-72).
      */
-    data class CallContact(val contact: ContactName) : Action {
+    data class CallContact(
+        val contact: ContactName,
+        /** WhatsApp, when the call goes through it (always so for a video call); null = a phone call. */
+        val app: InstalledApp? = null,
+        val video: Boolean = false,
+    ) : Action {
         override val spokenName get() = contact.displayName
         override fun toString() = "CallContact(id=${contact.id})"
     }

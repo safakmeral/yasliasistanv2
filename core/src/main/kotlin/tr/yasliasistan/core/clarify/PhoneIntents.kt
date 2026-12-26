@@ -29,7 +29,7 @@ internal object PhoneIntents {
     private val onForms = setOf("acik", "acilsin", "acilir", "aktif", "etkin", "etkinlestir", "calissin", "yansin", "yanar", "devrede", "acivi", "acki", "acalim", "acilmasini")
     private val offForms = setOf("kapa", "kapali", "kapansin", "kapanir", "kapatir", "sonsun", "devre", "disi", "cikar", "cik", "ciksin", "cikart", "pasif", "kapalim", "kapanmasini", "gerek", "yok")
     private val stateGlue = setOf(
-        "et", "eder", "edin", "olsun", "kalsin", "hale", "getir", "getirir", "konuma", "ayari", "ayarini", "ayarlardan", "ayarlari",
+        "et", "eder", "edin", "olsun", "kalsin", "hale", "getir", "getirir", "konuma", "ayari", "ayarini", "ayarlardan", "ayarlarda", "ayarlardaki", "ayarlari",
         "telefon", "telefonu", "telefonun", "telefonumu", "telefonumun", "telefonda", "telefonumda", "baglantisi", "baglantisini", "baglantimi",
         "dugmesini", "dugmesi", "modu", "modunu", "moduna", "modundan", "ozelligini", "ozelligi", "nasil", "yardim", "yardimci", "istemiyorum", "kendi",
     )

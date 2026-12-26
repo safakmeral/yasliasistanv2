@@ -20,7 +20,10 @@ data class ScreenUiLexicon(
      * "Aydınlık"/"Karanlık" theme choices could also be a message body elsewhere, so there they stay masked.
      */
     val trustedOnlyPhrases: List<String> = emptyList(),
+    /** Captions kept only in apps that do not show people or their messages ([PersonalApps]). */
+    val everydayCaptions: List<String> = emptyList(),
 ) {
+    private val everyday: Set<String> = everydayCaptions.mapTo(HashSet()) { key(it) }
     private val folded: Set<String> = phrases.mapTo(HashSet()) { key(it) }
     private val trustedOnly: Set<String> = trustedOnlyPhrases.mapTo(HashSet()) { key(it) }
 
@@ -28,7 +31,8 @@ data class ScreenUiLexicon(
 
     /** [isUiPhrase], or a [trustedOnlyPhrases] word shown by a trusted app ([packageName]). */
     internal fun isUiPhrase(text: String, packageName: String?) =
-        isUiPhrase(text) || (packageName in trustedUiPackages && key(text) in trustedOnly)
+        isUiPhrase(text) || (packageName in trustedUiPackages && key(text) in trustedOnly) ||
+            (key(text) in everyday && !PersonalApps.holdsPeople(packageName))
 
     companion object {
         private val SPACES = Regex("\\s+")
@@ -55,6 +59,38 @@ data class ScreenUiLexicon(
             "Ağ ve internet", "Bağlı cihazlar", "Bildirim geçmişi", "Ses ve titreşim", "Ekran ve dokunma", "Görüntü boyutu ve metin",
             "Yazı tipi boyutu", "Görüntü boyutu", "Gece Işığı", "Otomatik döndür", "Sistem", "Hareketler", "Diller", "Yedekleme",
             "Depolama alanı", "Acil durum", "Güvenlik", "Pil tasarrufu", "Karanlık tema", "Ekran koruyucu",
+        )
+
+        /**
+         * Captions the makers of everyday apps write themselves (files, video, music, shops, maps, browser),
+         * read in Turkish and English. Hidden, the model could not find the plainly visible "İndirilenler"
+         * folder. Only fixed names of places and buttons; nothing a person could have written as a message.
+         */
+        private val EVERYDAY_CAPTIONS = listOf(
+            // files
+            "İndirilenler", "İndirilen dosyalar", "İndirilen", "Download", "Downloads", "Belgeler", "Dokümanlar", "Documents", "Ses dosyaları", "Sesler",
+            "Audio", "Videolar", "Videos", "Görüntüler", "Images", "Yükleme dosyaları", "APK dosyaları", "Sıkıştırılmış", "Sıkıştırılmış dosyalar", "Arşivler",
+            "Son dosyalar", "Yakındaki", "Son kullanılanlar", "En son", "Recents", "Kategoriler", "Dahili depolama alanı", "Dahili hafıza", "Internal storage",
+            "SD kart", "SD card", "Çöp kutusu", "Geri dönüşüm kutusu", "Trash", "Google Drive", "OneDrive", "Ağ depolama alanı", "Dosyalar", "Klasör", "Yeni klasör",
+            "Klasör oluştur", "Yıldızlı", "Güvenli klasör", "Dosyalarım", "My Files", "DCIM", "Pictures", "Music", "Movies", "Ekran görüntüleri", "Screenshots",
+            "Depolamayı analiz et", "Yer aç", "Temizle", "Göz at", "Browse",
+            // video and music
+            "Ana Sayfa", "Ana sayfa", "Home", "Shorts", "Abonelikler", "Subscriptions", "Kitaplık", "Kütüphane", "Library", "Siz", "Keşfet", "Explore", "Trendler",
+            "Oluştur", "Geçmiş", "History", "Çalma listeleri", "Oynatma listeleri", "Playlists", "Daha sonra izle", "Watch later", "Beğenilen videolar", "Müzik",
+            "Canlı", "Oyun", "Haberler", "Spor", "Podcast'ler", "Filtreler", "Tümü", "Oynat", "Duraklat", "Çal", "Karıştır", "Sonraki", "Önceki", "Tam ekran",
+            "Reklamı atla", "Atla", "Yayınla", "Altyazılar", "Kalite", "Ses", "Sesi aç", "Sesi kapat", "Sanatçılar", "Albüm", "Şarkılar", "Kanallar",
+            "YouTube'da ara", "YouTube'da arayın", "Sesle ara", "Sesli arama yap", "Ekranı yayınla", "Mini oynatıcıyı kapat",
+            // shops, maps, browser and common buttons
+            "Yükle", "Aç", "Güncelle", "Kaldır", "Kategoriler", "Uygulamalar ve oyunlar", "Oyunlar", "Teklifler", "Kitaplar", "Yol tarifi", "Başlat", "Keşfet",
+            "Kaydedilenler", "Katkıda bulun", "Restoranlar", "Eczaneler", "Kafeler", "Yeni sekme", "Yeni gizli sekme", "Sekmeler", "Yer işaretleri", "İndirmeler",
+            "Adres çubuğu", "Yenile", "İleri", "Bitti", "Tamam", "Devam", "Devam et", "Seç", "Tümünü seç", "Tümünü göster", "Tümünü gör", "Daha fazla", "Daha fazla göster",
+            "Sırala", "Filtrele", "Görünüm", "Liste", "Izgara", "Profil", "Hesap", "Hesabım", "Menü", "Menu", "Yardım", "Yardım ve geri bildirim", "Hakkında", "Giriş yap",
+            "Şimdi değil", "İzin ver", "Reddet", "Kabul et", "Kapat", "Vazgeç", "Temizle", "Aramayı temizle", "Search", "Settings", "Back", "Close", "More options",
+            // clock, calendar, notes, calculator
+            "Saat dilimi ekle", "Tur", "Durdur", "Devam ettir", "Yatma zamanı", "Uyku", "Etkinlik ekle", "Yeni etkinlik", "Hatırlatıcı", "Hatırlatıcılar", "Not ekle",
+            "Yeni not", "Tüm notlar", "Yeni liste", "Ay", "Hafta", "Gün", "Yıl", "Ajanda",
+            // travel and city cards
+            "Bakiye", "Bakiyem", "Kartlarım", "Kart ekle", "Nasıl giderim", "Hatlar", "Duraklar", "Sefer saatleri", "Otobüsüm nerede", "Seyahat", "İşlem geçmişi",
         )
 
         val DEFAULT = ScreenUiLexicon(
@@ -85,6 +121,7 @@ data class ScreenUiLexicon(
                 "Gezinme menüsü", "Yukarı git", "Fotoğraf", "Video", "Telefon", "Kamera", "Galeri", "Saat",
                 "Hava durumu", "Sesli arama", "Görüntülü arama", "Ekli dosya", "Emoji", "Sesli mesaj",
             ),
+            everydayCaptions = EVERYDAY_CAPTIONS,
             trustedUiPackages = setOf(
                 "com.android.settings",
                 "com.sec.android.app.clockpackage", "com.google.android.deskclock",

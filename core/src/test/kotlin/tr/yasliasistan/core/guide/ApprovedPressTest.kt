@@ -49,12 +49,40 @@ class ApprovedPressTest {
 
     @Test
     fun sendsTheApprovedText() {
-        val o = run(ApprovedPress.steps(PressTarget.Send("Geç kalacağım", "Zeynep Örnek"), wa), chat("Geç kalacağım", "Zeynep Örnek"))
+        val o = runSending(ApprovedPress.steps(PressTarget.Send("Geç kalacağım", "Zeynep Örnek"), wa), chat("Geç kalacağım", "Zeynep Örnek"), chat("", "Zeynep Örnek"))
         assertTrue(o is TaskOutcome.Completed)
         assertEquals(listOf("tap:3"), performer.calls)
         performer.calls.clear()
-        assertTrue(run(ApprovedPress.steps(PressTarget.Send("Geç kalacağım", null), sms), chat("Geç kalacağım", pkg = sms)) is TaskOutcome.Completed)
+        assertTrue(runSending(ApprovedPress.steps(PressTarget.Send("Geç kalacağım", null), sms), chat("Geç kalacağım", pkg = sms), chat("", pkg = sms)) is TaskOutcome.Completed)
         assertEquals(listOf("tap:3"), performer.calls)
+    }
+
+    /** The box empties once the button has been pressed [presses] times. */
+    private fun runSending(steps: List<TaskStep>, full: ScreenSnapshot, empty: ScreenSnapshot, presses: Int = 1): TaskOutcome {
+        var now = 0L
+        val source = { if (performer.calls.size >= presses) empty else full }
+        val executor = ActionExecutor(source, performer, PackageGate { true }, { now += it }, { now })
+        return TaskRunner(executor, source, FakeStepTexts, { now }).run(steps)
+    }
+
+    @Test
+    fun aPressThatDidNothingIsRepeatedOnceAndNeverCalledSent() {
+        val steps = ApprovedPress.steps(PressTarget.Send("Geç kalacağım", "Zeynep Örnek"), wa)
+        val full = chat("Geç kalacağım", "Zeynep Örnek")
+        assertTrue(runSending(steps, full, chat("", "Zeynep Örnek"), presses = 2) is TaskOutcome.Completed)
+        assertEquals(2, performer.calls.size)
+        performer.calls.clear()
+        assertTrue(run(steps, full) is TaskOutcome.HandedOver) // still in the box: the user is told to press
+        assertEquals(2, performer.calls.size)
+    }
+
+    @Test
+    fun theTouchedCallNeedsTheApprovedNumberToo() {
+        val steps = ApprovedPress.touchCall(PressTarget.Call("0555 000 11 22"), phone)
+        assertTrue(run(steps, dialer("0555 999 11 22")) is TaskOutcome.HandedOver)
+        assertEquals(emptyList<String>(), performer.calls)
+        assertTrue(run(steps, dialer("0555 000 11 22")) is TaskOutcome.Completed)
+        assertEquals(1, performer.calls.size)
     }
 
     @Test
@@ -75,6 +103,36 @@ class ApprovedPressTest {
         assertTrue(run(steps, dialer("0555 999 11 22")) is TaskOutcome.HandedOver)
         assertTrue(run(ApprovedPress.steps(PressTarget.Call("112"), phone), dialer("112")) is TaskOutcome.Completed)
         assertEquals(listOf("tap:3"), performer.calls)
+    }
+
+    private fun callChat(title: String?, vararg buttons: Pair<String, String?>) = screen(
+        *(listOf(el(1, title, Bounds(150, 60, 500, 160), pkg = wa).copy(viewId = "$wa:id/conversation_contact_name")) +
+            buttons.mapIndexed { i, (id, label) -> el(i + 2, label, Bounds(600 + 150 * i, 60, 740 + 150 * i, 160), pkg = wa).copy(viewId = "$wa:id/$id") } +
+            el(buttons.size + 2, "Mesaj", Bounds(20, 2000, 900, 2120), role = ElementRole.TEXT_FIELD, editable = true, pkg = wa)).toTypedArray(),
+        pkg = wa,
+    )
+
+    @Test
+    fun whatsAppCallPressesOnlyTheAskedKindInTheRightChat() {
+        val both = arrayOf<Pair<String, String?>>("action_videocall" to "Görüntülü arama", "action_call" to "Sesli arama")
+        fun steps(video: Boolean) = ApprovedPress.steps(PressTarget.AppCall("Zeynep Örnek", video), wa)
+        assertTrue(run(steps(true), callChat("Zeynep Örnek", *both)) is TaskOutcome.Completed)
+        assertEquals(listOf("tap:2"), performer.calls)
+        performer.calls.clear()
+        assertTrue(run(steps(false), callChat("Zeynep Örnek", *both)) is TaskOutcome.Completed)
+        assertEquals(listOf("tap:3"), performer.calls)
+        performer.calls.clear()
+        for (other in listOf("Zeynep Başka", null)) assertTrue(run(steps(true), callChat(other, *both)) is TaskOutcome.HandedOver)
+        assertTrue(run(steps(true), callChat("Zeynep Örnek", "menu" to "Diğer seçenekler")) is TaskOutcome.HandedOver)
+        assertEquals(emptyList<String>(), performer.calls)
+    }
+
+    @Test
+    fun oneCallButtonOpensAListFirst() {
+        // The list never shows: the button is pressed once, then the user is told, nothing else is touched.
+        val o = run(ApprovedPress.steps(PressTarget.AppCall("Zeynep Örnek", true), wa), callChat("Zeynep Örnek", "action_unified_call" to "Ara"))
+        assertTrue(o is TaskOutcome.HandedOver)
+        assertEquals(listOf("tap:2"), performer.calls)
     }
 
     @Test

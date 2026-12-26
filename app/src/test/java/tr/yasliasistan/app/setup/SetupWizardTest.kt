@@ -8,11 +8,12 @@ import org.junit.Test
 class SetupWizardTest {
 
     @Test
-    fun sevenPagesInTheOrderOfThePlan() {
-        assertEquals(7, SetupWizard.total)
+    fun everyPageComesOnceInOrder() {
+        assertEquals(WizardPage.entries.size, SetupWizard.total)
+        assertTrue(WizardPage.HOME_SCAN > WizardPage.ACCESSIBILITY) // the scan needs the service
         val seen = generateSequence(WizardPage.WELCOME, SetupWizard::next).toList()
         assertEquals(WizardPage.entries, seen)
-        assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), seen.map(SetupWizard::number))
+        assertEquals((1..SetupWizard.total).toList(), seen.map(SetupWizard::number))
         assertNull(SetupWizard.next(WizardPage.TRY))
     }
 

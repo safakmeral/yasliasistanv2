@@ -31,6 +31,11 @@ object BatteryGuide {
     fun unrestricted(context: Context): Boolean =
         context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) ?: true
 
+    /** The phone's own small window "Arka planda çalışsın mı?": one tap, the same on every maker. */
+    @android.annotation.SuppressLint("BatteryLife")
+    fun ask(context: Context): Boolean =
+        start(context, Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))) || open(context)
+
     /** The app's own page has the battery choice on every maker; the general list is the fallback. */
     fun open(context: Context): Boolean =
         start(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) ||

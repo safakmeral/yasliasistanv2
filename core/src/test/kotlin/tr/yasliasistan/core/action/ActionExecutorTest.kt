@@ -54,8 +54,16 @@ class ActionExecutorTest {
     }
 
     @Test
-    fun movedTargetIsNotTouched() {
-        val moved = screen(list, display.copy(bounds = Bounds(0, 600, 1080, 720)), sound)
+    fun aTargetPushedDownByALoadingPageIsStillPressed() {
+        val moved = display.copy(bounds = Bounds(0, 600, 1080, 600 + display.bounds.height))
+        val result = executor(ScriptedScreen(screen(list, moved, sound), displayPage)).execute(tap(display))
+        assertEquals(ExecutionCode.SUCCESS, result.code)
+    }
+
+    @Test
+    fun aMovedTargetWithATwinIsNotTouched() {
+        val h = display.bounds.height
+        val moved = screen(list, display.copy(bounds = Bounds(0, 600, 1080, 600 + h)), el(9, display.label!!, Bounds(0, 900, 1080, 900 + h)), sound)
         val result = executor(ScriptedScreen(moved)).execute(tap(display))
         assertEquals(ExecutionCode.SCREEN_CHANGED, result.code)
         assertTrue(performer.calls.isEmpty())
@@ -310,7 +318,7 @@ class ActionExecutorTest {
 
     @Test
     fun slowPlannerMakesTheExecutorReadTheScreenAgain() {
-        val moved = screen(list, display.copy(bounds = Bounds(0, 600, 1080, 720)), sound)
+        val moved = screen(list, display.copy(bounds = Bounds(0, 600, 1080, 640)), sound) // cut off now
         val screen = ScriptedScreen(home, moved)
         val slow = StepPlanner { time.now += 500; tap(display) } // e.g. waiting for the language model
         val result = executor(screen).runSequence(listOf(slow))

@@ -69,6 +69,11 @@ class SelectedSpeechEngine(
         )
     }
 
+    /** The microphone can be open while we talk without silencing our own voice. */
+    val listensAlongside: Boolean get() = choice.kind == EngineKind.WHISPER || system.ownMicrophone
+
+    override fun speechOver(): Boolean = active().speechOver()
+
     override fun finishListening() = active().finishListening()
 
     override fun cancel() = active().cancel()

@@ -71,8 +71,13 @@ internal object CommandWords {
 
     fun isFiller(token: String) = token in fillers
 
-    /** Kinds of video/voice call through an app; not handled by rules (left to the language model). */
-    fun isAppCallWord(token: String) = token.startsWith("goruntulu") || isWhatsApp(token)
+    /** A call that goes through WhatsApp: a video call, or WhatsApp named. */
+    fun isAppCallWord(token: String) = isVideo(token) || isWhatsApp(token)
+
+    fun isVideo(token: String) = token.startsWith("goruntulu")
+
+    /** "Görüntülü konuşmak istiyorum", "görüntülü görüşelim". */
+    fun isTalk(token: String) = token.startsWith("konus") || token.startsWith("gorus")
 
     // --- Settings ---
 

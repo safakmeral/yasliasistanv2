@@ -6,10 +6,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.os.Build
+import android.os.Looper
+import tr.yasliasistan.app.accessibility.ScreenActions
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.InstalledAppsSource
-import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.guide.GuideRecipes.SETTINGS_PACKAGE
+import tr.yasliasistan.core.log.SafeLog
 
 /**
  * Launcher entries of the phone, found with the MAIN/LAUNCHER intent declared in the manifest's
@@ -61,8 +63,11 @@ class CachedAppsSource(
     }
 }
 
+/** Time for a floating window to grow back to the whole screen. */
+internal const val UNFLOAT_MS = 900L
+
 /** Opens an app with its launcher intent (Low risk, undone with Back/Home; FG-71). */
-fun Context.launchApp(app: InstalledApp): Boolean {
+fun Context.launchApp(app: InstalledApp, fresh: Boolean = false): Boolean {
     val intent = (
         if (app.activityName.isBlank()) {
             packageManager.getLaunchIntentForPackage(app.packageName) ?: return false
@@ -70,9 +75,14 @@ fun Context.launchApp(app: InstalledApp): Boolean {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(app.packageName, app.activityName)
         }
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+    if (fresh && ScreenActions.floating?.invoke(app.packageName) == true && Looper.myLooper() != Looper.getMainLooper()) {
+        runCatching { startActivity(Intent(intent)) }
+        Thread.sleep(UNFLOAT_MS)
+    }
     // U-5 (device finding): Settings otherwise comes back on the sub-page it was left on (Ekran), and
     // a plan or route made for its main list then starts in the wrong place. It always opens at the top.
-    if (app.packageName == SETTINGS_PACKAGE) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    // [fresh]: a job starts on the app's first page, never on the video or chat it was left on.
+    if (fresh || app.packageName == SETTINGS_PACKAGE) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
     return try {
         startActivity(intent)
         true

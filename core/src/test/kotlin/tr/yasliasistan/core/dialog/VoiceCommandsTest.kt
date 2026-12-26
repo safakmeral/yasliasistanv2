@@ -60,4 +60,12 @@ class VoiceCommandsTest {
         assertFalse(VoiceCommands.withinOneEdit("anlat", "anla t x"))
         assertFalse(VoiceCommands.withinOneEdit("hatirladim", "hatirladik k"))
     }
+
+    @Test
+    fun theSmallModelsSpellingsOfDurCountInALesson() {
+        for (heard in listOf("doş", "Durdur", "dur dur", "tamam dur", "Sür artık.", "Yetar", "dur"))
+            org.junit.Assert.assertTrue(heard, VoiceCommands.soundsLikeStop(heard))
+        for (other in listOf("saat", "tamam", "doğru mu", "burası mı", "telefon", ""))
+            org.junit.Assert.assertFalse(other, VoiceCommands.soundsLikeStop(other))
+    }
 }

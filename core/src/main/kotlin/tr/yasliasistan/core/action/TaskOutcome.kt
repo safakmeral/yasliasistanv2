@@ -8,6 +8,7 @@ import tr.yasliasistan.core.screen.ScreenSnapshot
  * - [expect] is what the screen must show afterwards; null derives it ([StepExpectation.derive]);
  * - [inPackage]: the app the step must act in; another app in front stops the task (FG-24);
  * - [explore]: direction to scroll when the element is not visible (FG-28); null = do not search;
+ * - [patienceMs]: how long the element is waited for while the page is still loading, before scrolling;
  * - [name]: speakable name of the element sought, for the "bulamadım" question (memory only).
  */
 class TaskStep(
@@ -27,6 +28,7 @@ class TaskStep(
     val told: Boolean = true,
     /** B3: what the user does by hand before this step's tap ("Önce saati 07.00 yapın."); guides only. */
     val hint: String? = null,
+    val patienceMs: Long = 1_200,
 ) {
     override fun toString() = "TaskStep(inPackage=$inPackage, explore=$explore)"
 }

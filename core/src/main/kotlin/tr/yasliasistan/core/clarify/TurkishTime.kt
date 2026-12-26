@@ -57,9 +57,13 @@ internal object TurkishTime {
     private fun number(t: List<String>, i: Int): Num? {
         val token = t.getOrNull(i) ?: return null
         val lead = token.takeWhile(Char::isDigit)
+        if (lead.length > 2) return null
         if (lead.isNotEmpty()) {
-            val rest = token.drop(lead.length)
-            if (lead.length > 2 || (rest.isNotEmpty() && rest !in locative && rest !in dative && rest !in accusative && rest !in others)) return null
+            // The recognizer writes "beşe" as "5şe": the last letter of the number word stays before the ending.
+            val sound = units.getOrNull(lead.toInt().rem(10) - 1)?.last()
+            val endings = locative + dative + accusative + others
+            val rest = token.drop(lead.length).let { r -> if (r !in endings && r.length > 1 && r[0] == sound && r.drop(1) in endings) r.drop(1) else r }
+            if ( (rest.isNotEmpty() && rest !in locative && rest !in dative && rest !in accusative && rest !in others)) return null
             return Num(lead.toInt(), i + 1, rest, slippery = false, digits = lead)
         }
         if (token == "sifir") return Num(0, i + 1, "", slippery = false)

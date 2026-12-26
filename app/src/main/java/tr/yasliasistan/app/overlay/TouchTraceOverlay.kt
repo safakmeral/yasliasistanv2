@@ -10,6 +10,7 @@ import android.view.Gravity
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import tr.yasliasistan.app.R
+import tr.yasliasistan.core.action.MarkShape
 import tr.yasliasistan.core.action.Point
 import tr.yasliasistan.core.action.Swipe
 import tr.yasliasistan.core.action.TouchTrace
@@ -68,26 +69,57 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
     }
 
     /**
-     * "Ben yapayım" (demo, minimal G-40): a yellow ring around the element the user should press,
-     * kept for [holdMs]. It never takes touches, so the user presses the real button through it.
+     * The element the user should press is framed and the rest dimmed ([GuideMarkView]) for [holdMs]. It
+     * never takes touches, so the user presses the real button through it.
      */
     fun showGuide(box: Bounds, holdMs: Long = GUIDE_MS) {
         main.post {
-            removeGuideNow(notify = false) // only one guide ring at a time; the bubble stays aside
-            // A wide row (a chat in a list) gets a ring on the name, right of the profile picture
-            // (pressing the picture opens the profile, not the chat).
-            val wide = box.width > box.height * 5 / 2
-            val cx = if (wide) box.left + box.height * 2 else (box.left + box.right) / 2
-            val cy = (box.top + box.bottom) / 2
-            val ring = ((if (wide) box.height else minOf(box.width, box.height)) / 2 + pad).coerceIn(minOf(radius, maxGuideRadius), maxGuideRadius)
-            val mark = TouchTrace.tap(Point(cx, cy), ring)
-            val ringBox = TouchTrace.box(mark, pad)
-            guide = show(ringBox) { origin -> TouchTraceView(context, origin, mark, null) }
-                ?.also {
-                    animate(it, GROW_MS, holdMs)
-                    onGuideRing?.invoke(ringBox)
-                }
+            removeGuideNow(notify = false) // only one mark at a time
+            if (released) return@post
+            val d = res.displayMetrics.density
+            val shape = MarkShape.of(box, markArea(), pad = (6 * d).toInt(), corner = (18 * d).toInt(), minSize = (56 * d).toInt()) ?: return@post
+            val view = GuideMarkView(context, shape)
+            try {
+                val screen = screenBounds()
+                windowManager.addView(view, params(screen))
+            } catch (_: RuntimeException) {
+                return@post // the service is going away
+            }
+            OwnOverlayWindows.register(view)
+            guide = view
+            main.postDelayed({ if (guide === view) removeGuideNow() }, holdMs)
+            onGuideRing?.invoke(shape.box)
         }
+    }
+
+    /** Height of the phone's navigation buttons or gesture line. */
+    fun bottomBar(): Int = barInsets().second
+
+    private fun barInsets(): Pair<Int, Int> {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val i = windowManager.maximumWindowMetrics.windowInsets
+                .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars())
+            return i.top to i.bottom
+        }
+        fun size(name: String): Int = res.getIdentifier(name, "dimen", "android").let { if (it == 0) 0 else res.getDimensionPixelSize(it) }
+        return size("status_bar_height") to size("navigation_bar_height")
+    }
+
+    private fun screenBounds(): Bounds {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val r = windowManager.maximumWindowMetrics.bounds
+            return Bounds(r.left, r.top, r.right, r.bottom)
+        }
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.getRealMetrics(m)
+        return Bounds(0, 0, m.widthPixels, m.heightPixels)
+    }
+
+    private fun markArea(): Bounds {
+        val s = screenBounds()
+        val edge = (3 * res.displayMetrics.density).toInt()
+        return Bounds(s.left + edge, s.top + edge, s.right - edge, s.bottom - barInsets().second - edge)
     }
 
     /** Told (main thread) the ring's screen box when a guide ring appears, null when it goes. */
@@ -99,7 +131,7 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
      */
     fun buzz() {
         main.post {
-            val view = guide ?: shown.keys.lastOrNull() ?: return@post
+            val view: android.view.View = guide ?: shown.keys.lastOrNull() ?: return@post
             val kind = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                 android.view.HapticFeedbackConstants.REJECT
             } else {
@@ -166,20 +198,19 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
     }
 
     private fun removeGuideNow(notify: Boolean = true) {
-        guide?.let { v ->
-            if (!notify) guide = null
-            remove(v)
-        }
+        val v = guide ?: return
+        guide = null
+        detach(v)
+        if (notify) onGuideRing?.invoke(null)
     }
 
-    private val maxGuideRadius = res.displayMetrics.density.let { (56 * it).toInt() }
-
-    private var guide: TouchTraceView? = null
+    private var guide: GuideMarkView? = null
 
     /** Removes every mark at once (service ending). Main thread. */
     fun release() {
         released = true
         main.removeCallbacksAndMessages(null)
+        removeGuideNow()
         shown.keys.toList().forEach(::remove)
     }
 
@@ -221,10 +252,10 @@ class TouchTraceOverlay(private val context: Context) : TouchIndicator {
     private fun remove(view: TouchTraceView) {
         if (view !in shown) return
         shown.remove(view)?.cancel()
-        if (view === guide) {
-            guide = null
-            onGuideRing?.invoke(null)
-        }
+        detach(view)
+    }
+
+    private fun detach(view: android.view.View) {
         OwnOverlayWindows.unregister(view)
         try {
             windowManager.removeViewImmediate(view)

@@ -95,6 +95,11 @@ class LanguageModelPlanLoopTest {
 
     private val fresh = CloudFixtures.screen(CloudFixtures.el(1, "Parlaklık"), CloudFixtures.el(2, "Yazı boyutu"))
 
+    /** The user went to another app. */
+    private val elsewhere = tr.yasliasistan.core.action.ActionFixtures.screen(
+        tr.yasliasistan.core.action.ActionFixtures.el(1, "Oyna", tr.yasliasistan.core.screen.Bounds(0, 0, 100, 100), pkg = "org.example.game"), pkg = "org.example.game",
+    )
+
     private fun completed() = TaskOutcome.Completed(1, snapshot)
     private fun mismatch(problem: StepProblem, done: Int = 0) = TaskOutcome.NeedsUser(problem, false, done, "SORU", snapshot)
 
@@ -145,10 +150,12 @@ class LanguageModelPlanLoopTest {
     }
 
     @Test
-    fun aModelPlanAlwaysNeedsConfirmationAndIsNeverRepeated() {
+    fun aSurePlanStartsAtOnceAndAnUnsureOneIsAsked() {
         val act = layer(FakeTransport(), FakeExecutor { completed() }).decide(Command("ekran ayarlarını aç")) as Decision.Act
         val action = act.action as Action.RunPlan
-        assertEquals(Risk.MEDIUM, RiskClassifier.DEFAULT.assess(action)) // the coordinator asks first
+        assertEquals(Risk.LOW, RiskClassifier.DEFAULT.assess(action)) // every risky step in it is still asked on its own
+        val unsure = layer(FakeTransport { FakeTransport.ok(FakeTransport.PLAN_RESULT_UNSURE) }, FakeExecutor { completed() }).decide(Command("ekran ayarlarını aç")) as Decision.Act
+        assertEquals(Risk.MEDIUM, RiskClassifier.DEFAULT.assess(unsure.action))
         assertFalse("ekran" in action.toString())
     }
 
@@ -230,10 +237,29 @@ class LanguageModelPlanLoopTest {
     @Test
     fun screenChangedBeforeAnyStepOfThePartStillEndsTheTask() {
         val transport = FakeTransport()
-        val l = layer(transport, FakeExecutor { mismatch(StepProblem.SCREEN_CHANGED, done = 0) })
+        val l = layer(transport, FakeExecutor { mismatch(StepProblem.SCREEN_CHANGED, done = 0).copy(screen = elsewhere) })
         val action = (l.decide(Command("ekran ayarlarını aç")) as Decision.Act).action as Action.RunPlan
         assertEquals("SORU", l.run(action)) // NFG-07: the user moved the screen
         assertEquals(1, transport.requests.size)
+    }
+
+    /** Device finding: a misread command led the model to "Geri ara" in the call log. It is not even offered. */
+    @Test
+    fun aPlanNeverPressesACallButton() {
+        val dialer = "com.samsung.android.dialer"
+        snapshot = tr.yasliasistan.core.action.ActionFixtures.screen(
+            tr.yasliasistan.core.action.ActionFixtures.el(1, "Tuş takımı", tr.yasliasistan.core.screen.Bounds(0, 0, 100, 100), pkg = dialer),
+            tr.yasliasistan.core.action.ActionFixtures.el(2, "Geri ara", tr.yasliasistan.core.screen.Bounds(0, 200, 500, 300), pkg = dialer), pkg = dialer,
+        )
+        val transport = FakeTransport { FakeTransport.ok(plan(TAP_2)) }
+        val executor = FakeExecutor { completed() }
+        val l = LanguageModelLayer(
+            client = CloudClient(gate, { CloudFixtures.config }, transport), phrases = Phrases, newMasking = { MaskingSession() }, screen = { snapshot },
+            scope = { tr.yasliasistan.core.masking.ScreenScope(allowedPackages = setOf(dialer)) }, installedApps = { emptyList() }, executor = executor, clock = { now },
+        )
+        val action = (l.decide(Command("sudoku bul")) as Decision.Act).action as Action.RunPlan
+        l.run(action)
+        assertTrue(executor.runs.isEmpty())
     }
 
     @Test
@@ -261,7 +287,7 @@ class LanguageModelPlanLoopTest {
     @Test
     fun endsThatANewPlanMustNotFixMakeNoCall() {
         val endings = listOf(
-            mismatch(StepProblem.SCREEN_CHANGED) to "SORU", // the user moved on: last word is theirs (NFG-07)
+            mismatch(StepProblem.SCREEN_CHANGED).copy(screen = elsewhere) to "SORU", // the user moved on: last word is theirs (NFG-07)
             mismatch(StepProblem.UNEXPECTED_WINDOW) to "SORU", // G-28
             TaskOutcome.Declined(0, "HAYIR", null) to "HAYIR", // risk gate: no yes
             TaskOutcome.Refused(RefusalReason.VERIFICATION_CODE_SCREEN, 0, "KOD_EKRANI") to "KOD_EKRANI", // G-27

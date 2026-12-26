@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -14,6 +16,7 @@ import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.MediaStore
@@ -75,14 +78,21 @@ internal class DailyDeviceActions(private val context: Context) {
         )
         is DailyAction.ShowPhotos -> start(
             if (action.latest) "Fotoğraflarınız ekranda. Son çektiğiniz en üstte ya da en altta duruyor." else "Fotoğraflarınız ekranda.",
-            Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY),
+            galleryPage().fresh(),
             Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI),
             failed = "Fotoğraf uygulamasını açamadım.",
         )
         is DailyAction.Search -> search(action)
+        // The video is chosen on the screen: PlayTask. This is the plain search for a phone without YouTube.
+        is DailyAction.Play -> search(DailyAction.Search(SearchPlace.YOUTUBE, action.query))
+        DailyAction.ShowDownloads -> start(
+            "İndirilenler klasörü ekranda.",
+            Intent("android.intent.action.VIEW_DOWNLOADS").fresh(),
+            failed = "Dosya uygulamasını açamadım.",
+        )
         DailyAction.ShowCalls -> start(
             "Aramalarınız ekranda.",
-            Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE),
+            Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE).fresh(),
             Intent(Intent.ACTION_DIAL),
         )
         is DailyAction.AddContact -> start(
@@ -92,6 +102,21 @@ internal class DailyDeviceActions(private val context: Context) {
                 action.number?.let { putExtra(ContactsContract.Intents.Insert.PHONE, it) }
             },
             failed = "Rehberi açamadım.",
+        )
+        is DailyAction.AddEvent -> start(
+            if (action.start == null) "Tarihi seçip Kaydet'e dokunun." else "Bilgileri kontrol edip Kaydet'e dokunun.",
+            Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
+                action.title?.let { putExtra(CalendarContract.Events.TITLE, it.replaceFirstChar { c -> c.titlecase(java.util.Locale.forLanguageTag("tr")) }) }
+                action.start?.let {
+                    // A whole day is given in UTC, as the calendar keeps it.
+                    val zone = if (action.allDay) java.time.ZoneOffset.UTC else java.time.ZoneId.systemDefault()
+                    val begin = it.atZone(zone).toInstant().toEpochMilli()
+                    putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+                    putExtra(CalendarContract.EXTRA_EVENT_END_TIME, begin + if (action.allDay) DAY_MS else HOUR_MS)
+                    putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, action.allDay)
+                }
+            },
+            failed = "Takvimi açamadım.",
         )
         DailyAction.Emergency -> {
             EmergencyActivity.start(context)
@@ -183,7 +208,7 @@ internal class DailyDeviceActions(private val context: Context) {
         return when (s.place) {
             SearchPlace.WEB -> start("Sonuçlar ekranda.", view("https://www.google.com/search?q=$q"), failed = noBrowser)
             SearchPlace.YOUTUBE -> start(
-                "Videolar ekranda. İzlemek istediğinize dokunun.",
+                "Videolar ekranda.",
                 view("https://www.youtube.com/results?search_query=$q", "com.google.android.youtube"),
                 view("https://www.youtube.com/results?search_query=$q"),
                 failed = noBrowser,
@@ -199,11 +224,26 @@ internal class DailyDeviceActions(private val context: Context) {
         }
     }
 
+    /**
+     * The gallery's own first page. Samsung's gallery does not answer the general "open the gallery" call (its filter
+     * has no default category) and the next one, "show the pictures", opened a single broken picture; so it is looked up.
+     */
+    private fun galleryPage(): Intent {
+        val pm = context.packageManager
+        val general = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_GALLERY)
+        val pick = pm.queryIntentActivities(general, 0).maxByOrNull { it.priority }?.activityInfo
+        return pick?.let { pm.getLaunchIntentForPackage(it.packageName) ?: Intent(general).setClassName(it.packageName, it.name) }
+            ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
+    }
+
+    /** The app's own first page, not the photo, folder or chat it was left on. */
+    private fun Intent.fresh() = addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK)
+
     /** The first intent some app answers. */
     private fun start(done: String, vararg intents: Intent, failed: String? = null): DeviceResult {
         for (intent in intents) {
             try {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(settled(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return DeviceResult.Done(done)
             } catch (e: ActivityNotFoundException) {
                 SafeLog.event(TAG, "no app for intent, next", SafeLog.Level.WARN)
@@ -214,10 +254,27 @@ internal class DailyDeviceActions(private val context: Context) {
         return DeviceResult.Failed(failed)
     }
 
+    /**
+     * Two apps may answer (Samsung: "Dosyalar" and "Dosyalarım") and the phone would ask "hangisiyle";
+     * with no default chosen the phone maker's own app is taken, so the user never meets that window.
+     */
+    private fun settled(intent: Intent): Intent {
+        if (intent.component != null || intent.`package` != null || intent.selector != null) return intent
+        val pm = context.packageManager
+        val best = pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: return intent
+        if (!best.name.contains("Resolver") && best.packageName != "android") return intent
+        val all = pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo }
+        val own = all.filter { it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0 }
+        val pick = own.firstOrNull { !it.packageName.startsWith("com.google.") && !it.packageName.startsWith("com.android.") } ?: own.firstOrNull() ?: all.firstOrNull() ?: return intent
+        return intent.setClassName(pick.packageName, pick.name)
+    }
+
     private companion object {
         const val LOUD = "Telefon artık sesli çalacak."
         const val TAG = "DailyAction"
         const val NO_TORCH = "Bu telefonda fener bulamadım."
+        const val HOUR_MS = 3_600_000L
+        const val DAY_MS = 24 * HOUR_MS
         const val SCREENSHOT_DELAY_MS = 600L
     }
 }
