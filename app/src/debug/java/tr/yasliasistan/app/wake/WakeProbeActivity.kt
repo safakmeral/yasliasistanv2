@@ -20,7 +20,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import kotlin.random.Random
 
 /**
- * DEBUG BUILDS ONLY: measures "Hey yardımcı" (B8) without a sound. The phone's own voice writes the
+ * DEBUG BUILDS ONLY: measures "Liva" (B8) without a sound. The phone's own voice writes the
  * sentences to files (nothing is played), a little room noise is added, and they go through the same
  * segmenter, model and matcher as the microphone. Synthetic speech, no air in between: this is an
  * upper bound, not the acoustic measurement of the plan.
@@ -57,7 +57,7 @@ class WakeProbeActivity : Activity() {
         var hit = 0
         repeat(CALLS) { i ->
             voices.getOrNull(i % voices.size.coerceAtLeast(1))?.let(tts::setVoice)
-            if (check(whisper, "Hey yardımcı", tones[(i / voices.size.coerceAtLeast(1)) % tones.size])) hit++
+            if (check(whisper, "Liva", tones[(i / voices.size.coerceAtLeast(1)) % tones.size])) hit++
         }
         Log.i(TAG, "RESULT calls=$CALLS detected=$hit")
         var wrong = 0
@@ -92,7 +92,7 @@ class WakeProbeActivity : Activity() {
             all.copyInto(frame, 0, start, start + FRAME)
             val clip = segments.onFrame(frame, FRAME) ?: continue
             val t = SystemClock.elapsedRealtime()
-            val heard = WakeListener.hear(whisper, clip, timer)?.text.orEmpty()
+            val heard = tr.yasliasistan.speech.ears.SmallEar.hearNow(clip).orEmpty()
             val hit = WakePhrase.heardIn(heard)
             Log.i(TAG, "${if (hit) "CALL" else "no  "} rate=${tone.first} pitch=${tone.second} ${SystemClock.elapsedRealtime() - t} ms | $text | $heard")
             called = called || hit
@@ -117,11 +117,9 @@ class WakeProbeActivity : Activity() {
         const val LEVEL = 0.4
         const val NOISE = 60
         val OTHER = listOf(
-            "Bugün hava çok güzel, biraz yürüyelim mi?", "Yardımcı olur musunuz, şu poşeti taşıyamıyorum.", "Müdür yardımcısı yarın gelecekmiş.",
-            "Hey, nereye gidiyorsun?", "Çocuklar okuldan geldi mi?", "Akşama ne pişirelim?", "Haberlerde yağmur var dediler.", "Komşumuz çok yardımsever biri.",
-            "Hey gidi günler hey.", "Bana yardım eder misin?", "Ev yardımcısı arıyoruz.", "Kahveni şekerli mi içersin?", "Dün doktora gittim, ilaç yazdı.",
-            "Heybeyi arabaya koydum.", "Yarın mı geliyorsun, öbür gün mü?", "Televizyonun sesini kısar mısın?", "Hadi yavrum yemeğe gel.", "Torunum bu sene üniversiteye başladı.",
-            "Hey yarın maç var.", "Otobüs yarım saat gecikti.", "Bu gömlek sana çok yakışmış.", "Pazardan domates aldım.", "Yardım kampanyası başlamış.", "Saat kaçta çıkıyoruz?",
+            "Bugün hava çok güzel, biraz yürüyelim mi?", "Şu poşeti taşıyamıyorum.", "Hava", "Lira", "Yüz lira verdim.", "Leyla", "Elif", "Ali var", "Ne var?", "Dilara", "Olivya", "Ayva",
+            "Hey, nereye gidiyorsun?", "Çocuklar okuldan geldi mi?", "Haberlerde yağmur var dediler.", "Lider", "Evet", "Hayır", "Tamam", "Liman", "Riva'ya gidelim mi?",
+            "Kahveni şekerli mi içersin?", "Televizyonun sesini kısar mısın?", "Nihal", "Livaneli dinliyorum.", "Saat kaçta çıkıyoruz?", "Bilmem ki.", "Niye?", "Selam", "Merhaba",
         )
     }
 }

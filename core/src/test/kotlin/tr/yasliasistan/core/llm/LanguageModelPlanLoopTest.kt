@@ -333,7 +333,7 @@ class LanguageModelPlanLoopTest {
     fun questionOrCannotDoOnReplanEndsTheTask() {
         val question = """{"geri_okuma":"","netlestirme_sorusu":"Hangisi?","yapamam":null,"guven":"dusuk","adimlar":[]}"""
         val cannot = """{"geri_okuma":"","netlestirme_sorusu":null,"yapamam":"Bunu yapamam.","guven":"yuksek","adimlar":[]}"""
-        for ((answer, said) in listOf(question to "ANLAMADIM", cannot to "Bunu yapamam.")) {
+        for ((answer, said) in listOf(question to "Hangisi?", cannot to "Bunu yapamam.")) {
             val transport = FakeTransport { if (it == 1) FakeTransport.ok(FakeTransport.PLAN_RESULT) else FakeTransport.ok(answer) }
             val executor = FakeExecutor { mismatch(StepProblem.NOT_FOUND) }
             val l = layer(transport, executor)

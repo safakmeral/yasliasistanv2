@@ -4,11 +4,15 @@ package tr.yasliasistan.core.consent
  * Holds the user's consent decisions. Every purpose defaults to "no" (not pre-ticked); a decision
  * counts only for the notice text version it was given for. Changes take effect in memory first,
  * so a revocation stops cloud calls at once, then they are written to [store].
+ *
+ * [changedIn]: the notice version in which the text of a purpose last changed its meaning. A new consent next to
+ * the others does not take back what was already allowed; only a changed one is asked again.
  */
 class ConsentManager(
     private val store: ConsentStore,
     private val currentTextVersion: Int,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val changedIn: (ConsentPurpose) -> Int = { currentTextVersion },
 ) : CloudTransferGate {
 
     private val lock = Any()
@@ -19,7 +23,7 @@ class ConsentManager(
     fun status(purpose: ConsentPurpose): ConsentStatus = synchronized(lock) {
         val record = records[purpose] ?: return ConsentStatus.NOT_ASKED
         when {
-            record.textVersion != currentTextVersion -> ConsentStatus.OUTDATED
+            record.textVersion !in changedIn(purpose)..currentTextVersion -> ConsentStatus.OUTDATED
             record.decision == ConsentDecision.GRANTED -> ConsentStatus.GRANTED
             else -> ConsentStatus.REFUSED
         }

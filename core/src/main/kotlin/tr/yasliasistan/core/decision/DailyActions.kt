@@ -3,8 +3,14 @@ package tr.yasliasistan.core.decision
 /** Phone switches the assistant can bring to a wanted state (B2). */
 enum class PhoneToggle { WIFI, BLUETOOTH, DARK_MODE, AIRPLANE, LOCATION, MOBILE_DATA, ROTATION, DO_NOT_DISTURB }
 
+/** The phone's separate sounds. ASSISTANT is our own voice. */
+enum class SoundTarget { MEDIA, RING, ALARM, CALL, ASSISTANT }
+
 /** Accessibility global actions a user can ask for. */
 enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT }
+
+/** The keys of whatever plays now (the phone's own media keys). */
+enum class MediaKey { PAUSE, PLAY, NEXT, PREVIOUS }
 
 /** Lessons that need no person, number or query. */
 enum class TeachTopic { CALL, MESSAGE, WHATSAPP, WHATSAPP_CALL, WEB_SEARCH, YOUTUBE_SEARCH, MAP_SEARCH }
@@ -33,7 +39,24 @@ sealed interface DailyAction : Action {
         override val spokenName get() = "alarmlar"
     }
 
-    data class StartTimer(val seconds: Int) : DailyAction {
+    /**
+     * Turns an alarm off (it stays in the clock app's list, switched off). [hour] null = the one ringing now, or
+     * the list when none rings; [all] = every alarm.
+     */
+    data class CancelAlarm(val hour: Int? = null, val minute: Int = 0, val all: Boolean = false) : DailyAction {
+        init {
+            require(hour == null || (hour in 0..23 && minute in 0..59 && !all)) { "invalid alarm" }
+        }
+
+        override val spokenName get() = "alarm"
+    }
+
+    data object CancelTimer : DailyAction {
+        override val spokenName get() = "zamanlayıcı"
+    }
+
+    /** Counts to the second. [label] = what it is for ("ilacımı"). */
+    data class StartTimer(val seconds: Int, val label: String? = null) : DailyAction {
         init {
             require(seconds in 1..MAX_SECONDS) { "invalid timer" }
         }
@@ -44,18 +67,52 @@ sealed interface DailyAction : Action {
             /** AlarmClock.EXTRA_LENGTH allows 24 hours. */
             const val MAX_SECONDS = 24 * 3600
         }
+
+        override fun toString() = "StartTimer($seconds, label=${label != null})"
+    }
+
+    /** The running timer gets [by] seconds more (or fewer); how much is left is known only when it is done. */
+    data class ExtendTimer(val by: Int) : DailyAction {
+        init {
+            require(by != 0 && by in -StartTimer.MAX_SECONDS..StartTimer.MAX_SECONDS) { "invalid change" }
+        }
+
+        override val spokenName get() = "zamanlayıcı"
+    }
+
+    /** The alarm set as [from] rings at [to] instead; the old one is switched off. */
+    data class MoveAlarm(val from: SetAlarm, val to: SetAlarm) : DailyAction {
+        override val spokenName get() = "alarm"
+    }
+
+    /** The page in front moves on: [down] shows what is further down. */
+    data class ScrollPage(val down: Boolean) : DailyAction {
+        override val spokenName get() = "sayfa"
+    }
+
+    /** A comment under what is open in front. It is public, so it is always read back first. */
+    data class WriteComment(val text: String) : DailyAction {
+        init {
+            require(text.isNotBlank()) { "empty comment" }
+        }
+
+        override val spokenName get() = "yorum"
+        override fun toString() = "WriteComment(<hidden>)"
     }
 
     data class Torch(val on: Boolean) : DailyAction {
         override val spokenName get() = "fener"
     }
 
-    /** Ringer off ([on]) or back to normal. */
-    data class Silence(val on: Boolean) : DailyAction {
+    /**
+     * Ringer off ([on]) or back to normal; [vibrate]: it buzzes instead of being fully silent. [guessed]: only
+     * "sesi aç" was said and the ringer was off, so the other meaning (music louder) is mentioned at the end.
+     */
+    data class Silence(val on: Boolean, val vibrate: Boolean = false, val guessed: Boolean = false) : DailyAction {
         override val spokenName get() = "sessiz"
     }
 
-    data class SetVolumeLevel(val percent: Int) : DailyAction {
+    data class SetVolumeLevel(val percent: Int, val target: SoundTarget = SoundTarget.MEDIA) : DailyAction {
         init {
             require(percent in 0..100) { "invalid percent" }
         }
@@ -111,6 +168,11 @@ sealed interface DailyAction : Action {
     data class Play(val query: String, val watch: Boolean = false) : DailyAction {
         override val spokenName get() = "video"
         override fun toString() = "Play(watch=$watch)"
+    }
+
+    /** "Şarkıyı durdur", "sıradakine geç": pressed like the key of a headset, whatever app is playing. */
+    data class PressMedia(val key: MediaKey) : DailyAction {
+        override val spokenName get() = "oynatma"
     }
 
     /** The phone's "İndirilenler" folder. */

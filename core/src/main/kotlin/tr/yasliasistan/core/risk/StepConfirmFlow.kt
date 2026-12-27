@@ -3,6 +3,7 @@ package tr.yasliasistan.core.risk
 import tr.yasliasistan.core.Defaults
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.dialog.ConfirmationParser.Answer
+import tr.yasliasistan.core.text.TurkishText
 
 /** What the user did while a step's confirmation question is open (G-26). */
 sealed interface ConfirmSignal {
@@ -48,8 +49,8 @@ sealed interface ConfirmStep {
  * - High: two separate yeses; the second is asked as its own question, and a yes within
  *   [minGapMs] of the first (double tap) is the same touch. The second yes counts only after the
  *   second question was put ([presented]) and [secondListenMs] has passed (UD-3).
- * - Soft assents ("tamam", "olur") and interim transcripts are not a yes here (only Low risk accepts
- *   them, and Low risk is never asked). An unclear answer is asked once more, a second one is "no".
+ * - Soft assents ("tamam", "olur") are a yes for Medium only; interim transcripts never are. The button's
+ *   own name ("gönder") is a yes. An unclear answer is asked once more, a second one is "no".
  * - "No", silence and "Dur" are "no". A touch outside the buttons changes nothing.
  */
 class StepConfirmFlow(
@@ -57,6 +58,8 @@ class StepConfirmFlow(
     private val clock: () -> Long,
     private val minGapMs: Long = Defaults.HIGH_CONFIRM_GAP_MS,
     private val secondListenMs: Long = Defaults.HIGH_SECOND_LISTEN_MS,
+    /** What will be done ("“Gönder” yazan yere dokunacağım"): the button's own name said back is a yes. */
+    private val intent: String? = null,
 ) {
     /** When the SECOND question was put to the user (shown + started speaking); null = not yet. */
     private var secondAt: Long? = null
@@ -101,10 +104,18 @@ class StepConfirmFlow(
         return state
     }
 
-    private fun spoken(heard: ConfirmSignal.Heard): Answer = when (val a = ConfirmationParser.parse(heard.text)) {
+    private fun spoken(heard: ConfirmSignal.Heard): Answer = when (val a = ConfirmationParser.parse(heard.text, asked)) {
         Answer.YES -> if (heard.partialOnly) Answer.UNCLEAR else Answer.YES
-        Answer.SOFT_YES -> Answer.UNCLEAR
+        // The most serious steps (payment, deleting, the last press of a photo) keep their clear yes.
+        Answer.SOFT_YES -> if (heard.partialOnly || risk == Risk.HIGH) Answer.UNCLEAR else Answer.YES
         Answer.NO, Answer.UNCLEAR -> a
+    }
+
+    /** "“Gönder” yazan yere dokunacağım" as the question the parser knows: "gönderayım mı". */
+    private val asked: String? = intent?.let { QUOTED.find(it)?.groupValues?.get(1) }?.let(TurkishText::tokens)?.singleOrNull()?.takeIf { it.length in 2..12 }?.let { "${it}ayim mi" }
+
+    private companion object {
+        val QUOTED = Regex("[“\"]([^”\"]+)[”\"]")
     }
 
     private fun yes(now: ConfirmStep.Asking): ConfirmStep {

@@ -74,6 +74,38 @@ class VoiceCommandSessionTest {
         assertTrue(ports.launched.isEmpty())
     }
 
+    /** The user opened a video alone; then "Liva" - "durdur" (or typed) is about the video. */
+    @Test
+    fun stopIsForWhatPlaysAndOnlyThen() {
+        for (typed in listOf(true, false)) for (on in listOf(true, false)) {
+            val engine = FakeEngine()
+            val ports = Ports()
+            val device = object : DeviceActions {
+                val done = mutableListOf<tr.yasliasistan.core.decision.Action>()
+                override fun run(action: tr.yasliasistan.core.decision.Action) = DeviceResult.Done("Durdurdum.").also { done += action }
+            }
+            val now = object : tr.yasliasistan.core.clarify.PhoneFacts {
+                override fun now() = java.time.LocalDateTime.of(2026, 12, 27, 19, 0)
+                override fun battery() = null
+                override fun sound() = null
+            }
+            val noWords = java.lang.reflect.Proxy.newProxyInstance(javaClass.classLoader, arrayOf(tr.yasliasistan.core.context.ExplainPhrases::class.java)) { _, _, _ -> "" } as tr.yasliasistan.core.context.ExplainPhrases
+            val rules = DecisionEngine(RuleLayer(listOf(tr.yasliasistan.core.clarify.DailyRule(now) { listOf(settings) })))
+            val s = AssistantSession(
+                scheduler = ManualScheduler(), decisions = DecisionCoordinator(rules, Phrases, context = tr.yasliasistan.core.context.ConversationContext(noWords, soundOn = { on })),
+                background = HeldBackground(), speaker = FakeSpeaker(), texts = Texts, ports = ports,
+                microphoneFactory = { ui -> VoiceInputCoordinator(engine, { true }, ui).also { it.prepare() } }, clock = { 0L }, devices = device,
+            )
+            if (typed) s.onTyped("durdur") else {
+                s.onBubbleTapped()
+                engine.listener!!.onListening()
+                engine.finish(SpeechOutcome.Heard("Liva durdur"))
+            }
+            val want = if (on) listOf(tr.yasliasistan.core.decision.DailyAction.PressMedia(tr.yasliasistan.core.decision.MediaKey.PAUSE)) else emptyList()
+            assertEquals("typed=$typed playing=$on", want, device.done)
+        }
+    }
+
     @Test
     fun instantActionNeverOpensTheMicrophoneAgain() {
         session.onBubbleTapped()

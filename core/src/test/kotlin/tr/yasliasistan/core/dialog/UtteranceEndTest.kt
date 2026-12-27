@@ -16,4 +16,8 @@ class UtteranceEndTest {
 
     @Test
     fun anythingElseWaitsALittle() = all(UtteranceEnd.UNSURE_MS, "ozan", "akşam geliyorum")
+
+    @Test
+    fun aMessageWithoutItsWordsWaitsForThem() =
+        all(UtteranceEnd.MESSAGE_MS, "helenime whatsapp'tan mesaj gönder", "Ayşe'ye mesaj at", "Ali'ye WhatsApp'tan yaz")
 }

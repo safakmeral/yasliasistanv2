@@ -164,7 +164,7 @@ class SessionMetrics(
         val answered = event is DialogEvent.Heard || event is DialogEvent.ConfirmTapped
         return when {
             after is DialogState.Working -> MetricOutcome.YES
-            after is DialogState.ReadingBack && answered -> MetricOutcome.UNCLEAR
+            (after is DialogState.ReadingBack || after is DialogState.Processing) && answered -> MetricOutcome.UNCLEAR
             after is DialogState.Done && event is DialogEvent.TimerFired -> MetricOutcome.TIMEOUT
             after is DialogState.Done && answered -> MetricOutcome.NO
             else -> null

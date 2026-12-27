@@ -13,7 +13,7 @@ const fastConfig = {
 
 test('chain order and names come from the single config', () => {
   assert.deepEqual(MODEL_CHAIN.map((s) => s.model), [
-    'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b',
+    'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'gemini-3.6-flash',
   ]);
 });
 
@@ -50,7 +50,7 @@ test('Gemini request: temperature 0, minimal thinking, JSON schema, key only in 
 test('Gemini quota on both models -> Groq 120b with same schema', async () => {
   const f = fakeFetch({
     'gemini-3.5-flash-lite': () => status(429),
-    'gemini-3.6-flash': () => status(429),
+    'gemini-3.1-flash-lite': () => status(429),
     'openai/gpt-oss-120b': () => groqOk({ geri_okuma: 'groq' }),
   });
   const r = await runChain(REQ, ENV, deps(f), DEFAULT_CONFIG);
@@ -68,13 +68,13 @@ test('Gemini quota on both models -> Groq 120b with same schema', async () => {
 test('5xx, network error, timeout and invalid JSON each move to the next model', async () => {
   const f = fakeFetch({
     'gemini-3.5-flash-lite': () => status(503),
-    'gemini-3.6-flash': () => 'throw',
+    'gemini-3.1-flash-lite': () => 'throw',
     'openai/gpt-oss-120b': () => 'hang',
     'openai/gpt-oss-20b': () => new Response(JSON.stringify({ choices: [{ message: { content: 'not json' } }] })),
   });
   const r = await runChain(REQ, ENV, deps(f), fastConfig);
   assert.deepEqual(r, { ok: false, code: 'PROVIDERS_UNAVAILABLE' });
-  assert.equal(f.calls.length, 4);
+  assert.equal(f.calls.length, MODEL_CHAIN.length);
 });
 
 test('all models out of quota -> QUOTA_EXHAUSTED', async () => {
@@ -83,16 +83,26 @@ test('all models out of quota -> QUOTA_EXHAUSTED', async () => {
   assert.deepEqual(await runChain(REQ, ENV, deps(f), DEFAULT_CONFIG), { ok: false, code: 'QUOTA_EXHAUSTED' });
 });
 
-test('other provider 4xx stops the chain (V-22)', async () => {
-  const f = fakeFetch({ 'gemini-3.5-flash-lite': () => status(400) });
+test('a model that refuses the request does not stop the others', async () => {
+  const f = fakeFetch({
+    'gemini-3.5-flash-lite': () => status(503),
+    'gemini-3.1-flash-lite': () => status(400),
+    'openai/gpt-oss-120b': () => groqOk({ geri_okuma: 'groq' }),
+  });
+  const r = await runChain(REQ, ENV, deps(f), DEFAULT_CONFIG);
+  assert.equal(r.model, 'openai/gpt-oss-120b');
+});
+
+test('refused by every model -> UPSTREAM_REJECTED', async () => {
+  const f = fakeFetch(Object.fromEntries(MODEL_CHAIN.map((s) => [s.model, () => status(400)])));
   assert.deepEqual(await runChain(REQ, ENV, deps(f), DEFAULT_CONFIG), { ok: false, code: 'UPSTREAM_REJECTED' });
-  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls.length, MODEL_CHAIN.length);
 });
 
 test('JSON array or empty output is invalid', async () => {
   const f = fakeFetch({
     'gemini-3.5-flash-lite': () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '[1]' }] } }] })),
-    'gemini-3.6-flash': () => new Response(JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] })),
+    'gemini-3.1-flash-lite': () => new Response(JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] })),
     'openai/gpt-oss-120b': () => groqOk({ geri_okuma: 'ok' }),
   });
   const r = await runChain(REQ, ENV, deps(f), DEFAULT_CONFIG);
@@ -103,7 +113,7 @@ test('missing Groq key: only Gemini steps run', async () => {
   const f = fakeFetch({});
   const r = await runChain(REQ, { GEMINI_API_KEY: 'k' }, deps(f), DEFAULT_CONFIG);
   assert.equal(r.code, 'PROVIDERS_UNAVAILABLE');
-  assert.deepEqual(f.calls.map((c) => c.model), ['gemini-3.5-flash-lite', 'gemini-3.6-flash']);
+  assert.deepEqual(f.calls.map((c) => c.model), ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.6-flash']);
 });
 
 test('no provider keys -> SERVER_MISCONFIGURED, no calls', async () => {
@@ -121,4 +131,28 @@ test('total deadline stops further attempts', async () => {
   assert.equal(r.code, 'PROVIDERS_UNAVAILABLE');
   assert.ok(f.calls.length < 4);
   assert.ok(Date.now() - started < 1_000);
+});
+
+test('a slow model gets company and the first good answer counts', async () => {
+  const cfg = { ...DEFAULT_CONFIG, timeouts: { attemptMs: 2_000, totalMs: 3_000, minAttemptMs: 10, hedgeMs: 30 } };
+  const f = fakeFetch({ 'gemini-3.5-flash-lite': () => 'hang', 'gemini-3.1-flash-lite': () => geminiOk({ geri_okuma: 'ikinci' }) });
+  const started = Date.now();
+  const r = await runChain(REQ, ENV, deps(f), cfg);
+  assert.equal(r.model, 'gemini-3.1-flash-lite');
+  assert.equal(r.attempts, 2);
+  assert.ok(Date.now() - started < 1_000);
+});
+
+test('at most two models run at the same time', async () => {
+  const cfg = { ...DEFAULT_CONFIG, timeouts: { attemptMs: 120, totalMs: 200, minAttemptMs: 100, hedgeMs: 10 } };
+  const f = fakeFetch(Object.fromEntries(MODEL_CHAIN.map((s) => [s.model, () => 'hang'])));
+  const r = await runChain(REQ, ENV, deps(f), cfg);
+  assert.equal(r.code, 'PROVIDERS_UNAVAILABLE');
+  assert.equal(f.calls.length, 2);
+});
+
+test('an answer without a required field moves to the next model', async () => {
+  const f = fakeFetch({ 'gemini-3.5-flash-lite': () => geminiOk({ baska: 1 }), 'gemini-3.1-flash-lite': () => geminiOk({ geri_okuma: 'tam' }) });
+  const r = await runChain(REQ, ENV, deps(f), DEFAULT_CONFIG);
+  assert.equal(r.result.geri_okuma, 'tam');
 });

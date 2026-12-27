@@ -77,7 +77,7 @@ class DecisionCoordinatorTest {
     @Test
     fun noMatchSaysItCannotDoItYet() {
         val c = coordinator()
-        assertEquals(DialogEvent.Replied(2, "Bunu henüz yapamıyorum.", expectsAnswer = false, followUp = false), c.decide(2, "tiktok aç"))
+        assertEquals(DialogEvent.Replied(2, "Bunu henüz yapamıyorum.", expectsAnswer = false, followUp = true), c.decide(2, "tiktok aç"))
         assertNull(c.takeAction(2))
     }
 
@@ -120,7 +120,7 @@ class DecisionCoordinatorTest {
         val c = coordinator()
         c.decide(1, "whatsapp aç")
         c.reset()
-        assertEquals(DialogEvent.Replied(2, "Bunu henüz yapamıyorum.", expectsAnswer = false, followUp = false), c.decide(2, "birincisi"))
+        assertEquals(DialogEvent.Replied(2, "Bunu henüz yapamıyorum.", expectsAnswer = false, followUp = true), c.decide(2, "birincisi"))
     }
 
     @Test

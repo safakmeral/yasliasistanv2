@@ -83,8 +83,8 @@ sealed interface Action {
         override fun toString() = "SendPhoto(id=${contact.id})"
     }
 
-    /** Change the volume of the stream the system considers active (no permission needed). */
-    data class AdjustVolume(val change: VolumeChange) : Action {
+    /** One step louder or quieter, or only the volume bar ([target] tells which sound). */
+    data class AdjustVolume(val change: VolumeChange, val target: SoundTarget = SoundTarget.MEDIA) : Action {
         override val spokenName get() = change.name
     }
 

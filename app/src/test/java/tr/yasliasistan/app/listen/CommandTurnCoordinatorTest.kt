@@ -68,6 +68,28 @@ class CommandTurnCoordinatorTest {
         assertEquals(1, ui.heard.size)
     }
 
+    /** 27.12.2026: "biraz daha büyüt" said over "Yazıları bir boy büyüttüm." was thrown away when the sentence ended. */
+    @Test
+    fun wordsSaidOverOurLastSentenceAreKeptForTheNextTurn() {
+        ready()
+        startCommands()
+        engine.listener!!.onPartialText("feneri yak")
+        coordinator.startTurn()
+        assertEquals("the same turn goes on", 1, engine.starts)
+        assertEquals(0, engine.cancels)
+        engine.finish(SpeechOutcome.Heard("feneri yak"))
+        assertEquals(listOf("feneri yak"), ui.heard)
+    }
+
+    /** "İptal" with leftovers of our own sentence before it stays "iptal" (it may mean the alarm just set). */
+    @Test
+    fun aStopWordKeepsItsOwnName() {
+        ready()
+        startCommands()
+        engine.listener!!.onPartialText(said.split(' ').takeLast(2).joinToString(" ") + " iptal")
+        assertEquals(listOf("iptal"), ui.heard)
+    }
+
     @Test
     fun ownVoiceAndOtherWordsNeverReachTheDialog() {
         ready()

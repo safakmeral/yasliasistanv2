@@ -29,6 +29,10 @@ fun HomeScreen(
     onFix: (MissingPart) -> Unit,
     onTeach: () -> Unit,
     onSettings: () -> Unit,
+    /** Null once the ringer may be switched directly. */
+    onRinger: (() -> Unit)? = null,
+    /** Null while the consent for the internet's help is decided (or no server is set up). */
+    onCloud: (() -> Unit)? = null,
 ) {
     ScreenColumn {
         PageTitle(stringResource(R.string.home_question))
@@ -39,6 +43,16 @@ fun HomeScreen(
         missing.forEach { part ->
             NoticeCard(Notice.ATTENTION, stringResource(if (part == MissingPart.ACCESSIBILITY) R.string.home_missing_a11y else R.string.home_missing_mic)) {
                 PrimaryButton(stringResource(R.string.home_fix)) { onFix(part) }
+            }
+        }
+        if (missing.isEmpty() && onCloud != null) {
+            NoticeCard(Notice.ATTENTION, stringResource(R.string.home_cloud_title), stringResource(R.string.home_cloud_body)) {
+                PrimaryButton(stringResource(R.string.home_cloud_button), onClick = onCloud)
+            }
+        }
+        if (missing.isEmpty() && onRinger != null) {
+            NoticeCard(Notice.ATTENTION, stringResource(R.string.home_ringer_title), stringResource(R.string.home_ringer_body)) {
+                SecondaryButton(stringResource(R.string.home_ringer_button), onClick = onRinger)
             }
         }
         SectionTitle(stringResource(R.string.home_examples_title))

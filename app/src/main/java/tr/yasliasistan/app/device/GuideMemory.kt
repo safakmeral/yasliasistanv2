@@ -99,6 +99,12 @@ object GuideMemory {
         override fun save(text: String) = put(NOTES_KEY, text)
     }
 
+    /** The user's own ways of saying things, learned from the cloud's answers. */
+    val phrases: tr.yasliasistan.core.llm.NoteStore = object : tr.yasliasistan.core.llm.NoteStore {
+        override fun load(): String? = get(PHRASES_KEY, touch = true)
+        override fun save(text: String) = put(PHRASES_KEY, text)
+    }
+
     val routes: RouteRecipeStore = object : RouteRecipeStore {
         override fun load(goal: RouteGoal, deviceKey: String): List<String>? {
             if (!AppConsents.isGranted(ConsentPurpose.RECIPE_MEMORY)) return null
@@ -133,6 +139,7 @@ object GuideMemory {
     private const val MAP_KEY = "launcher_map"
     private const val LEVEL_PREFIX = "guide_level_"
     private const val NOTES_KEY = "plan_notes"
+    private const val PHRASES_KEY = "plan_notes_phrases"
     private const val IDLE_KEY = "guide_idle_ms"
     private const val MIN_IDLE_MS = 5_000L
     private const val MAX_IDLE_MS = 120_000L

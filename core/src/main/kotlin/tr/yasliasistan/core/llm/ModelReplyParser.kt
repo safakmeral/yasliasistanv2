@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.action.WireAction
+import tr.yasliasistan.core.decision.Meant
 import tr.yasliasistan.core.llm.ResponseSchema as S
 
 /**
@@ -26,6 +27,8 @@ object ModelReplyParser {
     const val MAX_QUESTION_CHARS = 200
     const val MAX_REASON_CHARS = 200
     const val MAX_EXPECTED_CHARS = 200
+    const val MAX_COMMAND_CHARS = 300
+    const val MAX_ANSWER_CHARS = 400
 
     /** Field names models use for reasoning text; removed before validation. */
     val REASONING_FIELDS = setOf(
@@ -62,7 +65,24 @@ object ModelReplyParser {
         if (stepsJson.size > PromptTemplate.MAX_STEPS) throw Invalid(ReplyError.TOO_MANY_STEPS)
         val steps = stepsJson.map { step(it as? JsonObject ?: throw Invalid(ReplyError.WRONG_TYPE)) }
 
+        val command = string(o, S.COMMAND, MAX_COMMAND_CHARS, nullable = true)
+        val meant = Meant.ofWire(string(o, S.MEANT, 20, nullable = true))
+        val spoken = string(o, S.ANSWER, MAX_ANSWER_CHARS, nullable = true)
+        val goesBack = string(o, S.AFTER, 10, nullable = true) == S.AFTER_RETURN
+
         val kinds = listOf(question != null, cannot != null, steps.isNotEmpty()).count { it }
+        // The phone's own way goes before steps on the screen, and both before talk: some models fill in more than one.
+        if (kinds == 0 || (kinds == 1 && steps.isNotEmpty())) {
+            // Something to say to the user: the words were for the assistant after all.
+            if (command == null && spoken != null && meant == Meant.NOT_FOR_ME && steps.isEmpty()) return ModelReply.Answer(spoken)
+            if (command != null || meant != null) {
+                return ModelReply.Means(command, meant, if (steps.isEmpty() || readback.isBlank()) null else ModelReply.Plan(readback, confident, steps, goesBack))
+            }
+            // A lone "done" beside an answer is no plan: nothing is to be done but to say it.
+            if (spoken != null && steps.all { it.action.kind == "done" }) return ModelReply.Answer(spoken)
+        }
+        // "Ne yazayım?" together with the way to the text box: the question goes first, nothing is touched yet.
+        if (question != null && cannot == null && steps.isNotEmpty() && question.count { it == '?' } <= 1) return ModelReply.Question(question)
         if (kinds != 1) throw Invalid(ReplyError.NOT_EXACTLY_ONE)
         return when {
             question != null -> {
@@ -72,7 +92,7 @@ object ModelReplyParser {
             cannot != null -> ModelReply.CannotDo(cannot)
             else -> {
                 if (readback.isBlank()) throw Invalid(ReplyError.EMPTY_TEXT)
-                ModelReply.Plan(readback, confident, steps)
+                ModelReply.Plan(readback, confident, steps, goesBack)
             }
         }
     }

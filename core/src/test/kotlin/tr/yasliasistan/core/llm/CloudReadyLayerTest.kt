@@ -75,11 +75,16 @@ class CloudReadyLayerTest {
         gate.allowed = false
         val client = CloudClient(gate, { config }, FakeTransport())
         val offer = Decision.Say("IZIN?")
-        val layer = CloudReadyLayer(client, { error("must not be asked") }) { offer }
+        val why = Decision.Say("IZIN_KAPALI")
+        var now = 0L
+        val layer = CloudReadyLayer(client, { error("must not be asked") }, offerConsent = { offer }, withoutConsent = { why }, clock = { now })
         assertEquals(offer, layer.decide(Command("bir şey yap")))
-        assertEquals(null, layer.decide(Command("bir şey yap")))
+        // Not asked again and again, but the reason is always said (27.12.2026: it only said "yapamıyorum").
+        assertEquals(why, layer.decide(Command("bir şey yap")))
+        now += 11 * 60_000L
+        assertEquals(offer, layer.decide(Command("bir şey yap")))
         config = null
-        assertEquals(null, CloudReadyLayer(client, { error("must not be asked") }) { offer }.decide(Command("bir şey yap")))
+        assertEquals(null, CloudReadyLayer(client, { error("must not be asked") }, offerConsent = { offer }).decide(Command("bir şey yap")))
     }
 
     private object Phrases : LlmPhrases {

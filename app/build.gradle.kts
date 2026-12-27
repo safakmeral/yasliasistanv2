@@ -71,6 +71,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    androidResources { noCompress += "onnx" }
+
     buildFeatures {
         compose = true
         buildConfig = true

@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit
  *
  *   adb shell am start -n tr.yasliasistan.app/.wake.HearProbeActivity --es b64 <base64> ; adb logcat -s HearProbe
  */
+@android.annotation.TargetApi(31) // a measuring tool, run by hand on a newer phone only
 class HearProbeActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var tts: TextToSpeech

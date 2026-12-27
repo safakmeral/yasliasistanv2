@@ -32,7 +32,7 @@ object AppConsents {
 
     fun init(context: Context) {
         if (::manager.isInitialized) return
-        manager = ConsentManager(ConsentPrefsStore(context), PrivacyNotice.TEXT_VERSION)
+        manager = ConsentManager(ConsentPrefsStore(context), PrivacyNotice.TEXT_VERSION, changedIn = PrivacyNotice::changedIn)
         manager.setListener {
             mutableStatus.value = it
             observers.forEach { o -> o() }

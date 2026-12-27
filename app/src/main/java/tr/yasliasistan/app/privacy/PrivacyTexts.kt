@@ -13,6 +13,7 @@ object PrivacyTexts {
 
     fun purposeTitle(purpose: ConsentPurpose): Int = when (purpose) {
         ConsentPurpose.CLOUD_TRANSFER -> R.string.privacy_cloud_title
+        ConsentPurpose.VOICE_TRANSFER -> R.string.privacy_voice_title
         ConsentPurpose.RECIPE_MEMORY -> R.string.privacy_recipe_title
         ConsentPurpose.RESEARCH_AUDIO -> R.string.privacy_research_title
     }
@@ -22,6 +23,7 @@ object PrivacyTexts {
             R.string.privacy_cloud_body, R.string.privacy_cloud_where,
             R.string.privacy_cloud_risk, R.string.privacy_cloud_no,
         )
+        ConsentPurpose.VOICE_TRANSFER -> listOf(R.string.privacy_voice_body, R.string.privacy_voice_where, R.string.privacy_voice_no)
         ConsentPurpose.RECIPE_MEMORY -> listOf(R.string.privacy_recipe_body)
         ConsentPurpose.RESEARCH_AUDIO -> listOf(R.string.privacy_research_body)
     }
@@ -30,6 +32,7 @@ object PrivacyTexts {
     val details = listOf(
         R.string.privacy_d_controller_title, R.string.privacy_d_controller,
         R.string.privacy_d_data_title, R.string.privacy_d_data_device, R.string.privacy_d_data_cloud,
+        R.string.privacy_d_data_voice,
         R.string.privacy_d_purpose_title, R.string.privacy_d_purpose,
         R.string.privacy_d_recipients_title, R.string.privacy_d_recipient_google,
         R.string.privacy_d_recipient_groq, R.string.privacy_d_recipient_cloudflare,

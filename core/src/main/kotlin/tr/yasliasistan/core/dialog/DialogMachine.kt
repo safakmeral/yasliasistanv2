@@ -50,6 +50,22 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     private var announcement: Utterance? = null
     private var explainToken = 0
 
+    /** The yes/no question whose answer is being understood ([DialogEffect.Decide.question]). */
+    private var confirming: Confirming? = null
+    private class Confirming(val requestId: Int, val unclearAnswers: Int, val lowRisk: Boolean, val fallback: Answer)
+
+    /** Said after a "yes" when the job takes a while. */
+    private var afterYes: Utterance? = null
+
+    /** Said during the running job, to be done right after it. */
+    private var next: String? = null
+
+    /** The command came while waiting for more, not from a call: silence is a fitting answer to words not meant for us. */
+    private var fromFollowUp = false
+
+    /** The last words heard were not for us. */
+    private var ignored = false
+
     // B4: only a session spoken from its start continues listening; "tekrar söyle" then says the answer again.
     private var spoken = false
     private var lastClosing: Utterance? = null
@@ -62,7 +78,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             DialogEvent.BubbleTapped -> onTap(out)
             DialogEvent.TypingStarted -> onTypingStarted(out)
             is DialogEvent.TimerFired -> if (event.token != 0 && event.token == activeTimer) onTimer(out)
-            is DialogEvent.TextEntered -> onTyped(event.text, out)
+            is DialogEvent.TextEntered -> onTyped(if (event.command) DialogEvent.NewCommand(event.text) else DialogEvent.Heard(event.text), out)
             is DialogEvent.CannotListen -> onCannotListen(event.reason, out)
             is DialogEvent.HandledOnDevice -> onCannotListen(event.sentence, out)
             DialogEvent.UserInterrupted -> onUserInterrupted(out)
@@ -93,7 +109,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     }
 
     /** FG-04: typed text is a command (or an answer) without the microphone. */
-    private fun onTyped(text: String, out: MutableList<DialogEffect>) {
+    private fun onTyped(said: DialogEvent, out: MutableList<DialogEffect>) {
         typing = false
         spoken = false
         when (state) {
@@ -102,9 +118,9 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
                 out += DialogEffect.SessionStarted
                 forgetSession()
                 state = DialogState.Listening
-                onInput(DialogEvent.Heard(text), out)
+                onInput(said, out)
             }
-            else -> onInput(DialogEvent.Heard(text), out)
+            else -> onInput(said, out)
         }
     }
 
@@ -115,7 +131,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         finish(out, Utterance.Text(reason)) // no action: the safe side (NFG-07)
     }
 
-    /** "Hey yardımcı" inside an open session is only a call: what follows it counts. */
+    /** "Liva" inside an open session is only a call: what follows it counts. */
     private fun onInput(event: DialogEvent, out: MutableList<DialogEffect>) {
         val rest = when (event) {
             is DialogEvent.Heard -> WakePhrase.after(event.text)
@@ -188,6 +204,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             event is DialogEvent.NewCommand -> {
                 out += DialogEffect.CancelSpeech
                 out += DialogEffect.SessionStarted
+                fromFollowUp = true
                 onCommand(event.text, out)
             }
             event is DialogEvent.Heard || event == DialogEvent.ListenFailed -> listenForCommands(out)
@@ -210,8 +227,13 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
                 event.partialOnly || event.text.isBlank() -> out += DialogEffect.StartListening
                 else -> {
                     cancelTimer(out)
+                    fromFollowUp = true
                     onCommand(event.text, out)
                 }
+            }
+            is DialogEvent.NewCommand -> {
+                cancelTimer(out)
+                onCommand(event.text, out)
             }
             // The recognizer's own silence limit is shorter; the timer decides.
             DialogEvent.ListenFailed -> out += DialogEffect.StartListening
@@ -231,7 +253,10 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
 
     private fun onListening(event: DialogEvent, out: MutableList<DialogEffect>) {
         when (event) {
-            is DialogEvent.Heard -> onCommand(event.text, out, event.partialOnly)
+            is DialogEvent.Heard ->
+                if (!event.partialOnly && (VoiceCommands.closesAnyway(event.text) || (lastQuestion == null && VoiceCommands.isGoodbye(event.text)))) stop(out, Phrase.CLOSING) else onCommand(event.text, out, event.partialOnly)
+            // Known to be a command, although alone it would be a word for the assistant ("durdur" while a song plays).
+            is DialogEvent.NewCommand -> onCommand(event.text, out)
             DialogEvent.ListenFailed -> finish(out, Utterance.Template(Phrase.NOT_HEARD))
             else -> Unit
         }
@@ -243,6 +268,8 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             finish(out, Utterance.Template(Phrase.NOT_HEARD))
             return
         }
+        confirming = null
+        next = null
         val id = nextId()
         out += DialogEffect.Decide(id, text, partialOnly)
         state = DialogState.Processing(id)
@@ -256,7 +283,30 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         when {
             event is DialogEvent.Understood && event.requestId == s.requestId -> {
                 cancelTimer(out)
+                confirming = null
+                afterYes = event.announcement?.takeIf { timings.announceAfterMs > 0 }?.let(Utterance::Text)
                 readBack(out, s.requestId, Utterance.Text(event.readback), unclearAnswers = 0, lowRisk = event.lowRisk)
+            }
+            event is DialogEvent.AnswerRead && event.requestId == s.requestId -> {
+                cancelTimer(out)
+                val asked = confirming ?: return finish(out, Utterance.Template(Phrase.FAILED), followUp = true)
+                confirming = null
+                when {
+                    event.yes == true -> startWork(out, asked.requestId)
+                    event.yes == false || asked.fallback == Answer.NO || asked.unclearAnswers > 0 -> finish(out, Utterance.Template(Phrase.CANCELLED), followUp = true)
+                    else -> readBack(out, asked.requestId, Utterance.Template(Phrase.CONFIRM_AGAIN), unclearAnswers = 1, lowRisk = asked.lowRisk)
+                }
+            }
+            event is DialogEvent.NotForMe && event.requestId == s.requestId -> {
+                cancelTimer(out)
+                if (fromFollowUp && spoken && timings.followUpMs > 0) {
+                    // Once more, then it is quiet: a whole song must not keep the microphone open.
+                    if (ignored) return endSilently(out)
+                    ignored = true
+                    startFollowUp(out)
+                } else {
+                    finish(out, Utterance.Text(event.otherwise), followUp = true)
+                }
             }
             event is DialogEvent.Proceeding && event.requestId == s.requestId -> {
                 cancelTimer(out)
@@ -332,14 +382,25 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     ) {
         val result = when (event) {
             is DialogEvent.ConfirmTapped -> if (event.yes) Answer.YES else Answer.NO
-            is DialogEvent.Heard -> spokenAnswer(event, lowRisk)
+            is DialogEvent.Heard -> spokenAnswer(event)
             else -> return
         }
         out += DialogEffect.StopListening
         cancelTimer(out)
         explainToken = 0
+        val words = (event as? DialogEvent.Heard)?.takeUnless { it.partialOnly || it.text.isBlank() }?.text
+        val question = (lastQuestion as? Utterance.Text)?.text
         when {
             result == Answer.YES -> startWork(out, requestId)
+            // Neither yes nor no, or a "no" with a new wish after it: the words themselves are looked at first.
+            words != null && question != null && (result == Answer.UNCLEAR || ConfirmationParser.insteadOf(words) != null) -> {
+                val id = nextId()
+                confirming = Confirming(requestId, unclearAnswers, lowRisk, result)
+                out += DialogEffect.Decide(id, words, question = question)
+                state = DialogState.Processing(id)
+                scheduleTimer(out, timings.progressAfterMs)
+                listenForCommands(out)
+            }
             result == Answer.UNCLEAR && unclearAnswers == 0 ->
                 readBack(out, requestId, Utterance.Template(Phrase.CONFIRM_AGAIN), unclearAnswers = 1, lowRisk = lowRisk)
             // "No", or a second unclear answer: do nothing (NFG-07, the safe side).
@@ -348,21 +409,20 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     }
 
     /**
-     * A spoken yes counts only from a final transcript (NFG-18; UD-1 Ö-1), and a soft assent
-     * ("olur", "tamam") only for Low risk (V-12; UD-1 Ö-2). Otherwise it is asked once more.
+     * A spoken yes counts only from a final transcript (NFG-18; UD-1 Ö-1). Every natural assent is one
+     * ("olur", "tamam", the question's own verb: "Açayım mı?" "aç"; user's decision, 27.12.2026).
      */
-    private fun spokenAnswer(heard: DialogEvent.Heard, lowRisk: Boolean): Answer =
-        when (val parsed = ConfirmationParser.parse(heard.text)) {
+    private fun spokenAnswer(heard: DialogEvent.Heard): Answer =
+        when (val parsed = ConfirmationParser.parse(heard.text, (lastQuestion as? Utterance.Text)?.text)) {
             Answer.NO, Answer.UNCLEAR -> parsed
-            Answer.YES, Answer.SOFT_YES -> when {
-                heard.partialOnly -> Answer.UNCLEAR
-                parsed == Answer.SOFT_YES && !lowRisk -> Answer.UNCLEAR
-                else -> Answer.YES
-            }
+            Answer.YES, Answer.SOFT_YES -> if (heard.partialOnly) Answer.UNCLEAR else Answer.YES
         }
 
     private fun startWork(out: MutableList<DialogEffect>, requestId: Int) {
         out += DialogEffect.Execute(requestId)
+        ignored = false
+        if (announcement == null) announcement = afterYes
+        afterYes = null
         state = DialogState.Working(requestId)
         scheduleTimer(out, if (announcement != null) timings.announceAfterMs else timings.progressAfterMs)
         listenForCommands(out)
@@ -370,6 +430,17 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
 
     private fun onWorking(s: DialogState.Working, event: DialogEvent, out: MutableList<DialogEffect>) {
         when {
+            // The user already said what comes next: no sentence in between.
+            (event is DialogEvent.ExecutionSucceeded && event.requestId == s.requestId) && next != null -> {
+                val text = next.orEmpty()
+                cancelTimer(out)
+                out += DialogEffect.CancelSpeech
+                onCommand(text, out)
+            }
+            event is DialogEvent.NextCommand -> {
+                next = event.text
+                listenForCommands(out)
+            }
             event is DialogEvent.ExecutionSucceeded && event.requestId == s.requestId ->
                 finish(out, event.doneText?.let(Utterance::Text) ?: Utterance.Template(Phrase.DONE), event.followUp)
             event is DialogEvent.ExecutionFailed && event.requestId == s.requestId ->
@@ -425,6 +496,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
 
     private fun startListening(out: MutableList<DialogEffect>) {
         forgetSession()
+        ignored = false
         spoken = true
         out += DialogEffect.SessionStarted
         out += DialogEffect.StartListening
@@ -577,6 +649,10 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         lastInfo = null
         announcement = null
         explainToken = 0
+        confirming = null
+        afterYes = null
+        next = null
+        fromFollowUp = false
     }
 
     /** Barge-in (FG-14): only a question being spoken is cut; the answer arrives as Heard. */

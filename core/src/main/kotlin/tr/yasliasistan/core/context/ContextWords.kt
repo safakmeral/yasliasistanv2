@@ -50,6 +50,15 @@ internal object ContextWords {
         return !onlyDaha || "bir" in tokens
     }
 
+    private val tryWords = setOf("tekrar", "yeniden", "yine", "gene", "daha", "dene", "dener", "denesene", "deneyelim", "denermisin", "sor", "sorar", "sorsana", "simdi", "internet", "interneti", "geldi", "actim", "acildi", "tamam", "oldu", "bi", "bagli", "baglandi")
+
+    /** "Tekrar dene", "yeniden sor", "internet geldi": the command that got no answer is meant. */
+    fun isTryAgain(tokens: List<String>): Boolean {
+        val rest = tokens.filterNot { it in politeness }
+        return rest.isNotEmpty() && rest.size <= 6 && rest.all { it in tryWords } &&
+            (rest.any { it.startsWith("dene") || it.startsWith("sor") || it == "tekrar" || it == "yeniden" } || (rest.any { it.startsWith("internet") } && rest.size > 1))
+    }
+
     // --- References (FG-08) ---
 
     /** "bu / şu" forms that point at something on the screen. */

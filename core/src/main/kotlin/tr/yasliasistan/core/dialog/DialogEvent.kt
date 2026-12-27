@@ -32,8 +32,9 @@ sealed interface DialogEvent {
     /**
      * A command typed instead of spoken (FG-04). From Idle (or while the closing sentence plays)
      * it starts a session without opening the microphone; during a session it counts as [Heard].
+     * [command]: known to be meant for the phone, although alone it would be a word for the assistant ("durdur").
      */
-    data class TextEntered(val text: String) : DialogEvent {
+    data class TextEntered(val text: String, val command: Boolean = false) : DialogEvent {
         override fun toString() = "TextEntered(<${text.length} chars>)"
     }
 
@@ -58,7 +59,13 @@ sealed interface DialogEvent {
      * [lowRisk]: the action is Low risk, so a soft assent ("olur", "tamam") also confirms it;
      * Medium/High risk needs an explicit "evet" (V-12; UD-1 Ö-2).
      */
-    data class Understood(val requestId: Int, val readback: String, val lowRisk: Boolean = false) : DialogEvent {
+    data class Understood(
+        val requestId: Int,
+        val readback: String,
+        val lowRisk: Boolean = false,
+        /** Said when the job takes a while after the "yes" ("Mesajı hazırlıyorum."). */
+        val announcement: String? = null,
+    ) : DialogEvent {
         override fun toString() = "Understood(requestId=$requestId)"
     }
 
@@ -83,6 +90,22 @@ sealed interface DialogEvent {
         val followUp: Boolean = true,
     ) : DialogEvent {
         override fun toString() = "Replied(requestId=$requestId, expectsAnswer=$expectsAnswer)"
+    }
+
+    /**
+     * The words answered the open yes/no question after all ([yes]), or nobody could tell (null). [requestId] is
+     * the one of the [DialogEffect.Decide] that asked.
+     */
+    data class AnswerRead(val requestId: Int, val yes: Boolean?) : DialogEvent
+
+    /** The words were not meant for the assistant (a song, the television): it goes on waiting without a word. */
+    data class NotForMe(val requestId: Int, val otherwise: String) : DialogEvent {
+        override fun toString() = "NotForMe(requestId=$requestId)"
+    }
+
+    /** During a running job the user already said what comes next ("biraz daha"): done right after it. */
+    data class NextCommand(val text: String) : DialogEvent {
+        override fun toString() = "NextCommand(<${text.length} chars>)"
     }
 
     /** On-screen yes/no buttons of the confirmation question. */

@@ -8,7 +8,7 @@
     <string name="wizard_start">Başlayalım</string>
     <string name="wizard_finish">Kurulumu bitir</string>
     <string name="wizard_welcome_title">Merhaba</string>
-    <string name="wizard_welcome_body">Ben telefon asistanınızım. Ne istediğinizi söylersiniz, ben telefonda yaparım.</string>
+    <string name="wizard_welcome_body">Benim adım Levi. Bana \"Liva\" diye seslenin. Ne istediğinizi söylersiniz, ben telefonda yaparım.</string>
     <string name="wizard_welcome_more">Önce birkaç kısa adım var. Her adımda tek bir iş yapacağız.</string>
     <string name="wizard_mic_title">Sizi duyayım</string>
     <string name="wizard_mic_ok">Mikrofon izni verildi. Sizi duyabilirim.</string>
@@ -35,13 +35,13 @@
     <string name="wizard_net_title">İnternetten yardım</string>
     <string name="wizard_net_setup_missing">İnternet yardımının bağlantı bilgisi henüz girilmemiş. Bunu kurulumu yapan kişi girer.</string>
     <string name="wizard_try_title">Şimdi deneyelim</string>
-    <string name="wizard_try_body">\"Hey yardımcı\" deyin ya da büyük düğmeye dokunun, sonra isteğinizi söyleyin. Aşağıdaki örneklere dokunmanız da yeter.</string>
+    <string name="wizard_try_body">\"Liva\" deyin ya da büyük düğmeye dokunun, sonra isteğinizi söyleyin. Aşağıdaki örneklere dokunmanız da yeter.</string>
 
     <string name="speak_button">Konuş</string>
     <string name="speak_button_description">Konuş. Benden bir şey istemek için dokunun.</string>
     <string name="home_question">Size nasıl yardım edeyim?</string>
     <string name="home_status_ready">Hazırım</string>
-    <string name="home_status_ready_hint">\"Hey yardımcı\" deyin ya da düğmeye dokunun.</string>
+    <string name="home_status_ready_hint">\"Liva\" deyin ya da düğmeye dokunun.</string>
     <string name="home_missing_a11y">Telefonu kullanma iznim kapalı.</string>
     <string name="home_missing_mic">Mikrofon iznim kapalı. Sizi duyamam.</string>
     <string name="home_fix">Düzelt</string>
@@ -105,13 +105,13 @@
     <string name="apps_bank">Banka ve ödeme uygulaması. Güvenliğiniz için açılamaz.</string>
     <string name="apps_always">Her zaman açık</string>
 
-    <string name="settings_wake">Hey yardımcı</string>
-    <string name="wake_title">Hey yardımcı</string>
-    <string name="wake_body">\"Hey yardımcı\" deyin, sizi dinlemeye başlarım. Hiçbir şeye dokunmanız gerekmez.</string>
+    <string name="settings_wake">\"Liva\" diye seslenme</string>
+    <string name="wake_title">\"Liva\" diye seslenme</string>
+    <string name="wake_body">\"Liva\" deyin, sizi dinlemeye başlarım. Hiçbir şeye dokunmanız gerekmez.</string>
     <string name="wake_mic">Bunun için ekran açıkken mikrofon açık kalır. Ses telefonunuzdan çıkmaz ve kaydedilmez. Ekranın üst köşesinde yeşil mikrofon işareti görürsünüz.</string>
     <string name="wake_limits">Gürültülü yerde duymayabilirim; o zaman yeniden seslenin. Pil biraz daha çabuk biter. Pil yüzde 20\'nin altına inince ve telefon görüşmesinde kapanır; o zaman ekranda yuvarlak bir Konuş düğmesi çıkar.</string>
     <string name="wake_model_needed">Önce küçük bir ses modeli indirmem gerekiyor. Bir kez yeter.</string>
-    <string name="wake_on">Açık. \"Hey yardımcı\" deyin.</string>
+    <string name="wake_on">Açık. \"Liva\" deyin.</string>
     <string name="bubble_setting_hint">İsterseniz ekranda yuvarlak bir Konuş düğmesi de durabilir.</string>
     <string name="bubble_setting_on">Konuş düğmesini göster</string>
     <string name="bubble_setting_off">Konuş düğmesini gizle</string>

@@ -20,6 +20,9 @@ object ScrollGeometry {
     /** Keeps the finger away from the edges, where system back/notification gestures live. */
     private const val EDGE_MARGIN = 0.1f
 
+    /** The bottom belongs to bars and round buttons lying over the list. */
+    private const val BOTTOM_MARGIN = 0.18f
+
     /**
      * Finger path that scrolls [area] by [length] in [direction] (content moves into view from
      * that side, so DOWN means the finger moves up). Centered in [area]; never leaves it.
@@ -82,7 +85,10 @@ object ScrollGeometry {
     private fun swipe(area: Bounds, direction: ScrollDirection, length: ScrollLength, cx: Int, cy: Int): Swipe {
         return if (direction.vertical) {
             val half = travel(area.height, length) / 2
-            val (from, to) = if (direction == ScrollDirection.DOWN) cy + half to cy - half else cy - half to cy + half
+            // Device finding (27.12.2026, One UI Settings): a search bar floats over the bottom of the list; a finger
+            // put down on it moves nothing.
+            val low = min(cy + half, area.top + (area.height * (1 - BOTTOM_MARGIN)).roundToInt())
+            val (from, to) = if (direction == ScrollDirection.DOWN) low to cy - half else cy - half to low
             Swipe(Point(cx, from), Point(cx, to))
         } else {
             val half = travel(area.width, length) / 2
@@ -108,6 +114,18 @@ object ScrollGeometry {
                 swipe.start.y + ((swipe.end.y - swipe.start.y) * i.toFloat() / count).roundToInt(),
             )
         }
+    }
+
+    /**
+     * Where a finger touches [area]: its middle, or another part of it when the assistant's own buttons ([avoid])
+     * lie over the middle; null = covered altogether (27.12.2026: a tap on a page title pressed our own "Dur").
+     */
+    fun touchPoint(area: Bounds, avoid: List<Bounds>): Point? {
+        if (area.isEmpty) return null
+        fun free(p: Point) = avoid.none { p.x in it.left..it.right && p.y in it.top..it.bottom }
+        val shares = listOf(0.5f, 0.2f, 0.8f, 0.08f, 0.92f)
+        return shares.flatMap { x -> shares.map { y -> Point(area.left + (area.width * x).roundToInt(), area.top + (area.height * y).roundToInt()) } }
+            .sortedBy { kotlin.math.abs(it.x - area.centerX) + kotlin.math.abs(it.y - area.centerY) }.firstOrNull(::free)
     }
 
     /** Part of [a] that is on [screen]; empty when they do not overlap. */

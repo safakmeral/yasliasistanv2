@@ -57,9 +57,9 @@ class PrivacyTextTest {
 
     @Test
     fun theNoticeSaysWhenTheMicrophoneIsOpen() {
-        // B8 (version 3): "Hey yardımcı" keeps the microphone open while the screen is on.
-        assertTrue(strings.getValue("privacy_stays").contains("Hey yardımcı"))
-        listOf("Hey yardımcı", "baştan kapalıdır", "kaydedilmez", "Ekran kapanınca").forEach {
+        // B8 (version 3; version 6: "Liva"): the call keeps the microphone open while the screen is on.
+        assertTrue(strings.getValue("privacy_stays").contains("Liva"))
+        listOf("Liva", "baştan kapalıdır", "kaydedilmez", "Ekran kapanınca").forEach {
             assertTrue(it, strings.getValue("privacy_d_data_device").contains(it))
         }
     }
@@ -87,11 +87,11 @@ class PrivacyTextTest {
         val canonical = noticeTexts.toSortedMap().entries.joinToString("\n") { "${it.key}=${it.value}" }
         val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
         val fingerprint = digest.joinToString("") { "%02x".format(it) }
-        assertEquals("v4:$FINGERPRINT_V4", "v${PrivacyNotice.TEXT_VERSION}:$fingerprint")
+        assertEquals("v7:$FINGERPRINT_V7", "v${PrivacyNotice.TEXT_VERSION}:$fingerprint")
     }
 
     private companion object {
-        // 26.12.2026, v4: steps of finished jobs are kept without asking after each one; every app except banks is open.
-        const val FINGERPRINT_V4 = "7461cf9e75401b2645258d9319a7da22296a95673d494bfa554b803639f5bfaf"
+        // 27.12.2026, v6: the last few sentences go with the command (masked), own ways of saying things are remembered, "Liva".
+        const val FINGERPRINT_V7 = "b474425569190d5fca7f5e4079fc3ac326f34791ddbac519d8ce7ddc6b291a77"
     }
 }

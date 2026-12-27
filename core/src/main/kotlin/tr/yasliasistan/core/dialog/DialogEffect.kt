@@ -51,7 +51,13 @@ sealed interface DialogEffect {
      * Ask the decision engine (G-10); answer with Understood or Replied for [requestId].
      * [partialOnly]: the transcript is an unconfirmed partial result; it must not act without a question (NFG-18).
      */
-    data class Decide(val requestId: Int, val transcript: String, val partialOnly: Boolean = false) : DialogEffect {
+    data class Decide(
+        val requestId: Int,
+        val transcript: String,
+        val partialOnly: Boolean = false,
+        /** The words were said to this yes/no question; null = an ordinary command. */
+        val question: String? = null,
+    ) : DialogEffect {
         override fun toString() = "Decide(requestId=$requestId, partialOnly=$partialOnly)"
     }
 

@@ -68,4 +68,11 @@ class VoiceCommandsTest {
         for (other in listOf("saat", "tamam", "doğru mu", "burası mı", "telefon", ""))
             org.junit.Assert.assertFalse(other, VoiceCommands.soundsLikeStop(other))
     }
+
+    @Test
+    fun `some goodbyes close even while a question waits, thanks may be an answer`() {
+        for (t in listOf("kapan", "Liva kapan", "tamam kapan", "kendini kapat", "gidebilirsin")) assertTrue(t, VoiceCommands.closesAnyway(t))
+        for (t in listOf("teşekkürler", "iyi geceler", "hoşça kal", "kapat", "alarmı kapat")) assertFalse(t, VoiceCommands.closesAnyway(t))
+        for (t in listOf("hoşça kal", "iyi geceler", "görüşürüz")) assertTrue(t, VoiceCommands.isGoodbye(t))
+    }
 }

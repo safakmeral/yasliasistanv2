@@ -47,7 +47,7 @@ internal class PlayTask(private val context: Context) {
                 done(
                     when (outcome) {
                         is TaskOutcome.Completed -> DeviceResult.Done(DailyTexts.played(action.watch))
-                        is TaskOutcome.Stopped, is TaskOutcome.Declined -> DeviceResult.Failed("Durdum.")
+                        is TaskOutcome.Stopped, is TaskOutcome.Declined -> DeviceResult.Failed("Durdum.", final = true)
                         else -> DeviceResult.Done("Sonuçlar ekranda ama istediğiniz videoyu seçemedim.")
                     },
                 )

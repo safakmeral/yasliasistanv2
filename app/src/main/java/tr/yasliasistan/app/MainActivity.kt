@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
     private enum class Page { WIZARD, HOME, TEACH, SETTINGS, VOICE, WAKE, APPS, BATTERY, NOTICE }
 
     /** What the system says about our permissions; read again on every return to the app. */
-    private data class Granted(val mic: MicAdvice, val contacts: Boolean, val cloudReady: Boolean, val batteryFree: Boolean)
+    private data class Granted(val mic: MicAdvice, val contacts: Boolean, val cloudReady: Boolean, val batteryFree: Boolean, val ringer: Boolean)
 
     private val navigator by lazy { SystemSettingsNavigator(this) }
     private val setup by lazy { SetupStore(this) }
@@ -144,14 +144,20 @@ class MainActivity : ComponentActivity() {
         val has by granted
         when (page.value) {
             Page.WIZARD -> Wizard(connected, has)
-            Page.HOME -> HomeScreen(
+            Page.HOME -> {
+                val consents by AppConsents.status.collectAsState()
+                val cloud = consents[ConsentPurpose.CLOUD_TRANSFER] ?: ConsentStatus.NOT_ASKED
+                HomeScreen(
                 missing = MissingPart.of(connected, has.mic == MicAdvice.GRANTED),
                 onSpeak = ::speak,
                 onCommand = ::command,
                 onFix = ::fix,
                 onTeach = { page.value = Page.TEACH },
                 onSettings = { page.value = Page.SETTINGS },
-            )
+                onRinger = if (has.ringer) null else ::askRinger,
+                onCloud = if (has.cloudReady && (cloud == ConsentStatus.OUTDATED || cloud == ConsentStatus.NOT_ASKED)) ({ open(PrivacyActivity::class.java) }) else null,
+                )
+            }
             Page.TEACH -> {
                 BackHandler { page.value = Page.HOME }
                 TeachScreen(onCommand = ::command, onBack = { page.value = Page.HOME })
@@ -194,6 +200,8 @@ class MainActivity : ComponentActivity() {
                 contactsGranted = has.contacts,
                 cloudConsent = consents[ConsentPurpose.CLOUD_TRANSFER] ?: ConsentStatus.NOT_ASKED,
                 cloudDecidedAt = AppConsents.decidedAt(ConsentPurpose.CLOUD_TRANSFER),
+                voiceConsent = consents[ConsentPurpose.VOICE_TRANSFER] ?: ConsentStatus.NOT_ASKED,
+                voiceDecidedAt = AppConsents.decidedAt(ConsentPurpose.VOICE_TRANSFER),
                 cloudReady = has.cloudReady,
                 batteryFree = has.batteryFree,
                 wakeOn = wakeOn,
@@ -210,6 +218,9 @@ class MainActivity : ComponentActivity() {
                 askContacts = { open(ContactsPermissionActivity::class.java) },
                 decideCloud = { yes ->
                     if (yes) AppConsents.grant(ConsentPurpose.CLOUD_TRANSFER) else AppConsents.refuse(ConsentPurpose.CLOUD_TRANSFER)
+                },
+                decideVoice = { yes ->
+                    if (yes) AppConsents.grant(ConsentPurpose.VOICE_TRANSFER) else AppConsents.refuse(ConsentPurpose.VOICE_TRANSFER)
                 },
                 decideMemory = { yes ->
                     if (yes) AppConsents.grant(ConsentPurpose.RECIPE_MEMORY) else AppConsents.refuse(ConsentPurpose.RECIPE_MEMORY)
@@ -283,6 +294,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun askRinger() {
+        if (!tr.yasliasistan.app.device.SoundControl.askRinger(this)) Toast.makeText(this, R.string.open_failed, Toast.LENGTH_LONG).show()
+    }
+
     private fun open(type: Class<*>) = startActivity(Intent(this, type))
 
     private fun readGranted() = Granted(
@@ -294,6 +309,7 @@ class MainActivity : ComponentActivity() {
         contacts = hasContactsPermission(this),
         cloudReady = AppCloud.settings.savedAddress() != null,
         batteryFree = BatteryGuide.unrestricted(this),
+        ringer = tr.yasliasistan.app.device.SoundControl.ringerAllowed(this),
     )
 
     private fun send(event: SetupEvent) {

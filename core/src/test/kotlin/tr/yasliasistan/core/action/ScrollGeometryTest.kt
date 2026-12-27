@@ -69,13 +69,32 @@ class ScrollGeometryTest {
     /** A15: "Dur" lies at the bottom middle, the bubble at an edge; a long scroll must miss both. */
     @Test
     fun theFingerKeepsClearOfOurOwnButtons() {
-        val stop = Bounds(250, 1850, 750, 2100)
+        val stop = Bounds(250, 1750, 750, 2000)
         val s = ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.LONG, listOf(stop))
         assertEquals(150, s.start.x)
         val bubbleLeft = Bounds(0, 1200, 260, 1460)
         assertEquals(850, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.LONG, listOf(stop, bubbleLeft)).start.x)
         assertEquals(500, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.MEDIUM, listOf(stop)).start.x)
         assertEquals(500, ScrollGeometry.swipe(area, ScrollDirection.DOWN, ScrollLength.LONG, listOf(area)).start.x)
+    }
+
+    @Test
+    fun aTouchKeepsClearOfOurOwnButtons() {
+        val title = Bounds(84, 100, 996, 220)
+        val pill = Bounds(309, 91, 771, 215)
+        assertEquals(Point(540, 160), ScrollGeometry.touchPoint(title, emptyList()))
+        val p = ScrollGeometry.touchPoint(title, listOf(pill))!!
+        assertTrue("$p", (p.x < pill.left || p.x > pill.right || p.y > pill.bottom) && p.x in 84..996 && p.y in 100..220)
+        assertEquals(null, ScrollGeometry.touchPoint(Bounds(400, 120, 600, 200), listOf(pill)))
+    }
+
+    /** 27.12.2026: One UI's floating search bar at the bottom of the Settings list held the finger. */
+    @Test
+    fun aLongScrollDoesNotBeginOnABarAtTheBottom() {
+        val list = Bounds(0, 0, 1080, 2340)
+        val down = ScrollGeometry.swipe(list, ScrollDirection.DOWN, ScrollLength.LONG)
+        assertTrue("${down.start.y}", down.start.y < 2030 && down.start.y - down.end.y > 1500)
+        assertTrue(ScrollGeometry.swipe(list, ScrollDirection.UP, ScrollLength.LONG).end.y < 2030)
     }
 
     /** Device finding (720 px wide): "Dur" took nearly the whole width and the list did not move. */

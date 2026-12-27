@@ -55,6 +55,14 @@ class AudioFeed(private val maxSamples: Int) {
         return FloatArray(size - from) { data[from + it] / 32768f }
     }
 
+    /** Samples [from] until [to] as floats. */
+    @Synchronized
+    fun part(from: Int, to: Int): FloatArray {
+        val end = minOf(to, size)
+        val start = from.coerceIn(0, end)
+        return FloatArray(end - start) { data[start + it] / 32768f }
+    }
+
     @Synchronized
     fun wipe() {
         end()

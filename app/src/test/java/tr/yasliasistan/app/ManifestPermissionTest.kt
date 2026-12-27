@@ -33,6 +33,8 @@ class ManifestPermissionTest {
         "android.permission.ACCESS_NETWORK_STATE",
         // Final plan B2: alarms and timers in the phone's own clock app (AlarmClock intents); reads nothing.
         "com.android.alarm.permission.SET_ALARM",
+        // Ringer to silent / vibrate / normal; the user gives it on the phone's own page (26.12.2026).
+        "android.permission.ACCESS_NOTIFICATION_POLICY",
         // The one-tap battery window of the first setup: a voice assistant the phone puts to sleep cannot be called.
         "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
     )

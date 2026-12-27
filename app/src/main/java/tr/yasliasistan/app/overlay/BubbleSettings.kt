@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The floating "Konuş" button is off: the assistant is called by voice. The user may turn it on, and it
- * comes by itself while "Hey yardımcı" cannot listen, so there is always a way to call.
+ * comes by itself while "Liva" cannot listen, so there is always a way to call.
  */
 object BubbleSettings {
     private var prefs: SharedPreferences? = null

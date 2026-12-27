@@ -99,7 +99,7 @@ class BlockingStepConfirmer(
         if (!request.risk.needsConfirmation) return true
         if (cancelled) return false
         signals.clear()
-        val flow = StepConfirmFlow(request.risk, clock, minGapMs, secondListenMs)
+        val flow = StepConfirmFlow(request.risk, clock, minGapMs, secondListenMs, request.intent)
         var confirmed = false
         pending = true
         if (cancelled) { // "Dur" arrived between the check above and opening the question

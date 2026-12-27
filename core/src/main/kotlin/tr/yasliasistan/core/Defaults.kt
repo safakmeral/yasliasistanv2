@@ -58,7 +58,7 @@ object Defaults {
      * G-39 (see docs/SAPMALAR.md): the short-term conversation context ("onu da ara", "tekrar",
      * "neden?") is forgotten this long after the last command. RAM only, never stored.
      */
-    const val CONTEXT_TTL_MS: Long = 120_000
+    const val CONTEXT_TTL_MS: Long = 300_000
 
     /**
      * V-17 / FG-27: most screen actions one "Sen yap" task may do (search scrolls count too);

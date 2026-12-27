@@ -1,7 +1,6 @@
 package tr.yasliasistan.app.device
 
 import android.accessibilityservice.AccessibilityService
-import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -10,7 +9,6 @@ import android.content.pm.PackageManager
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
 import android.os.Handler
@@ -30,13 +28,16 @@ import tr.yasliasistan.core.decision.PhoneMove
 import tr.yasliasistan.core.decision.SearchPlace
 import tr.yasliasistan.core.log.SafeLog
 import java.time.LocalDateTime
-import kotlin.math.roundToInt
 
 /** Time and battery of this phone; the battery is read from the sticky system broadcast (no permission). */
 class AndroidPhoneFacts(context: Context) : PhoneFacts {
     private val context = context.applicationContext
 
+    private val sound = SoundControl(this.context)
+
     override fun now(): LocalDateTime = LocalDateTime.now()
+
+    override fun sound(): PhoneFacts.Sound? = sound.state()
 
     override fun battery(): PhoneFacts.Battery? {
         val i = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
@@ -57,18 +58,20 @@ class AndroidPhoneFacts(context: Context) : PhoneFacts {
  */
 internal class DailyDeviceActions(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
+    private val sound = SoundControl(context)
 
     fun run(action: DailyAction): DeviceResult = when (action) {
         is DailyAction.SetAlarm -> alarm(action)
         DailyAction.ShowAlarms -> start("Alarmlarınız ekranda.", Intent(AlarmClock.ACTION_SHOW_ALARMS))
         is DailyAction.StartTimer -> start(
-            "${DailyTexts.length(action.seconds)} başladı.",
-            Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, action.seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+            DailyTexts.timerDone(action).also { RunningTimer.started(action) },
+            Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, action.seconds).putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+                .apply { action.label?.let { putExtra(AlarmClock.EXTRA_MESSAGE, it.replaceFirstChar { c -> c.titlecase(java.util.Locale.forLanguageTag("tr")) }) } },
             failed = "Saat uygulamasında zamanlayıcıyı başlatamadım.",
         )
         is DailyAction.Torch -> torch(action.on)
-        is DailyAction.Silence -> silence(action.on)
-        is DailyAction.SetVolumeLevel -> volume(action.percent)
+        is DailyAction.Silence -> sound.silence(action) ?: DeviceResult.Failed(null)
+        is DailyAction.SetVolumeLevel -> sound.level(action)
         is DailyAction.Move -> move(action.move)
         is DailyAction.OpenCamera -> start(
             if (action.video) "Kamera açık. Çekmek için kırmızı düğmeye basın." else "Kamera açık. Çekmek için büyük yuvarlak düğmeye basın.",
@@ -85,6 +88,7 @@ internal class DailyDeviceActions(private val context: Context) {
         is DailyAction.Search -> search(action)
         // The video is chosen on the screen: PlayTask. This is the plain search for a phone without YouTube.
         is DailyAction.Play -> search(DailyAction.Search(SearchPlace.YOUTUBE, action.query))
+        is DailyAction.PressMedia -> sound.press(action.key)
         DailyAction.ShowDownloads -> start(
             "İndirilenler klasörü ekranda.",
             Intent("android.intent.action.VIEW_DOWNLOADS").fresh(),
@@ -123,7 +127,8 @@ internal class DailyDeviceActions(private val context: Context) {
             DeviceResult.Done("Aramak için kırmızı düğmeye basın.")
         }
         // Several screen steps: AndroidDeviceActions.runAsync.
-        is DailyAction.SetSwitch, is DailyAction.CallNumber, is DailyAction.Teach -> DeviceResult.Failed(null)
+        is DailyAction.SetSwitch, is DailyAction.CallNumber, is DailyAction.Teach, is DailyAction.CancelAlarm, DailyAction.CancelTimer,
+        is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage, is DailyAction.WriteComment -> DeviceResult.Failed(null)
     }
 
     private fun alarm(a: DailyAction.SetAlarm): DeviceResult {
@@ -138,51 +143,16 @@ internal class DailyDeviceActions(private val context: Context) {
     }
 
     private fun torch(on: Boolean): DeviceResult {
-        val cameras = context.getSystemService(CameraManager::class.java) ?: return DeviceResult.Failed(NO_TORCH)
+        val cameras = context.getSystemService(CameraManager::class.java) ?: return DeviceResult.Failed(NO_TORCH, final = true)
         return try {
             val id = cameras.cameraIdList.firstOrNull { cameras.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
-                ?: return DeviceResult.Failed(NO_TORCH)
+                ?: return DeviceResult.Failed(NO_TORCH, final = true)
             cameras.setTorchMode(id, on)
             DeviceResult.Done(if (on) "Fener yanıyor." else "Fener söndü.")
         } catch (e: CameraAccessException) {
-            DeviceResult.Failed("Feneri şu an kullanamıyorum. Kamera açıksa kapatıp yeniden deneyin.")
+            DeviceResult.Failed("Feneri şu an kullanamıyorum. Kamera açıksa kapatıp yeniden deneyin.", final = true)
         } catch (e: IllegalArgumentException) {
-            DeviceResult.Failed(NO_TORCH)
-        }
-    }
-
-    /** Full silence needs the Do Not Disturb access, which is not asked for; then vibration is used. */
-    private fun silence(on: Boolean): DeviceResult {
-        val audio = context.getSystemService(AudioManager::class.java) ?: return DeviceResult.Failed(null)
-        fun mode(m: Int): Boolean = try {
-            audio.ringerMode = m
-            audio.ringerMode == m
-        } catch (e: SecurityException) {
-            false
-        }
-        if (!on) return if (mode(AudioManager.RINGER_MODE_NORMAL)) DeviceResult.Done(LOUD) else DeviceResult.Failed(null)
-        if (audio.ringerMode == AudioManager.RINGER_MODE_SILENT) return DeviceResult.Done("Telefon zaten sessizde.")
-        val mayGoSilent = context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
-        return when {
-            mayGoSilent && mode(AudioManager.RINGER_MODE_SILENT) -> DeviceResult.Done("Telefon sessizde.")
-            mode(AudioManager.RINGER_MODE_VIBRATE) -> DeviceResult.Done("Telefon çalmayacak, yalnızca titreyecek.")
-            else -> DeviceResult.Failed("Telefonu sessize alamadım.")
-        }
-    }
-
-    /** What people call "the volume": media and ringing together; ringing is never taken to zero here. */
-    private fun volume(percent: Int): DeviceResult {
-        val audio = context.getSystemService(AudioManager::class.java) ?: return DeviceResult.Failed(null)
-        fun set(stream: Int, atLeast: Int, flags: Int) {
-            val max = audio.getStreamMaxVolume(stream)
-            audio.setStreamVolume(stream, (max * percent / 100f).roundToInt().coerceIn(atLeast, max), flags)
-        }
-        return try {
-            set(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI)
-            if (audio.ringerMode == AudioManager.RINGER_MODE_NORMAL) set(AudioManager.STREAM_RING, 1, 0)
-            DeviceResult.Done("Ses yüzde $percent.")
-        } catch (e: SecurityException) {
-            DeviceResult.Failed("Sesi değiştiremedim.")
+            DeviceResult.Failed(NO_TORCH, final = true)
         }
     }
 
@@ -270,7 +240,6 @@ internal class DailyDeviceActions(private val context: Context) {
     }
 
     private companion object {
-        const val LOUD = "Telefon artık sesli çalacak."
         const val TAG = "DailyAction"
         const val NO_TORCH = "Bu telefonda fener bulamadım."
         const val HOUR_MS = 3_600_000L

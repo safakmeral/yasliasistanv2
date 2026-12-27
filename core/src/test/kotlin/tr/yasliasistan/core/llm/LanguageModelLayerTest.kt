@@ -235,7 +235,7 @@ class LanguageModelLayerTest {
 
     @Test
     fun unsurePlanWithoutAClearYesDoesNothing() {
-        for (reply in listOf("hayır", "tamam")) {
+        for (reply in listOf("hayır", "yok istemem")) {
             val asked = layer(result(unsurePlan)).decide(Command("ekran ayarlarını aç")) as Decision.Ask
             assertEquals(reply, Decision.Say("YAPMADIM"), asked.pending.answer(Command(reply)))
         }
@@ -260,5 +260,59 @@ class LanguageModelLayerTest {
         val open = decision.action as tr.yasliasistan.core.decision.Action.OpenApp
         assertEquals(CloudFixtures.apps.first(), open.app)
         assertEquals(0, transport.requests.size) // the screen was not even read for this command
+    }
+
+    // --- An answer is needed: asked until there is one -------------------------------------------
+
+    private val plan = FakeTransport.ok(FakeTransport.PLAN_RESULT)
+
+    @Test
+    fun `a busy or slow cloud is asked again`() {
+        for (trouble in listOf(TransportResult.Timeout, FakeTransport.error(503, "UPSTREAM_UNAVAILABLE"))) {
+            val t = FakeTransport { if (it < 3) trouble else plan }
+            assertEquals(Decision.Say("PLAN_ALINDI"), layer(t).decide(Command("ekranı aç")))
+            assertEquals(3, t.requests.size)
+        }
+    }
+
+    @Test
+    fun `it gives up after three, and what will not change is asked once`() {
+        val dead = FakeTransport { TransportResult.Timeout }
+        assertEquals(Decision.Say("ULASAMADIM"), layer(dead).decide(Command("ekranı aç")))
+        assertEquals(3, dead.requests.size)
+        val refused = FakeTransport { FakeTransport.error(401, "UNAUTHORIZED") }
+        layer(refused).decide(Command("ekranı aç"))
+        assertEquals(1, refused.requests.size)
+    }
+
+    @Test
+    fun `a broken answer is asked for once more with a note about the form`() {
+        val t = FakeTransport { if (it == 1) FakeTransport.ok("""{"adimlar":"bozuk"}""") else plan }
+        assertEquals(Decision.Say("PLAN_ALINDI"), layer(t).decide(Command("ekranı aç")))
+        assertEquals(2, t.requests.size)
+        assertFalse("kullanılamadı" in userText(t, 0))
+        assertTrue("kullanılamadı" in userText(t, 1))
+    }
+
+    @Test
+    fun `the command without an answer is kept for try again, an answered one is not`() {
+        val t = FakeTransport { if (it <= 3) TransportResult.Timeout else plan }
+        val l = layer(t)
+        l.decide(Command("ekranı aç"))
+        assertEquals("ekranı aç", l.unanswered()?.raw)
+        l.decide(Command("ekranı aç"))
+        assertNull(l.unanswered())
+    }
+
+    /** Device, 27.12.2026: "tap Ara, type into Ara" touched twice, and on the new page the number was a delete button. */
+    @Test
+    fun `a button that opens the text box is touched only once`() {
+        fun step(kind: String, text: String?) = """{"eylem":"$kind","oge":2,"yon":null,"uzunluk":null,"metin":${text?.let { "\"$it\"" }},"uygulama":null,"bekleme_ms":null,"neden":null,"beklenen_durum":"x"}"""
+        fun reply(vararg steps: String) = """{"geri_okuma":"Arıyorum.","netlestirme_sorusu":null,"yapamam":null,"guven":"yuksek","adimlar":[${steps.joinToString(",")}]}"""
+        for (r in listOf(reply(step("tap", null), step("type", "klavye")), reply(step("type", "klavye")))) {
+            plans.clear()
+            layer(result(r)).decide(Command("klavye ayarlarını bul"))
+            assertTrue(plans.single().steps.single().action is ScreenAction.Tap)
+        }
     }
 }

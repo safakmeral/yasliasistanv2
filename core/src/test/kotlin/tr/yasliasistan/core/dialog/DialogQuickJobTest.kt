@@ -73,16 +73,16 @@ class DialogQuickJobTest {
     @Test
     fun calledAgainInAnOpenSessionItJustListens() {
         send(BubbleTapped)
-        assertEquals(listOf(StartListening), send(Heard("hey yardımcı")))
-        send(Heard("Hey yardımcı feneri aç"))
+        assertEquals(listOf(StartListening), send(Heard("liva")))
+        send(Heard("Liva feneri aç"))
         assertEquals("feneri aç", log.filterIsInstance<Decide>().single().transcript)
         val id = log.filterIsInstance<Decide>().last().requestId
-        assertFalse(send(NewCommand("hey yardımcı")).any { it is CancelWork })
+        assertFalse(send(NewCommand("liva")).any { it is CancelWork })
         send(Proceeding(id, "Feneri yakıyorum."))
         send(ExecutionSucceeded(id, "Fener yanıyor.", followUp = true))
-        assertTrue(send(Heard("hey yardımcı")).contains(StartListening))
+        assertTrue(send(Heard("liva")).contains(StartListening))
         assertEquals(DialogState.FollowUp, machine.state)
-        assertTrue(send(Heard("hey yardımcı")).contains(StartListening))
+        assertTrue(send(Heard("liva")).contains(StartListening))
         assertEquals(DialogState.FollowUp, machine.state)
     }
 
@@ -110,7 +110,7 @@ class DialogQuickJobTest {
         send(BubbleTapped)
         send(Heard("ozan'ı ara"))
         send(Understood(log.filterIsInstance<Decide>().last().requestId, "Ozan aransın mı?", lowRisk = false))
-        send(Heard("hey yardımcı"))
+        send(Heard("liva"))
         assertEquals(listOf("Ozan aransın mı?", "Ozan aransın mı?"), said())
         assertFalse(log.any { it is Execute })
     }

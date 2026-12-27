@@ -4,10 +4,11 @@ import tr.yasliasistan.core.decision.Action
 
 /** Outcome of a device action; texts are already in Turkish (strings.xml). */
 sealed interface DeviceResult {
-    data class Done(val text: String) : DeviceResult
+    /** [back]: another page was opened only to do the job; the user is brought back to where they were. */
+    data class Done(val text: String, val back: Boolean = false) : DeviceResult
 
-    /** [text] null = the generic "Bunu yapamadım." */
-    data class Failed(val text: String?) : DeviceResult
+    /** [text] null = the generic "Bunu yapamadım."; [final]: stopped by the user or simply so, no other way is tried. */
+    data class Failed(val text: String?, val final: Boolean = false) : DeviceResult
 }
 
 /**

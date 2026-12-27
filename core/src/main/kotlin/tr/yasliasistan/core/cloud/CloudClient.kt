@@ -15,7 +15,7 @@ import tr.yasliasistan.core.masking.AuditedRequest
  * 1. consent ([gate], FG-103/NFG-78): without it no request object even exists;
  * 2. configuration (proxy address + access code entered): otherwise the cloud is off;
  * 3. a quota pause after `QUOTA_EXHAUSTED` (no repeated slow calls, NFG-25).
- * Then one request (never retried, no usage counter on the device, V-19), with the bubble
+ * Then one request (not retried here; the language-model layer asks once more after UNAVAILABLE; no usage counter on the device, V-19), with the bubble
  * indicator on while it travels (NFG-58) and a masked audit copy kept on the device (FG-91).
  *
  * It accepts only an [AuditedRequest] (masked command + masked screen that passed the final audit,
@@ -66,6 +66,7 @@ class CloudClient(
         audit.record(AuditCopy(clock(), PromptTemplate.VERSION, user))
 
         indicator.busy(true)
+        val sentAt = clock()
         val result = try {
             transport.post(settings.address.endpoint, settings.accessCode.value, body)
         } catch (e: Exception) {
@@ -80,7 +81,7 @@ class CloudClient(
             TransportResult.NetworkError -> CloudOutcome.Failed(CloudFailure.NETWORK)
             TransportResult.Blocked -> CloudOutcome.Failed(CloudFailure.NOT_CONFIGURED)
         }
-        SafeLog.event(TAG, "outcome=${(outcome as? CloudOutcome.Failed)?.failure ?: "ANSWER"}")
+        SafeLog.event(TAG, "outcome=${(outcome as? CloudOutcome.Failed)?.failure ?: "ANSWER"} after ${clock() - sentAt} ms")
         return outcome
     }
 

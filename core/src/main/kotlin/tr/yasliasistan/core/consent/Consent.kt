@@ -9,6 +9,9 @@ enum class ConsentPurpose(val key: String) {
     /** Masked text sent abroad to the cloud language model (Gemini, Groq fallback, Cloudflare proxy). */
     CLOUD_TRANSFER("cloud_transfer"),
 
+    /** The user's voice itself sent abroad to be written down better (Google, Cloudflare proxy); only after the call. */
+    VOICE_TRANSFER("voice_transfer"),
+
     /** Saving finished tasks as on-device recipes (G-45). */
     RECIPE_MEMORY("recipe_memory"),
 

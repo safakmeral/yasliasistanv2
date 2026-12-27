@@ -126,4 +126,19 @@ class PipedTurnTest {
         feed.wipe()
         assertEquals(-1, feed.read(0, ByteArray(8)))
     }
+
+    @Test
+    fun theOtherGuessesComeWithTheWords() {
+        turn.onOpen()
+        turn.onPieceBegin()
+        turn.onPartial("akşam 800'e")
+        turn.onPieceEnd()
+        turn.onPartial(" akşam 800'e", listOf(" akşam 8'e", " akşam 800'e"))
+        turn.onPieceBegin()
+        turn.onPartial("alarm kur")
+        turn.onPieceEnd()
+        turn.onPartial(" alarm kur")
+        clock.advanceBy(UtteranceEnd.COMPLETE_MS)
+        assertEquals(listOf<SpeechOutcome>(SpeechOutcome.Heard("akşam 800'e alarm kur", alternatives = listOf("akşam 8'e alarm kur"))), outcomes)
+    }
 }

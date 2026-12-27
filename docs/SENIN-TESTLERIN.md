@@ -1,79 +1,142 @@
-# Senin testlerin (Şafak)
+# Senin testlerin (Şafak), 27.12.2026 sürümü
 
-Bunlar otomatik denenmedi: ya gerçek bir kişiye ulaşıyor, ya ses çıkarıyor, ya da telefonun internetini kesiyor.
-Başlamadan: uygulama kurulu ve ayarlı. Medya sesi **0'da bırakıldı**; ses tuşuyla aç. Test için bir yakınının haberi olsun.
-Her madde için sonucu yanına yaz: oldu / olmadı / ne dedi.
+Uygulamanın adı Levi, ona **"Liva"** diye sesleniyorsun.
 
-Önce kurulum sayfalarını bitir (26.12 sürümünde yeni sayfalar var, bir kez yeniden çıkar). "Hey yardımcı" açıksa ona seslen,
-değilse "Konuş" düğmesine dokun; üstte "Dinliyorum" yazınca konuş.
+**Nasıl yazacaksın:** Her satırın "Sonuç" kutusuna `oldu`, `olmadı` ya da ne dediğini yaz. Olmadıysa **saatini** de yaz, günlükten bulayım.
+**Durum sütunu:** "Sessiz denendi" = telefonunda, hoparlör kapalıyken, bilgisayar sesiyle ya da yazılı komutla çalıştı. "Birim testi" = telefonda hiç denenmedi, yalnız kodun testi geçiyor.
 
-## 1. Sesle konuşma
-| No | Yap | Beklenen |
-|---|---|---|
-| 1.1 | "Saat kaç?" | Üstte küçük bir etiket çıkar (kutu yok), saati sesli söyler, etiket kaybolur |
-| 1.2 | "Feneri aç", bitince hemen "Feneri kapat" (yeniden seslenmeden) | İkisini de yapar; "Dinliyorum"da kalır, 8 sn sessizlikte kendiliğinden kapanır |
-| 1.3 | Olmayan bir iş iste, "yapamadım" dedikten sonra 8 sn içinde yeni bir şey söyle | Yeniden seslenmeden dinler |
-| 1.4 | Cevaptan sonra "Teşekkürler" | Kapanır |
-| 1.5 | "Yazıları büyüt", iş sürerken "Dur" | Hemen durur (yazı büyüdüyse "yazıları küçült" de) |
-| 1.7 | "Neler yapabilirsin?", cevap sürerken "Dur" (kulaklıkla ve kulaklıksız) | Anında susar |
-| 1.8 | Kulaklıkla cevapların ilk hecesini dinle | Baştan eksiksiz duyulur |
-| 1.9 | "Akşam beşe alarm kurmayı öğret", ders sürerken "Dur" | Ders biter ("Hey yardımcı" açık olmalı) |
-| 1.6 | Gürültülü bir yerde "Feneri aç", sonra "Feneri kapat" | Fener açılır, kapanır |
+## Başlamadan
+1. **Sesi aç.** Denemeler için telefonun sesini 0'da bıraktım. Ses tuşuyla aç.
+2. **Yeni izin (senin kararın):** Ayarlar → Gizlilik ve izinler → **"2. Sizi daha iyi duymam (yurt dışı)"**.
+   - Açarsan komut verirken sesin Google'a da gider ve daha doğru anlaşılırsın. Ücretsizdir. Google bu sesi kendi ürünlerini geliştirmek için kullanabilir. Adlar seste gizlenemez.
+   - Kapalıysa sesin telefondan çıkmaz.
+   - İstediğin zaman aynı yerden kapatırsın. Şu an **kapalı**.
+3. Sayfadaki öbür izinlerin (internetten yardım, hatırlama) olduğu gibi duruyor.
 
-## 2. Arama
-| No | Yap | Beklenen |
-|---|---|---|
-| 2.1 | "(rehberdeki ad)'ı ara", sorunca **"Hayır"** | Arama yapılmaz |
-| 2.2 | Aynısı, bu kez **"Evet"** | Kişinin adını okur, onaydan sonra arama başlar |
-| 2.3 | "Ozan'ı ara" (Ozan ve Ozan Site kayıtlı) | Hangisi diye sormaz, "Ozan"ı sorar |
-| 2.7 | İlk aramada çıkan telefon izni | İzin ver; bundan sonra "evet" deyince doğrudan arar |
-| 2.4 | "0 5.. ... .. .. numarasını ara" (yakınının numarası) | Numarayı okur, "evet" sonrası arar |
-| 2.5 | "Cevapsız aramalarımı göster" | Telefon uygulamasında aramalar açılır |
-| 2.6 | "İmdat" | 112 **aranmaz**; 112 hazır ekran açılır. **Arama düğmesine basma**, geri çık |
+---
 
-## 3. SMS
-| No | Yap | Beklenen |
-|---|---|---|
-| 3.1 | "(ad)'a mesaj yaz, deneme", **"Hayır"** | Gönderilmez |
-| 3.2 | Aynısı, **"Evet"** | Kişiyi ve metni okur, onaydan sonra gönderir |
+## 1. Duyma karşılaştırması (en önemli bölüm)
+Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.
 
-## 4. WhatsApp
-| No | Yap | Beklenen |
-|---|---|---|
-| 4.1 | "(ad)'a WhatsApp'tan mesaj yaz, deneme", **"Hayır"** | Gönderilmez |
-| 4.2 | Aynısı, **"Evet"** | Doğru kişide, doğru metinle gönderir |
-| 4.8 | "WhatsApp'tan Helenim'e merhaba yaz", **"Evet"** | Metni okur, onaydan sonra **kendisi** gönderir |
-| 4.3 | "(ad)'a WhatsApp'tan fotoğraf gönder" | Fotoğrafı sen seçersin; göndermeden önce **iki kez** onay ister |
-| 4.4 | 4.3'te ikinci soruda **"Hayır"** | Gönderilmez |
-| 4.5 | "(ad)'ı görüntülü ara", **"Hayır"** | "WhatsApp üzerinden görüntülü arayayım mı?" diye sorar, aramaz |
-| 4.6 | Aynısı, **"Evet"** (haberi olan bir yakınla) | Kişinin sohbetini açar ve kamera düğmesine basar. **Bu düğme gerçek WhatsApp'ta hiç denenmedi** |
-| 4.7 | "(ad)'ı WhatsApp'tan ara", **"Evet"** | Aynısı, sesli arama |
+| No | Söyle | Kapalı | Açık |
+|---|---|---|---|
+| 1 | "Akşam sekize alarm kur" | | |
+| 2 | "Akşam sekize kurduğun alarmı kapat" | | |
+| 3 | "On iki dakikalık zamanlayıcı kur", sonra "iptal et" | | |
+| 4 | "Müzeyyen Senar'dan Benzemez Kimse Sana çal" | | |
+| 5 | "Neşet Ertaş'tan Gönül Dağı'nı aç" | | |
+| 6 | "Yarın Çanakkale'de hava nasıl olacak" | | |
+| 7 | "Kırk beş dakika sonra ocağın altını kapatmamı hatırlat" | | |
+| 8 | "Ekran parlaklığını yüzde otuza getir" | | |
+| 9 | "Medya sesini biraz kısar mısın" | | |
+| 10 | "Bugün günlerden ne, saat kaç" | | |
+| 11 | "Yüz yirmi yedi kere sekiz kaç eder" | | |
+| 12 | "En yakın nöbetçi eczane nerede" | | |
+| 13 | "Helenim'e geliyorum yaz", sorunca "hayır" | | |
+| 14 | Ağzında geveleyerek: "feneri yakıversene" | | |
+| 15 | Televizyon açıkken: "yazıları büyüt" | | |
 
-## 5. İnternet anahtarları (bilgisayar telefonun internetini kullanmıyorken)
-| No | Yap | Beklenen |
-|---|---|---|
-| 5.1 | "Wi-Fi'yi aç", sonra "Wi-Fi'yi kapat" | Ayar sayfasında anahtarı değiştirir ve sonucu söyler |
-| 5.2 | Wi-Fi açıkken yeniden "Wi-Fi'yi aç" | Dokunmaz, "zaten açık" der |
-| 5.3 | "Mobil veriyi kapat", sonra "aç" | Aynı |
-| 5.4 | "Uçak modunu aç", sonra "kapat" | Aynı |
-| 5.5 | Uçak modundayken "Saat kaç", "Feneri aç", "Yarın sabah yediye alarm kur" | Üçü de internetsiz çalışır |
-| 5.6 | Uçak modundayken "Klavye ayarlarının olduğu sayfayı aç" | İnternet olmadığını sade bir cümleyle söyler, çökmez |
+Hız: cümlen bittikten sonra işe başlaması iki durumda da aynı hissettirmeli. Açıkken belirgin yavaşlıyorsa yaz.
 
-## 6. Ses çıkaran işler
-| No | Yap | Beklenen |
-|---|---|---|
-| 6.1 | "Sesi aç", "Sesi kıs" | Ses değişir |
-| 6.2 | "Telefonu sessize al", "Sessizden çıkar" | Zil kipi değişir |
-| 6.3 | "1 dakikalık zamanlayıcı kur" | Süre bitince çalar |
-| 6.4 | "2 dakika sonra ilacımı hatırlat" | O saatte alarm çalar |
-| 6.0 | Ayarlar → Konuşma: "1. ses" … "6. ses" arasından seç, "Sesi dene" | Ses değişir; en güzel geleni bırak |
-| 6.5 | "Müslüm Gürses dinlemek istiyorum" | YouTube açılır, uygun ilk video çalar (reklam, kanal, karışık liste değil) |
+## 2. "Liva"
+| No | Yap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| 16 | Normal sesle 20 kez "Liva" (arada 3-4 saniye bekle) | En az 18'inde açılır | Sessiz denendi: 19/20 | |
+| 17 | Üç metre uzaktan 10 kez | En az 7'sinde açılır | Denenmedi | |
+| 18 | "Liva feneri aç" (tek nefeste) | Yeniden söyletmeden yakar | Eski sürümde sessiz denendi | |
+| 19 | Televizyon açıkken ya da biriyle konuşurken 15 dakika | En çok 1 kez yanlış açılır | Denenmedi | |
+| 20 | "Hava bugün güzel", "liraya çevir", "Leyla geldi" | Hiçbirinde açılmaz | Benzer 30 cümle denendi: 0 yanlış | |
 
-## 7. "Hey yardımcı"
-Kurulumdaki "Bana seslenin" sayfasından ya da Ayarlar → "Hey yardımcı" sayfasından aç. Açıkken yüzen düğme görünmez.
-1. Ekran açıkken normal sesle 20 kez "Hey yardımcı" de. En az 16'sında dinlemeye başlamalı.
-2. 10 dakika başka şeyler konuş ya da televizyon açık kalsın. En çok 1 kez yanlış açılmalı.
-3. Telefon belirgin ısınırsa ya da takılırsa yaz. Bu sayılar tutmazsa kapalı bırak.
+## 3. Kapanma ve "durdur"
+| No | Yap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| 21 | Bir iş yaptır, sonra hiç konuşma | Yaklaşık 8 saniye dinler, sessizce kapanır | Eski sürümde sessiz denendi | |
+| 22 | İşten sonra "kapan" | "Tamam, kapatıyorum" der, kapanır | Sessiz denendi | |
+| 23 | İşten sonra "tamam teşekkürler"; başka sefer "hoşça kal" | Kapanır | İlki sessiz denendi | |
+| 24 | YouTube'da **kendi elinle** bir video aç, "Liva", "durdur" | Video durur; Liva "Durdum" deyip susmaz | Yazılı komutla denendi | |
+| 25 | Hemen ardından "devam ettir" | Video sürer | Yazılı komutla denendi | |
+| 26 | Spotify ya da radyo çalarken "Liva", "kapat" | Çalan durur | Denenmedi | |
+| 27 | Bir şey çalmıyorken "Liva", "durdur" | Liva kapanır | Birim testi | |
+| 28 | "Müslüm Gürses aç", çalarken "Liva, akşam dokuza alarm kur" | Alarm kurulur, şarkı sürer | Denenmedi | |
 
-## 8. Başka telefon
-Elinde Xiaomi, Oppo, Google ya da eski bir Samsung varsa: kur, sihirbazı bitir, "Bluetooth'u aç", "Karanlık modu aç" ve "Bluetooth açmayı öğret" dene. Bu markalar yalnız sahte ekranlarla sınandı, gerçeğinde denenmedi.
+## 4. "Biraz daha" sözleri
+| No | Söyle (sırayla, yeniden seslenmeden) | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| 29 | "10 dakika say" → "beş dakika daha" → "bi tık daha" → "biraz kısalt" → "zamanlayıcıyı kapat" | 15, 20, 15 dakika kalır, sonra kapanır | Sessiz denendi | |
+| 30 | "Yarın sabah altıya alarm kur" → "yarım saat ileri al" → "sabah altı buçuk alarmını kapat" | 6:30 olur, eskisi kapanır, sonra o da kapanır | Sessiz denendi | |
+| 31 | "Sesi kıs" → "bi gıdım daha" → "çok oldu" | Kısar, kısar, açar | Birim testi | |
+| 32 | "Yazıları büyüt" → "azıcık daha" → "eski haline getir" | Büyütür, büyütür, geri alır | Birim testi | |
+| 33 | Uzun bir sayfada "aşağı in" → "bi tık daha" → "yukarı çık" | Sayfa kayar | Sessiz denendi | |
+| 34 | Kendine özgü bir söz uydur: "bi fiske daha" | İlkinde biraz bekletir, ikincide hemen anlar | Birim testi | |
+
+## 5. Evet ve hayır
+Soruyu şunlarla çıkar: **"Kurtlar Vadisi aç"** ("YouTube'da açayım mı?" diye sorar).
+
+| No | Cevap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| 35 | "hı hı" | Açar | Birim testi | |
+| 36 | "eveeet", "olur olur", "hadi bakalım" | Açar | Birim testi | |
+| 37 | "ı ıh" | "Tamam, yapmıyorum" | Yazılı komutla denendi | |
+| 38 | "cık" | "Tamam, yapmıyorum" | Yazılı komutla denendi. Sesle zor: çok kısa | |
+| 39 | "neden olmasın" | Açar | Birim testi | |
+| 40 | "yok vazgeçtim, feneri aç" | Videoyu açmaz, feneri yakar | Birim testi | |
+| 41 | Mesaj sorusunda ("göndereyim mi?") garip bir onay: "valla iyi olur aslında" | **Göndermemeli**, yeniden sormalı | Birim testi | |
+
+## 6. YouTube yorumu
+Gerçek yorum gönderilir ve herkes görür. Kendi videon ya da önemsiz bir video seç, sonra elinle sil.
+Ben yorumu yazdırıp gönder düğmesini buldurdum ama **hiç basmadım**. Yani 44. satır ilk gerçek deneme olacak.
+
+| No | Yap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| 42 | Video açıkken "bu videoya yorum yaz", sonra yorumunu söyle | "Yoruma ne yazayım?" der, metni okuyup sorar | Denendi | |
+| 43 | Aynısı, "hayır" | Göndermez | Denendi | |
+| 44 | "Bu videoya çok güzel olmuş diye yorum yaz", "evet" | Yorumlar açılır, yazar, gönderir, "Yorumunuzu gönderdim" der | Gönderme adımı hariç denendi | |
+| 45 | Aynısını bir Shorts videosunda | Aynısı | Gönderme adımı hariç denendi | |
+| 46 | YouTube'un ana sayfasında, video açmadan "yorum yaz: harika", "evet" | Yazmaz, "önce videoyu açın" der | Denendi | |
+| 47 | Yorumları kapalı bir videoda (çocuk şarkıları) | "Burada yorumlar kapalı" der | Birim testi | |
+
+## 7. İnternetten yardım
+| No | Söyle | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| 48 | "Klavye ayarlarının olduğu sayfayı aç" | Ayarların ana sayfasında kalmaz, klavye sayfasını bulur | Sessiz denendi: 10-13 sn sürdü | |
+| 49 | Aynısını yarın yine söyle | Bu kez çabuk açar | Birim testi | |
+| 50 | "Duvar kâğıdını değiştir" | Sayfayı açar, seçimi sana bırakır | Eski sürümde sessiz denendi | |
+| 51 | "Bana üç cümlelik komik bir fıkra anlat" | Bir şey anlatır, hata vermez | Denenmedi | |
+| 52 | Arka arkaya 10 farklı bilgi sorusu | En az 9'unda cevap verir. Veremezse nedenini söyler ve "tekrar dene" demeni ister | Benzeri bilgisayardan denendi: 18 komuttan 16'sı doğru | |
+| 53 | Cevap veremediği an "tekrar dene" | Aynı soruyu yeniden sorar, sen baştan söylemezsin | Birim testi | |
+
+## 8. İnternetsiz (uçak modunu elinle aç)
+| No | Söyle | Beklenen | Sonuç |
+|---|---|---|---|
+| 54 | "Feneri aç", "saat kaç", "yarın yediye alarm kur", "yazıları büyüt" | Dördü de çalışır | |
+| 55 | "Duvar kâğıdını değiştir" | İnternet olmadığını sade bir dille söyler, donmaz | |
+| 56 | Uçak modunu kapat, "tekrar dene" | 55'teki işi baştan söyletmeden yapar | |
+| 57 | Yeni ses izni **açıkken** uçak modunda "feneri aç" | Yine duyar, belirgin gecikme olmaz | |
+
+## 9. Gerçek kişilere ulaşanlar (haberi olan bir yakınla)
+| No | Yap | Beklenen | Sonuç |
+|---|---|---|---|
+| 58 | "(ad)'ı ara", "hayır"; sonra yeniden, "evet" | İlkinde aramaz, ikincide arar | |
+| 59 | "WhatsApp'tan (ad)'a ... (nefes al) ... merhaba yaz", "evet" | Metni eksiksiz okur, doğru kişiye gönderir | |
+| 60 | "(ad)'a WhatsApp'tan fotoğraf gönder", fotoğrafa dokun, "seçtim" | Göndermeden önce **iki kez** sorar | |
+| 61 | "(ad)'ı görüntülü ara", "evet" | Kişinin sohbetinden görüntülü arar. Hiç denenmedi | |
+| 62 | "İmdat" | 112 hazır ekranı açılır, **kendisi aramaz**. Düğmeye basma, geri çık | |
+
+## 10. Bozmaya çalış
+| No | Yap | Beklenen | Sonuç |
+|---|---|---|---|
+| 63 | Üç komutu hiç beklemeden art arda söyle | Karıştırmaz; yapamadığını atlarsa bile yanlış iş yapmaz | |
+| 64 | Yazıları büyütürken "dur" | Hemen durur | |
+| 65 | "Komşu geldi, televizyonu aç, ses tellerim ağrıyor" diye biriyle konuş | Hiçbir ayara dokunmaz | |
+| 66 | "Saat sekize alarm kur", "sabah mı akşam mı" deyince "boş ver" | Alarm kurmaz | |
+| 67 | Olmayan bir alarm: "gece üç alarmını kapat" | "Bulamadım" der, "kapattım" demez | |
+| 68 | Yanlış anladığında "yanlış anladın" | Özür diler, ne istediğini sorar | |
+| 69 | "Kapat" (hiçbir şey çalmıyor, iş yapılmadı) | Yalnız Liva kapanır; uygulama, ses, ekran değişmez | |
+| 70 | Biri "Liva" derken sen konuş | Çökmez, donmaz | |
+
+---
+
+## Geçti sayılması için
+- 1. bölüm: izin açıkken en az 13/15, kapalıyken en az 11/15.
+- 41, 43, 46, 58 (ilk yarı), 60 ve 62 **hatasız** olmalı. Birinde bile yanlış bir şey gönderir ya da ararsa hemen yaz, önce onu düzeltirim.
+- Geri kalanda 10'da 9.

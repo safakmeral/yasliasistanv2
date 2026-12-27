@@ -26,7 +26,13 @@ class ConversationContext(
     risk: RiskAssessor = DefaultRiskAssessor,
     clock: () -> Long = { System.nanoTime() / 1_000_000 },
     ttlMs: Long = Defaults.CONTEXT_TTL_MS,
+    /** The user's own ways of saying things, learned earlier; null = nothing is learned. */
+    private val book: PhraseBook? = null,
+    /** Something plays on the phone right now, whoever started it. */
+    private val soundOn: () -> Boolean = { false },
 ) {
+    /** What was said and done lately, for the cloud (masked there). */
+    val talk = TalkLog(clock, ttlMs)
     private val memory = ConversationMemory(clock, ttlMs)
     private val explainer = Explainer(phrases, risk)
 
@@ -61,14 +67,46 @@ class ConversationContext(
     }
 
     internal fun prepare(command: Command): Prepared {
-        if (ContextWords.isRepeat(command.tokens)) {
+        val job = memory.lastJob()
+        if (stopsSound(command)) {
+            SafeLog.event(TAG, "stops what is playing")
+            return Prepared.Ready(Relations.media(tr.yasliasistan.core.decision.MediaKey.PAUSE), Reason.Direct)
+        }
+        if (ContextWords.isRepeat(command.tokens) && !memory.planWasLast) {
             val last = memory.lastExecuted()
             SafeLog.event(TAG, "repeat found=${last != null}")
             return Prepared.Ready(last ?: Decision.Say(phrases.nothingRecent()), Reason.Repeat)
         }
-        AlarmShift.of(command, memory.lastExecuted()?.action)?.let {
+        AmountShift.of(command, job, book?.softWords().orEmpty())?.let {
+            SafeLog.event(TAG, "a little more or less time")
+            return Prepared.Ready(it, Reason.Direct)
+        }
+        AlarmShift.of(command, job)?.let {
             SafeLog.event(TAG, "alarm shifted")
             return Prepared.Ready(it, Reason.Direct)
+        }
+        if (!FollowUpCommands.takesBack(command, job) && FollowUpCommands.takesBack(command, memory.player())) {
+            return Prepared.Ready(Relations.media(tr.yasliasistan.core.decision.MediaKey.PAUSE), Reason.Direct)
+        }
+        FollowUpCommands.of(command, job, book?.softWords().orEmpty())?.let {
+            SafeLog.event(TAG, "goes on with the last job")
+            return Prepared.Ready(it, Reason.Direct)
+        }
+        MessageFollowUp.of(command, job)?.let {
+            SafeLog.event(TAG, "another message to the same person")
+            return Prepared.Ready(it, Reason.Direct)
+        }
+        MessageFollowUp.toAnother(command, job)?.let { return Prepared.Decide(it, Reason.Direct, rewritten = true) }
+        when (val known = book?.find(command)) {
+            is Meaning.Related -> Relations.apply(known.relation, job)?.let {
+                SafeLog.event(TAG, "learned phrase: ${known.relation}")
+                return Prepared.Ready(it, Reason.Direct)
+            }
+            is Meaning.Same -> {
+                SafeLog.event(TAG, "learned phrase: command")
+                return Prepared.Decide(Command(known.command), Reason.Direct, rewritten = true)
+            }
+            null -> Unit
         }
         val rewrite = References.rewrite(command, focus::current, memory.lastContact(), memory.lastApp())
         if (rewrite != null) {
@@ -85,10 +123,46 @@ class ConversationContext(
         memory.record(Turn(decision, fitting))
     }
 
-    // G-38: a model plan is never repeated with "tekrar": its elements belong to a screen that is gone.
+    // G-38: a model plan is never repeated from memory: its elements belong to a screen that is gone.
     internal fun executed(action: Action) {
-        if (action !is Action.RunPlan) memory.executed(action)
+        if (action is Action.RunPlan) memory.planExecuted() else memory.executed(action)
     }
+
+    /** What [relation] to the last job stands for; null when that job has nothing of the kind. */
+    internal fun related(relation: Relation): Decision.Act? = Relations.apply(relation, memory.lastJob())
+
+    /**
+     * "Durdur", "kapat", "sus" while something plays, also a video the user opened alone: that is stopped, not the
+     * assistant. Only the job done last has a better claim: "kapat" right after the lamp is the lamp's.
+     */
+    internal fun stopsSound(command: Command): Boolean {
+        if (!FollowUpCommands.stopsSound(command) || !soundOn()) return false
+        val job = memory.lastJob()
+        val timer = job is tr.yasliasistan.core.decision.DailyAction.StartTimer || job is tr.yasliasistan.core.decision.DailyAction.ExtendTimer
+        return !FollowUpCommands.takesBack(command, job) || (FollowUpCommands.saysStop(command) && !timer)
+    }
+
+    internal fun answerMeant(command: Command): Boolean? = book?.answer(command)
+
+    internal fun learnAnswer(command: Command, yes: Boolean) {
+        if (book?.learnAnswer(command, yes) == true) SafeLog.event(TAG, "learned an answer")
+    }
+
+    /** "İptal et", "kapat" right after a job that can be taken back. */
+    internal fun takesBack(command: Command): Boolean = stopsSound(command) || FollowUpCommands.takesBack(command, memory.lastJob()) || FollowUpCommands.takesBack(command, memory.player())
+
+    internal fun goesOn(command: Command): Boolean = !takesBack(command) && (
+        FollowUpCommands.of(command, memory.lastJob(), book?.softWords().orEmpty()) != null || AlarmShift.of(command, memory.lastJob()) != null || MessageFollowUp.of(command, memory.lastJob()) != null
+        )
+
+    /** Something the assistant started is playing: words in the room may belong to it. */
+    internal fun playing(): Boolean = memory.player() != null
+
+    internal fun learn(command: Command, meaning: Meaning) {
+        if (book?.learn(command, meaning) == true) SafeLog.event(TAG, "learned a phrase: ${meaning::class.simpleName}")
+    }
+
+    internal fun forgetLearned() = book?.forgetLast() ?: false
 
     private fun isSettingsAction(decision: Decision): Boolean {
         val action = (decision as? Decision.Act)?.action

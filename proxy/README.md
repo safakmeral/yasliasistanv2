@@ -10,6 +10,7 @@ Uygulama ile dil modelleri (Gemini, yedek Groq) arasında duran küçük Cloudfl
 |---|---|
 | `src/config.js` | **Tek ayar noktası:** model zinciri, zaman aşımları, hız sınırı, boyut sınırları |
 | `src/handler.js` | Sıra: yol → erişim kodu → hız sınırı → gövde denetimi → model zinciri |
+| `src/listen.js` | Canlı ses tanıma bağlantısı (`/v1/listen`) |
 | `src/chain.js` | Zincir ve yedeğe geçiş kuralları |
 | `src/providers/` | Gemini ve Groq istek biçimleri |
 | `src/validate.js`, `src/auth.js`, `src/rateLimit.js`, `src/http.js` | Denetim, erişim kodu, hız sınırı, yanıt biçimi |
@@ -53,10 +54,14 @@ Hata yanıtı: `{ "v": 1, "ok": false, "error": "<KOD>", "on_device"?: true, "fi
 
 `on_device: true` olan her kodda uygulama cihaz içi özelliklerle (kurallar + kayıtlı görevler) sürer.
 
+## Canlı dinleme: `GET /v1/listen` (WebSocket)
+
+Kullanıcı "Sizi daha iyi duymam" iznini açtıysa uygulama sesi buradan Google `gemini-transcribe-live-1` modeline taşır (`src/listen.js`). Aynı erişim kodu istenir; dakikada en çok 40 bağlantı. Ses saklanmaz ve günlüğe yazılmaz; Google ücretsiz hizmete gelen veriyi ürün geliştirmede kullanabilir.
+
 ## Model zinciri (V-22, `docs/DOGRULAMALAR.md` §5)
 
-1. `gemini-3.5-flash-lite` (thinkingLevel minimal) → 2. `gemini-3.6-flash` (minimal) → 3. Groq `openai/gpt-oss-120b` (reasoning_effort low, include_reasoning false) → 4. `openai/gpt-oss-20b` → cihaz içi.
-Sonrakine **yalnız** 429, 5xx, zaman aşımı, ağ hatası ya da geçersiz/boş JSON'da geçilir. Diğer 4xx zinciri durdurur (`UPSTREAM_REJECTED`). Anahtarı girilmemiş sağlayıcı atlanır. Zaman aşımı: deneme başına 6 sn, toplam 15 sn. Akış (streaming) yok: katı ayrıştırıcı yanıtın tamamını ister.
+1. `gemini-3.5-flash-lite` (thinkingLevel minimal) → 2. `gemini-3.1-flash-lite` (minimal) → 3. Groq `openai/gpt-oss-120b` (reasoning_effort low, include_reasoning false) → 4. `openai/gpt-oss-20b` → 5. `gemini-3.6-flash` (minimal; günde yaklaşık 20 ücretsiz istek) → cihaz içi. Seçimin ölçümü: `docs/olcum/bulut-modelleri-2026-12-27.md`.
+Sonrakine her başarısızlıkta geçilir: 429, 4xx, 5xx, zaman aşımı, ağ hatası, geçersiz/boş JSON ya da şemanın zorunlu alanı eksik cevap. Model 2,2 sn içinde cevap vermezse sıradakine **de** sorulur (aynı anda en çok iki), ilk geçerli cevap alınır, öbürü iptal edilir. Bütün modeller isteği reddederse `UPSTREAM_REJECTED` döner. Anahtarı girilmemiş sağlayıcı atlanır. Zaman aşımı: deneme başına 6 sn, toplam 15 sn. Akış (streaming) yok: katı ayrıştırıcı yanıtın tamamını ister.
 
 ## Koruma ve gizlilik
 

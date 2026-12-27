@@ -64,7 +64,12 @@ sealed interface SpeechOutcome {
      * recognizer gave no final result and the last partial text was used; such text must not act or
      * confirm without a question (NFG-18).
      */
-    data class Heard(val text: String, val partialOnly: Boolean = false) : SpeechOutcome {
+    data class Heard(
+        val text: String,
+        val partialOnly: Boolean = false,
+        /** The recognizer's other guesses for the whole sentence, best first; without [text]. */
+        val alternatives: List<String> = emptyList(),
+    ) : SpeechOutcome {
         override fun toString() = "Heard(<${text.length} chars>, partialOnly=$partialOnly)"
     }
 

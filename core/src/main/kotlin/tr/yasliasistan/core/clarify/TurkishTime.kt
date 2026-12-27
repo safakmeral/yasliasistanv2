@@ -129,7 +129,7 @@ internal object TurkishTime {
             w in setOf("sabah", "sabahi", "sabahin", "sabaha", "sabahleyin", "sabahlari") -> DayPart.MORNING to 1
             w in setOf("ogle", "oglen", "ogleyin", "ogleye", "oglene") -> DayPart.NOON to 1
             w.startsWith("ikindi") -> DayPart.AFTERNOON to 1
-            w in setOf("aksam", "aksami", "aksama", "aksamleyin", "aksamustu", "aksamlari", "aksamki") -> DayPart.EVENING to 1
+            w in setOf("aksam", "aksami", "aksama", "aksamleyin", "aksamustu", "aksamlari", "aksamki", "ksam", "sam") -> DayPart.EVENING to 1
             w in setOf("gece", "geceleyin", "geceye", "geceleri", "geceki") -> DayPart.NIGHT to 1
             else -> null
         }

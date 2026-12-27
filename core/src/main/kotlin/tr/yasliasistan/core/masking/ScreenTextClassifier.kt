@@ -44,6 +44,8 @@ internal object ScreenTextClassifier {
         ) {
             return listOf(ScreenPart(ScreenTextClass.UI, label))
         }
+        // Video titles: public words. Numbers, addresses and saved names in them are still hidden (UI rule).
+        if (tr.yasliasistan.core.risk.OpenApps.isPublic(e.packageName)) return listOf(ScreenPart(ScreenTextClass.UI, label))
         // Merged row texts ("Wi-Fi, Ev ağı") are judged part by part; other texts as a whole.
         val pieces = if (e.labelSource == LabelSource.CHILD_TEXT) label.split(MERGE_SEPARATOR) else listOf(label)
         return pieces.map { p ->

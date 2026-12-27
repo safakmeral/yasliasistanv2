@@ -1,14 +1,17 @@
 package tr.yasliasistan.speech.whisper
 
 /**
- * Cuts the microphone stream into short spoken pieces for "Hey yardımcı" (B8): only speech reaches the
+ * Cuts the microphone stream into short spoken pieces for "Liva" (B8): only speech reaches the
  * model, and of a long sentence only its beginning, where the call would be. Audio stays in memory
  * and is wiped after use (NFG-49). Pure Kotlin, unit-tested on the JVM.
  */
 class WakeSegmenter(private val vad: EnergyVad = EnergyVad()) {
 
     private val buffer = SpeechAudioBuffer(maxSamples = MAX_SAMPLES + LEAD_SAMPLES, initialCapacity = MAX_SAMPLES + LEAD_SAMPLES)
-    private var speaking = false
+    /** Somebody is talking right now. */
+    @Volatile
+    var speaking = false
+        private set
     private var taken = false
 
     /** Returns a clip to recognize, or null. */

@@ -29,6 +29,18 @@ class ConsentManagerTest {
     }
 
     @Test
+    fun aNewConsentNextToTheOthersAsksOnlyForItself() {
+        val store = MemoryStore()
+        manager(store, version = 6).grant(ConsentPurpose.CLOUD_TRANSFER)
+        val m = ConsentManager(store, 7, { now }, changedIn = { if (it == ConsentPurpose.VOICE_TRANSFER) 7 else 6 })
+        assertTrue(m.isGranted(ConsentPurpose.CLOUD_TRANSFER))
+        assertEquals(ConsentStatus.NOT_ASKED, m.status(ConsentPurpose.VOICE_TRANSFER))
+        m.grant(ConsentPurpose.VOICE_TRANSFER)
+        assertTrue(m.isGranted(ConsentPurpose.VOICE_TRANSFER))
+        assertEquals(ConsentStatus.OUTDATED, ConsentManager(store, 8, { now }, changedIn = { 8 }).status(ConsentPurpose.CLOUD_TRANSFER))
+    }
+
+    @Test
     fun grantingOnePurposeLeavesTheOthersUntouched() {
         val m = manager()
         m.grant(ConsentPurpose.CLOUD_TRANSFER)
@@ -107,6 +119,7 @@ class ConsentManagerTest {
         m.refuse(ConsentPurpose.RECIPE_MEMORY)
         assertTrue(m.needsPrompt())
         m.refuse(ConsentPurpose.RESEARCH_AUDIO)
+        m.refuse(ConsentPurpose.VOICE_TRANSFER)
         assertFalse(m.needsPrompt())
     }
 

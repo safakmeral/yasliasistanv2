@@ -45,6 +45,10 @@
     -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
+    <!-- "Telefonu titreşime al": an app may switch the ringer only with this access, which the user gives on the
+         phone's own page (optional; without it the sound page is used). Notifications are never read. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
     <!-- The one-tap window that lets the assistant stay ready ("Kısıtlanmamış"); an assistant that the
          phone closes in the background cannot be called by voice. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />

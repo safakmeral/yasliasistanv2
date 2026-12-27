@@ -7,6 +7,7 @@ import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.PhoneMove
 import tr.yasliasistan.core.decision.PhoneToggle
+import tr.yasliasistan.core.decision.SoundTarget
 import tr.yasliasistan.core.decision.SystemScreen
 
 /**
@@ -18,7 +19,21 @@ internal object PhoneIntents {
 
     fun decide(t: List<String>): Decision? {
         val text = t.joinToString(" ")
-        return torch(text) ?: silence(text) ?: level(text) ?: toggle(text) ?: internet(text) ?: move(text) ?: camera(text) ?: photos(text)
+        return torch(text) ?: silence(text) ?: level(text) ?: toggle(text) ?: internet(text) ?: move(text) ?: camera(text) ?: photos(text) ?: scroll(t)
+    }
+
+    // --- The page in front -----------------------------------------------------------------------
+
+    private val scrollWords = setOf("asagi", "asagiya", "asagilara", "yukari", "yukariya", "yukarilara", "sayfa", "sayfayi", "sayfada", "ekran", "ekrani", "ekranda", "liste", "listeyi", "listede", "daha", "tik", "dogru")
+
+    /** "Aşağı kaydır", "sayfayı biraz yukarı çıkar", "aşağı in". */
+    private fun scroll(t: List<String>): Decision? {
+        val rest = Daily.rest(t)
+        val down = rest.any { it.startsWith("asagi") }
+        val up = rest.any { it.startsWith("yukari") }
+        val slide = rest.any { CommandWords.isVerbOf(it, "kaydir") }
+        if ((down && up) || !(down || up || slide) || rest.any { it !in scrollWords && !CommandWords.isVerbOf(it, "kaydir", "in", "indir", "cik", "cikar", "git", "gec") }) return null
+        return Daily.act(DailyAction.ScrollPage(down = !up), DailyTexts.scrolling(DailyAction.ScrollPage(!up)), DailyTexts.confirmScrolling(DailyAction.ScrollPage(!up)))
     }
 
     // --- Wanted state ----------------------------------------------------------------------------
@@ -81,18 +96,29 @@ internal object PhoneIntents {
 
     private val quiet = Regex("\\b(sessiz|titresim)\\w*")
 
+    /** "Sesliye al", "normal moda al": the ringer back on. */
+    private val loud = Regex("\\bsesliye\\b|\\b(sesli|normal)( mod\\w*)?\\b")
+
     private fun silence(text: String): Decision? {
         val t = text.split(' ')
-        val m = quiet.find(text)
+        // "Sessizden titreşime al": the last one said is where the phone should go.
+        val m = quiet.findAll(text).lastOrNull()
         if (m != null) {
-            val rest = text.removeRange(m.range).split(' ').filter(String::isNotEmpty)
+            val vibrate = m.value.startsWith("titresim")
+            val rest = quiet.replace(text, " ").split(' ').filter(String::isNotEmpty)
             val out = m.value.endsWith("den") || m.value.endsWith("dan") || rest.any { CommandWords.isVerbOf(it, "cikar", "kapat", "cik", "kaldir") || it == "kapa" || it == "modundan" || it == "moddan" }
             val stuck = rest.any { it == "kalmis" || it == "kaldi" }
             val ok = rest.all {
                 Daily.isPolite(it) || it in stateGlue || it in onForms || it in offForms || it == "moddan" || it == "mod" || it == "moda" || it == "sesi" || it == "zil" || it == "zili" ||
                     it == "kalmis" || it == "kaldi" || CommandWords.isVerbOf(it, "al", "yap", "gec", "gecir", "ac", "cikar", "cik", "kapat", "kaldir", "ayarla", "getir", "koy")
             }
-            return if (ok) silenceAct(!(out || stuck), certain = !stuck && "nasil" !in rest) else null
+            return if (ok) silenceAct(!(out || stuck), certain = !stuck && "nasil" !in rest, vibrate = vibrate && !(out || stuck)) else null
+        }
+        loud.find(text)?.let { l ->
+            val rest = text.removeRange(l.range).split(' ').filter(String::isNotEmpty)
+            val turned = rest.any { CommandWords.isVerbOf(it, "al", "yap", "gec", "gecir", "ac", "getir", "cevir", "don") || it == "olsun" }
+            val ok = turned && rest.all { Daily.isPolite(it) || it in stateGlue || it == "mod" || it == "moda" || CommandWords.isVerbOf(it, "al", "yap", "gec", "gecir", "ac", "getir", "cevir", "don") }
+            if (ok) return silenceAct(false, certain = true)
         }
         // "Telefonu sustur", "sesi kapat", "telefon çalmasın".
         val sound = t.any { CommandWords.isVolumeNoun(it) || it.startsWith("zil") }
@@ -107,8 +133,8 @@ internal object PhoneIntents {
         return if (off && (sound || phone)) silenceAct(true, certain = true) else null
     }
 
-    private fun silenceAct(on: Boolean, certain: Boolean) =
-        Daily.act(DailyAction.Silence(on), DailyTexts.silence(on), DailyTexts.confirmSilence(on), certain)
+    private fun silenceAct(on: Boolean, certain: Boolean, vibrate: Boolean = false) =
+        DailyAction.Silence(on, vibrate).let { Daily.act(it, DailyTexts.silence(it), DailyTexts.confirmSilence(it), certain) }
 
     // --- Exact levels ----------------------------------------------------------------------------
 
@@ -121,20 +147,26 @@ internal object PhoneIntents {
         val volume = t.any(CommandWords::isVolumeNoun)
         val light = t.any(CommandWords::isBrightnessNoun)
         if (volume == light) return null
-        val percent = percentIn(t) ?: when {
-            most.containsMatchIn(text) -> 100
-            least.containsMatchIn(text) -> if (volume) 10 else 0
-            half.containsMatchIn(text) -> 50
-            else -> return null
-        }
+        val percent = levelIn(t, volume) ?: return null
         return if (volume) {
-            Daily.act(DailyAction.SetVolumeLevel(percent), DailyTexts.volume(percent), DailyTexts.confirmVolume(percent))
+            Daily.act(DailyAction.SetVolumeLevel(percent), DailyTexts.volume(percent, SoundTarget.MEDIA), DailyTexts.confirmVolume(percent, SoundTarget.MEDIA))
         } else {
             Daily.act(
                 Action.OpenSystemScreen(SystemScreen.BRIGHTNESS, null, percent = percent),
                 "Parlaklığı yüzde $percent yapıyorum.",
                 "Parlaklığı yüzde $percent yapayım mı?",
             )
+        }
+    }
+
+    /** The exact level said: a number, "sonuna kadar", "yarıya"; null = none. */
+    fun levelIn(t: List<String>, volume: Boolean): Int? {
+        val text = t.joinToString(" ")
+        return percentIn(t) ?: when {
+            most.containsMatchIn(text) -> 100
+            least.containsMatchIn(text) -> if (volume) 10 else 0
+            half.containsMatchIn(text) -> 50
+            else -> null
         }
     }
 

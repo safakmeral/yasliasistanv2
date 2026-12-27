@@ -117,7 +117,7 @@ test('all providers failing (not quota) -> PROVIDERS_UNAVAILABLE', async () => {
 });
 
 test('provider error text, keys and request text never reach the client', async () => {
-  const handle = createHandler({ fetchImpl: fakeFetch({ 'gemini-3.5-flash-lite': () => status(400) }) });
+  const handle = createHandler({ fetchImpl: fakeFetch(Object.fromEntries(MODEL_CHAIN.map((m) => [m.model, () => status(400)]))) });
   const text = await (await handle(makeRequest(), ENV)).text();
   for (const secret of ['SECRET_ECHO', ENV.GEMINI_API_KEY, ENV.GROQ_API_KEY, ACCESS_CODE, '[KISI_1]']) {
     assert.ok(!text.includes(secret), `leaked ${secret}`);

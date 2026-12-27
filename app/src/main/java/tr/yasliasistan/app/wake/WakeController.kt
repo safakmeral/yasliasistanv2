@@ -17,7 +17,7 @@ import tr.yasliasistan.core.wake.WakeConditions
 import tr.yasliasistan.speech.whisper.WakeListener
 
 /**
- * Opens and closes the "Hey yardımcı" microphone by [WakeConditions]: only when the user turned it on,
+ * Opens and closes the "Liva" microphone by [WakeConditions]: only when the user turned it on,
  * with the screen on, enough battery, no call, and while the assistant itself is idle. Everything is
  * looked at again on each change and every few seconds (a call has no event without a permission).
  * Main thread only.
@@ -34,7 +34,7 @@ class WakeController(private val context: Context, onStop: () -> Boolean = { fal
     private var closed = false
     private val mutableUsable = kotlinx.coroutines.flow.MutableStateFlow(true)
 
-    /** "Hey yardımcı" works on this phone now (a call, a dark screen or our own talking do not count against it). */
+    /** "Liva" works on this phone now (a call, a dark screen or our own talking do not count against it). */
     val usable: kotlinx.coroutines.flow.StateFlow<Boolean> = mutableUsable
 
     private val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)

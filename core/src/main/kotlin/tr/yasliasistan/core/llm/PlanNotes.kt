@@ -63,6 +63,8 @@ data class PlanNote(
     val readback: String,
     val steps: List<NoteStep>,
     val usedAt: Long,
+    /** Something was only changed: afterwards the user is brought back to where they were. */
+    val goesBack: Boolean = false,
 ) {
     override fun toString() = "PlanNote(steps=${steps.size})"
 
@@ -98,8 +100,8 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
 
     /** Writes the finished job down; false when it cannot be repeated from its steps. */
     @Synchronized
-    fun add(command: String, readback: String, startedIn: String?, steps: List<NoteStep>): Boolean {
-        if (steps.isEmpty() || steps.size > MAX_STEPS) return false
+    fun add(command: String, readback: String, startedIn: String?, steps: List<NoteStep>, goesBack: Boolean = false): Boolean {
+        if (steps.isEmpty() || steps.size > MAX_STEPS || onlyOpens(command, steps)) return false
         val opens = steps.first().kind == ActionKind.OPEN_APP
         if (!opens && startedIn == null) return false
         val typed = steps.firstOrNull { it.kind == ActionKind.TYPE }?.text
@@ -113,7 +115,7 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
                 else -> s
             }
         }
-        val note = PlanNote(words, if (opens) null else startedIn, readback, marked, clock())
+        val note = PlanNote(words, if (opens) null else startedIn, readback, marked, clock(), goesBack)
         write((listOf(note) + read().filterNot { it.words == note.words && it.startsIn == note.startsIn }).take(MAX_NOTES))
         return true
     }
@@ -162,12 +164,14 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
 
     // --- Storage ---------------------------------------------------------------------------------
 
-    private fun read(): List<PlanNote> = decode(store.load()).filter { clock() - it.usedAt <= UNUSED_LIMIT_MS }
+    private fun read(): List<PlanNote> = decode(store.load()).filter { clock() - it.usedAt <= UNUSED_LIMIT_MS && !onlyOpens(it.words.joinToString(" "), it.steps) }
 
     private fun write(notes: List<PlanNote>) = store.save(encode(notes))
 
     companion object {
         private const val VERSION = 1
+        /** Its lists are there at once: a row not seen is further down, not still loading. */
+        private const val SETTINGS = "com.android.settings"
         private const val MAX_NOTES = 60
         private const val MAX_STEPS = 15
         private const val MAX_WORDS = 14
@@ -177,11 +181,27 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
 
         private val POLITE = setOf(
             "lutfen", "bana", "benim", "bir", "bi", "hemen", "simdi", "hadi", "haydi", "misin", "musun", "misiniz", "musunuz", "mi", "mu", "de", "da",
-            "acaba", "biraz", "artik", "efendim", "hey", "yardimci", "zahmet", "olmazsa", "rica", "etsem", "ederim",
+            "acaba", "biraz", "artik", "efendim", "hey", "yardimci", "liva", "levi", "zahmet", "olmazsa", "rica", "etsem", "ederim",
         )
 
         /** Verbs that fit any job: alone they do not tell which one is meant. */
         private val GENERIC = setOf("istiyorum", "isterim", "istesem", "goster", "gosterir", "yapar", "yapsana", "acar", "acsana", "acabilir", "bakar", "bulur", "soyle", "soyler")
+
+        /** The steps only open an app, but the command says more than the app's name and "aç". */
+        internal fun onlyOpens(command: String, steps: List<NoteStep>): Boolean {
+            if (steps.isEmpty() || steps.any { it.kind != ActionKind.OPEN_APP }) return false
+            return opensOnly(command, steps.last().appLabel.orEmpty())
+        }
+
+        /** [command] says more than "open the app called [label]". */
+        internal fun opensOnly(command: String, label: String): Boolean {
+            val app = TurkishText.tokens(label)
+            val more = TurkishText.tokens(command.substringBefore('\n')).filterNot { w ->
+                w in POLITE || w in GENERIC || w.startsWith("uygulama") || tr.yasliasistan.core.decision.rules.OpenAppRule.isOpenVerb(w) ||
+                    app.any { a -> sameWord(a, w) || w.startsWith(a) || TurkishText.isStemWithSuffix(w, a) }
+            }
+            return more.isNotEmpty()
+        }
 
         /** The same word, give or take a Turkish ending. Numbers and short words must be equal; "kapat" is not "kapatma". */
         internal fun sameWord(a: String, b: String): Boolean {
@@ -238,7 +258,7 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
                 ActionKind.BACK -> TaskStep(StepPlanner.fixed(ScreenAction.Back), explore = null)
                 ActionKind.HOME -> TaskStep(StepPlanner.fixed(ScreenAction.Home), explore = null)
                 ActionKind.SCROLL -> TaskStep(StepPlanner.fixed(ScreenAction.Scroll(null, s.direction ?: ScrollDirection.DOWN, ScrollLength.MEDIUM)), explore = null)
-                else -> TaskStep(NoteTarget(s, found.slot), explore = ScrollDirection.DOWN, name = s.label, verify = false, patienceMs = 5_000)
+                else -> TaskStep(NoteTarget(s, found.slot), explore = ScrollDirection.DOWN, name = s.label, verify = false, patienceMs = if (s.packageName == SETTINGS) 1_200 else 5_000)
             }
         }
 
@@ -253,6 +273,7 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
                         put("in", n.startsIn?.let(::JsonPrimitive) ?: JsonNull)
                         put("say", JsonPrimitive(n.readback))
                         put("at", JsonPrimitive(n.usedAt))
+                        if (n.goesBack) put("back", JsonPrimitive(true))
                         put("steps", JsonArray(n.steps.map(::encode)))
                     })
                 }
@@ -284,6 +305,7 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
                     readback = n["say"]!!.jsonPrimitive.content,
                     steps = n["steps"]!!.jsonArray.map { decodeStep(it.jsonObject) },
                     usedAt = n["at"]!!.jsonPrimitive.longOrNull!!,
+                    goesBack = n["back"]?.jsonPrimitive?.booleanOrNull == true,
                 )
             }
         } catch (_: RuntimeException) {

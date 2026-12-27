@@ -93,7 +93,7 @@ internal object MessageWords {
     /** Channel and joining words around the person: "WhatsApp'tan", "bir mesaj", "kısa". */
     private fun isLead(w: String) =
         CommandWords.isWhatsApp(w) || CommandWords.isBusiness(w) || CommandWords.isSms(w) || CommandWords.isMessageNoun(w) ||
-            w in setOf("lutfen", "bir", "bana", "hemen", "simdi", "uzerinden", "ile", "icin", "kisa", "app", "hadi", "sunu", "yardimci", "hey", "tane")
+            w in setOf("lutfen", "bir", "bana", "hemen", "simdi", "uzerinden", "ile", "icin", "kisa", "app", "hadi", "sunu", "yardimci", "hey", "tane", "liva", "levi")
 
     private fun personLength(words: List<SpokenWords.Word>, known: (List<String>) -> Boolean): Int {
         // An apostrophe ending marks where the name stops: "Ayşe Yılmaz'a".

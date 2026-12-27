@@ -66,6 +66,8 @@ data class RiskInput(
     val targetEditable: Boolean = false,
     /** The target is a search box or opens one: nothing is sent, saved or called there. */
     val targetSearch: Boolean = false,
+    /** The keyboard's own "go" key: outside a search box it may send or publish what was typed. */
+    val submits: Boolean = false,
     val packageName: String? = null,
     val appLabel: String? = null,
     val screenTexts: List<String> = emptyList(),
@@ -129,7 +131,7 @@ class RiskClassifier : RiskAssessor {
      * switch that cuts the phone off (airplane mode on, mobile data off).
      */
     private fun daily(action: DailyAction): RiskAssessment = when (action) {
-        is DailyAction.CallNumber -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
+        is DailyAction.CallNumber, is DailyAction.WriteComment -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
         is DailyAction.SetSwitch -> when {
             action.toggle == PhoneToggle.AIRPLANE && action.on -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
             action.toggle == PhoneToggle.MOBILE_DATA && !action.on -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
@@ -137,7 +139,8 @@ class RiskClassifier : RiskAssessor {
         }
         // Showing how changes nothing: the user does every step.
         is DailyAction.Teach -> (action.task as? Action.OpenApp)?.let { if (BankBlock.isBlocked(it.app.packageName, it.app.label)) high(RiskReason.BANK_APP) else null } ?: low()
-        is DailyAction.SetAlarm, DailyAction.ShowAlarms, is DailyAction.StartTimer, is DailyAction.Torch, is DailyAction.Silence,
+        is DailyAction.SetAlarm, DailyAction.ShowAlarms, is DailyAction.CancelAlarm, DailyAction.CancelTimer, is DailyAction.StartTimer, is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage,
+        is DailyAction.PressMedia, is DailyAction.Torch, is DailyAction.Silence,
         is DailyAction.SetVolumeLevel, is DailyAction.AddContact, is DailyAction.AddEvent, DailyAction.ShowCalls, is DailyAction.Move, is DailyAction.OpenCamera,
         is DailyAction.ShowPhotos, is DailyAction.Search, is DailyAction.Play, DailyAction.ShowDownloads, DailyAction.Emergency,
         -> low()
@@ -175,7 +178,7 @@ class RiskClassifier : RiskAssessor {
                 val field = screen.elements.firstOrNull { it.editable && it.focused } ?: screen.elements.singleOrNull { it.editable }
                 RiskInput(
                     StepKind.TYPE, targetLabel = field?.label, targetSecret = field?.secret ?: false, targetUnknown = field == null, targetEditable = true,
-                    targetSearch = field != null && SearchField.isField(field, screen), packageName = screen.frontPackage(), screenTexts = texts,
+                    targetSearch = field != null && SearchField.isField(field, screen), submits = true, packageName = screen.frontPackage(), screenTexts = texts,
                 )
             }
             is ScreenAction.Scroll -> RiskInput(StepKind.NAVIGATE, packageName = screen.frontPackage(), screenTexts = texts)
@@ -206,8 +209,9 @@ class RiskClassifier : RiskAssessor {
     /** The rule table (V-07). Each rule can only raise the level. */
     fun classify(input: RiskInput): RiskAssessment {
         val reasons = mutableSetOf(RiskReason.BASELINE)
+        val relaxed = OpenApps.contains(input.packageName)
         var level = when (input.kind) {
-            StepKind.TYPE -> if (input.targetSearch) Risk.LOW else Risk.MEDIUM.also { reasons += RiskReason.FORM_FILL }
+            StepKind.TYPE -> if (input.targetSearch || relaxed) Risk.LOW else Risk.MEDIUM.also { reasons += RiskReason.FORM_FILL }
             StepKind.TOUCH, StepKind.NAVIGATE, StepKind.OPEN_APP -> Risk.LOW
         }
         fun raise(to: Risk, reason: RiskReason) {
@@ -228,15 +232,19 @@ class RiskClassifier : RiskAssessor {
         val words = TurkishText.tokens(input.targetLabel.orEmpty())
         val phrase = words.joinToString(" ")
         when {
+            relaxed && OpenApps.isFollowerCount(words) && words.none { DangerWords.isHigh(it) && !it.startsWith("abone") } && DangerWords.HIGH_PHRASES.none { it in phrase } -> Unit
             words.any(DangerWords::isHigh) || DangerWords.HIGH_PHRASES.any { it in phrase } -> raise(Risk.HIGH, RiskReason.HIGH_WORD)
             input.targetSearch || (words.all { it in DangerWords.SEARCH_WORDS } && input.packageName in DangerWords.NO_CALL_APPS) -> Unit
-            words.any(DangerWords::isMedium) -> raise(Risk.MEDIUM, RiskReason.MEDIUM_WORD)
+            words.any { DangerWords.isMedium(it) && !(relaxed && OpenApps.isHarmless(it)) } -> raise(Risk.MEDIUM, RiskReason.MEDIUM_WORD)
         }
+        // Also in the easy apps: a comment typed in YouTube must not go out with one key.
+        if (input.submits && !input.targetSearch) raise(Risk.MEDIUM, RiskReason.MEDIUM_WORD)
+        if (TastePages.applies(input.packageName, input.targetLabel)) raise(Risk.MEDIUM, RiskReason.MEDIUM_WORD)
         val typing = input.kind == StepKind.TYPE || input.targetEditable
         if (typing && words.any(DangerWords::isSensitiveField)) raise(Risk.HIGH, RiskReason.SENSITIVE_INPUT)
         val screen = TurkishText.normalize(input.screenTexts.joinToString(" ")).let { all -> DangerWords.HARMLESS_NOTES.fold(all) { s, note -> s.replace(note, " ") } }
         if (DangerWords.SCREEN_WARNINGS.any { " $it" in " $screen" }) raise(Risk.HIGH, RiskReason.SCREEN_WARNING)
-        if (input.targetUnknown) raise(level.oneUp(), RiskReason.UNCERTAIN)
+        if (input.targetUnknown && !relaxed) raise(level.oneUp(), RiskReason.UNCERTAIN)
         return RiskAssessment(level, reasons)
     }
 

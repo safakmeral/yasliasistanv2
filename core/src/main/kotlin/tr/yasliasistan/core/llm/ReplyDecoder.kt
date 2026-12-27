@@ -26,9 +26,11 @@ class ReplyDecoder(
     fun decode(reply: ModelReply): DecodedReply = try {
         when (reply) {
             is ModelReply.Question -> DecodedReply.Question(unmask(reply.text))
+            is ModelReply.Means -> DecodedReply.Means(reply.command?.let(::unmask), reply.meant, reply.otherwise?.let { decode(it) as? DecodedReply.Plan })
+            is ModelReply.Answer -> DecodedReply.Answer(unmask(reply.text))
             is ModelReply.CannotDo -> DecodedReply.CannotDo(unmask(reply.reason))
             is ModelReply.Plan -> DecodedReply.Plan(
-                PlannedTask(unmask(reply.readback), reply.confident, knownPart(reply.steps).map(::step)),
+                PlannedTask(unmask(reply.readback), reply.confident, knownPart(reply.steps).map(::step), reply.goesBack),
             )
         }
     } catch (e: Invalid) {
@@ -40,7 +42,12 @@ class ReplyDecoder(
      * are left out (also a "done"); the task goes on with a new plan on the real page. Everything up to
      * there is still checked, and one bad step rejects the whole plan.
      */
-    private fun knownPart(steps: List<WireStep>): List<WireStep> {
+    private fun knownPart(all: List<WireStep>): List<WireStep> {
+        // Typing into a button ("Yorum ekleyin..."): touching it opens the real text box; the rest follows on that page.
+        val shut = all.indexOfFirst { it.action.kind == ActionKind.TYPE.wireName && snapshot.element(it.action.element ?: -1)?.let { e -> !e.editable && !e.secret && e.clickable } == true }
+        // "Tap Ara, type into Ara": the first touch opens it already; on the new page the same number is another thing.
+        val opened = shut > 0 && all[shut - 1].action.let { it.kind == ActionKind.TAP.wireName && it.element == all[shut].action.element }
+        val steps = if (shut < 0) all else if (opened) all.take(shut) else all.take(shut) + all[shut].let { it.copy(action = it.action.copy(kind = ActionKind.TAP.wireName, text = null)) }
         val leaves = steps.indexOfFirst { it.action.kind in LEAVES_PAGE }
         return if (leaves < 0) steps else steps.take(leaves + 1)
     }

@@ -9,6 +9,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import tr.yasliasistan.core.action.ActionKind
 import tr.yasliasistan.core.action.ActionSchema
+import tr.yasliasistan.core.decision.Meant
 
 /**
  * The answer format of the language model (PLAN G-35), sent to the proxy as JSON Schema and
@@ -17,7 +18,8 @@ import tr.yasliasistan.core.action.ActionSchema
  * `null`. One answer is exactly one of: a plan, one clarification question, or "cannot do".
  *
  * ```
- * { geri_okuma, netlestirme_sorusu | null, yapamam | null, guven: dusuk|yuksek,
+ * { geri_okuma, komut | null, anlam: yok|..., cevap | null, netlestirme_sorusu | null, yapamam | null,
+ *   guven: dusuk|yuksek, bitince: kal|don,
  *   adimlar: [ { eylem, oge, yon, uzunluk, metin, uygulama, bekleme_ms, neden, beklenen_durum } ] }
  * ```
  * Step fields map 1:1 onto [tr.yasliasistan.core.action.WireAction] (action schema
@@ -26,7 +28,7 @@ import tr.yasliasistan.core.action.ActionSchema
 object ResponseSchema {
 
     /** Bump with any field change; recorded in the prompt version of audit copies. */
-    const val VERSION = 1
+    const val VERSION = 2
 
     /** The action schema version these step fields follow. */
     const val ACTION_SCHEMA_VERSION = ActionSchema.VERSION
@@ -36,6 +38,21 @@ object ResponseSchema {
     const val CANNOT = "yapamam"
     const val CONFIDENCE = "guven"
     const val STEPS = "adimlar"
+
+    /** The same wish as a command the phone does itself. */
+    const val COMMAND = "komut"
+
+    /** What the words mean next to the last job or the open question ([tr.yasliasistan.core.decision.Meant]). */
+    const val MEANT = "anlam"
+    const val MEANT_NONE = "yok"
+
+    /** A spoken answer: a question, small talk. */
+    const val ANSWER = "cevap"
+
+    /** Where the user should be left: on the page ("kal") or where they were before ("don"). */
+    const val AFTER = "bitince"
+    const val AFTER_STAY = "kal"
+    const val AFTER_RETURN = "don"
 
     const val KIND = "eylem"
     const val ELEMENT = "oge"
@@ -50,13 +67,17 @@ object ResponseSchema {
     const val CONFIDENCE_LOW = "dusuk"
     const val CONFIDENCE_HIGH = "yuksek"
 
-    val topFields = listOf(READBACK, QUESTION, CANNOT, CONFIDENCE, STEPS)
+    val topFields = listOf(READBACK, COMMAND, MEANT, ANSWER, QUESTION, CANNOT, CONFIDENCE, AFTER, STEPS)
     val stepFields = listOf(KIND, ELEMENT, DIRECTION, LENGTH, TEXT, APP, WAIT_MS, REASON, EXPECTED)
 
     val json: JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
             put(READBACK, type("string"))
+            put(COMMAND, type("string", "null"))
+            put(MEANT, enumOf(MEANT_NONE, *Meant.entries.map { it.wire }.toTypedArray()))
+            put(ANSWER, type("string", "null"))
+            put(AFTER, enumOf(AFTER_STAY, AFTER_RETURN))
             put(QUESTION, type("string", "null"))
             put(CANNOT, type("string", "null"))
             put(CONFIDENCE, enumOf(CONFIDENCE_LOW, CONFIDENCE_HIGH))

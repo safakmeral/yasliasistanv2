@@ -10,6 +10,9 @@ import tr.yasliasistan.app.privacy.AppConsents
 import tr.yasliasistan.core.cloud.AuditCopyStore
 import tr.yasliasistan.core.cloud.CloudClient
 import tr.yasliasistan.core.cloud.CloudIndicator
+import tr.yasliasistan.core.consent.ConsentPurpose
+import tr.yasliasistan.speech.ears.LiveAccess
+import tr.yasliasistan.speech.ears.LiveHearing
 import tr.yasliasistan.speech.net.HttpGateway
 import java.io.File
 
@@ -44,10 +47,15 @@ object AppCloud {
         client = CloudClient(
             gate = AppConsents.cloudGate,
             config = settings,
-            transport = GatewayCloudTransport(HttpGateway()),
+            transport = tr.yasliasistan.core.cloud.HedgedTransport(GatewayCloudTransport(HttpGateway())),
             audit = auditCopies,
             indicator = CloudIndicator { on -> main.post { mutableBusy.value = on } },
         )
+        // The user's voice goes out only with its own consent, asked before every turn; app names help the spelling.
+        LiveHearing.access = {
+            if (AppConsents.isGranted(ConsentPurpose.VOICE_TRANSFER)) settings.current()?.let { LiveAccess("https://${it.address.host}/v1/listen", it.accessCode.value) } else null
+        }
+        LiveHearing.words = { SPELLING }
         // Old copies go even if no new request is ever made (V-15).
         Thread({ auditCopies.prune() }, "cloud-audit-prune").start()
     }
@@ -56,6 +64,12 @@ object AppCloud {
     fun forgetSetup() {
         if (::settings.isInitialized) settings.clear()
     }
+
+    /** Words a recognizer likes to write in another way. */
+    private val SPELLING = listOf(
+        "Liva", "WhatsApp", "YouTube", "YouTube Music", "Spotify", "Netflix", "Instagram", "Facebook", "Telegram", "Wi-Fi", "Bluetooth", "Chrome", "Google", "Gmail",
+        "e-Nabız", "e-Devlet", "Trendyol", "feneri aç", "sesi kıs", "alarm kur", "zamanlayıcı", "duvar kâğıdı", "parlaklık", "bir tık daha", "bi gıdım daha", "sesli mesaj", "görüntülü ara",
+    )
 
     private const val AUDIT_DIR = "cloud-audit"
 }

@@ -152,6 +152,7 @@ class DialogVoiceCommandTest {
     fun repeatAfterConfirmAgainReadsTheRealQuestion() {
         toAwaiting()
         send(DialogEvent.Heard("bilmem"))
+        send(DialogEvent.AnswerRead(log.filterIsInstance<Decide>().last().requestId, null))
         val out = send(DialogEvent.Heard("ne dedin"))
         assertEquals(listOf(text("Haritaları açayım mı?")), said(out))
         assertEquals(1, (machine.state as DialogState.ReadingBack).unclearAnswers) // no extra chance gained

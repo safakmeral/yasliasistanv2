@@ -12,7 +12,7 @@ import tr.yasliasistan.core.text.TurkishText
 internal object ReachIntents {
 
     fun decide(command: Command, apps: InstalledAppsSource): Decision? =
-        callNumber(command) ?: calls(command.tokens) ?: addContact(command) ?: downloads(command.tokens) ?: listen(command, apps) ?: search(command) ?: weather(command, apps)
+        callNumber(command) ?: calls(command.tokens) ?: addContact(command) ?: downloads(command.tokens) ?: listen(command, apps) ?: singer(command, apps) ?: search(command) ?: weather(command, apps)
 
     // --- Emergency -------------------------------------------------------------------------------
 
@@ -156,6 +156,35 @@ internal object ReachIntents {
         return play(q, seen)
     }
 
+    /**
+     * The name alone, or "... aç": "müslüm gürses", "müslüm gürses aç", "kurtlar vadisi aç". A known singer is
+     * played at once; other words are asked about first, and only when they cannot mean the phone itself.
+     */
+    private fun singer(command: Command, apps: InstalledAppsSource): Decision? {
+        val t = command.tokens
+        val open = t.any(::isTurnOn)
+        val name = Daily.rest(t).filterNot { isTurnOn(it) || it == "istiyorum" || isSong(it) || isVideo(it) }
+        MediaNames.find(name)?.let { known ->
+            // One word may also be somebody's name: "Yalın", "Nilüfer".
+            val sure = name.size > 1
+            if (!sure && !open) return null
+            return play(known, watch = false, certain = sure)
+        }
+        if (!open || name.size !in 2..4 || name.any { it.length < 3 || it.any(Char::isDigit) || aboutPhone.containsMatchIn(it) }) return null
+        // "Çalışma masasını aç" names a thing; a title is said without that ending.
+        if (name.last().length > 4 && accusative.containsMatchIn(name.last())) return null
+        if (tr.yasliasistan.core.decision.rules.AppNameMatcher.match(name.joinToString(""), apps.launchableApps()).apps.isNotEmpty()) return null
+        val q = playQuery(SpokenWords.of(command.raw).words)
+        return if (q.isEmpty()) null else play(q, watch = false, certain = false)
+    }
+
+    private val accusative = Regex("[yn][iu]$")
+    private val aboutPhone = Regex(
+        "^(ayar|menu|ekran|klavye|depolama|hafiza|bellek|pil|sarj|guncelle|yazilim|bilgi|uygulama|numara|rehber|kisi|arama|mesaj|bildirim|parola|sifre|kilit|parmak|yuz|dil|tarih|saat|" +
+            "hesap|tasarruf|sayfa|klasor|dosya|belge|sekme|site|kapi|pencere|televizyon|radyo|lamba|isik|klima|musluk|ocak|firin|perde|mod|modu|sim|hat|hiz|nokta|erisim|baglanti|paylas|" +
+            "ses|zil|titres|alarm|foto|resim|galeri|kamera|harita|konum|internet|veri|wifi|bluetooth|yazi|punto|tema|arka|duvar|widget|simge|asistan|yardim|not|takvim|hava|telefon)\\w*$",
+    )
+
     private fun namesOtherApp(t: List<String>, apps: InstalledAppsSource): Boolean = apps.launchableApps().any { a ->
         val name = TurkishText.tokens(a.label)
         !isYouTube(name.firstOrNull().orEmpty()) && name.size == 1 && name[0].length >= 4 && !isSong(name[0]) && !isVideo(name[0]) &&
@@ -172,9 +201,9 @@ internal object ReachIntents {
         return left.joinToString(" ") { w -> if (w.ending in appEndings || w.ending in setOf("i", "u", "yi", "yu", "in", "un", "nin", "nun")) w.stem else w.raw }.take(MAX_QUERY)
     }
 
-    private fun play(query: String, watch: Boolean): Decision {
+    private fun play(query: String, watch: Boolean, certain: Boolean = true): Decision {
         val p = DailyAction.Play(query, watch)
-        return Daily.act(p, DailyTexts.play(p), DailyTexts.confirmPlay(p))
+        return Daily.act(p, DailyTexts.play(p), DailyTexts.confirmPlay(p), certain)
     }
 
     private fun answerPlay(answer: Command, watch: Boolean): Decision? {

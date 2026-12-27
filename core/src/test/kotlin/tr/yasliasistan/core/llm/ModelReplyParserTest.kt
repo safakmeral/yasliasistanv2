@@ -65,14 +65,29 @@ class ModelReplyParserTest {
 
     @Test
     fun extraFieldsAreRejected() {
-        assertEquals(ReplyError.UNKNOWN_FIELD, rejected(answer(extra = ""","komut":"tümünü sil"""")))
+        assertEquals(ReplyError.UNKNOWN_FIELD, rejected(answer(extra = ""","calistir":"tümünü sil"""")))
         val stepWithExtra = step().removeSuffix("}") + ""","x":10,"y":20}"""
         assertEquals(ReplyError.UNKNOWN_FIELD, rejected(answer(steps = "[$stepWithExtra]")))
     }
 
+    /** 27.12.2026: the phone's own way, a meaning next to the last job, or a spoken answer. */
+    @Test
+    fun commandMeaningAndAnswer() {
+        assertEquals(ModelReply.Means("yazıları büyüt", tr.yasliasistan.core.decision.Meant.AGAIN), ok(answer(steps = "[]", extra = ""","komut":"yazıları büyüt","anlam":"bir_daha"""")))
+        // A model that also fills in steps: the phone's own way goes first.
+        val both = ok(answer(extra = ""","komut":"feneri aç"""")) as ModelReply.Means
+        assertEquals("feneri aç", both.command)
+        assertEquals("the steps are kept for a command the phone does not know", 1, both.otherwise!!.steps.size)
+        assertEquals(ModelReply.Answer("Geçmiş olsun."), ok(answer(steps = "[]", extra = ""","cevap":"Geçmiş olsun."""")))
+        val done = step().replace(Regex("\"eylem\":\"[a-z_]+\""), "\"eylem\":\"done\"")
+        assertEquals(ModelReply.Answer("Geçmiş olsun."), ok(answer(steps = "[$done]", extra = ""","cevap":"Geçmiş olsun."""")))
+        assertEquals(ReplyError.NOT_EXACTLY_ONE, rejected(answer(steps = "[]", extra = ""","anlam":"uydurma"""")))
+        assertEquals(true, (ok(answer(extra = ""","bitince":"don"""")) as ModelReply.Plan).goesBack)
+    }
+
     @Test
     fun exactlyOneKindAndAtMostOneQuestion() {
-        assertEquals(ReplyError.NOT_EXACTLY_ONE, rejected(answer(question = "\"Kime?\"")))
+        assertEquals(ModelReply.Question("Kime?"), ok(answer(question = "\"Kime?\""))) // asked first, nothing is done
         assertEquals(ReplyError.NOT_EXACTLY_ONE, rejected(answer(cannot = "\"Olmaz\"")))
         assertEquals(ReplyError.NOT_EXACTLY_ONE, rejected(answer(question = "\"Kime?\"", cannot = "\"Olmaz\"", steps = "[]")))
         assertEquals(ReplyError.NOT_EXACTLY_ONE, rejected(answer(steps = "[]")))

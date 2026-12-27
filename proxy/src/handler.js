@@ -2,12 +2,13 @@
 // Nothing here logs; request/response bodies are never written anywhere.
 // Only the validated fields are forwarded; client headers (IP etc.) are not.
 
-import { ACCESS_CODES_NAME, DEFAULT_CONFIG, ENDPOINT_PATH } from './config.js';
+import { ACCESS_CODES_NAME, DEFAULT_CONFIG, ENDPOINT_PATH, LISTEN_PATH } from './config.js';
 import { matchAccessCode, parseAccessCodes, readBearer } from './auth.js';
 import { SlidingWindowLimiter } from './rateLimit.js';
 import { validateRequestBody } from './validate.js';
 import { runChain } from './chain.js';
 import { errorResponse, successResponse } from './http.js';
+import { openListening } from './listen.js';
 
 async function readBody(request, limits) {
   const declared = Number(request.headers.get('content-length'));
@@ -24,22 +25,26 @@ async function readBody(request, limits) {
 export function createHandler({
   fetchImpl = (url, init) => fetch(url, init),
   now = () => Date.now(),
+  switchTo = (webSocket, headers) => new Response(null, { status: 101, webSocket, headers }),
   config = DEFAULT_CONFIG,
 } = {}) {
   const limiter = new SlidingWindowLimiter(config.rateLimit);
-  const deps = { fetchImpl, now };
+  const listenLimiter = new SlidingWindowLimiter(config.listenRateLimit);
+  const deps = { fetchImpl, now, switchTo };
 
   return async function handle(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== ENDPOINT_PATH) return errorResponse('NOT_FOUND');
-    if (request.method !== 'POST') return errorResponse('METHOD_NOT_ALLOWED', {}, { allow: 'POST' });
+    const listening = url.pathname === LISTEN_PATH;
+    if (!listening && url.pathname !== ENDPOINT_PATH) return errorResponse('NOT_FOUND');
+    const method = listening ? 'GET' : 'POST';
+    if (request.method !== method) return errorResponse('METHOD_NOT_ALLOWED', {}, { allow: method });
 
     const codes = parseAccessCodes(env?.[ACCESS_CODES_NAME], config.limits.minAccessCodeLength);
     if (codes.length === 0) return errorResponse('SERVER_MISCONFIGURED');
     const codeIndex = await matchAccessCode(readBearer(request), codes);
     if (codeIndex < 0) return errorResponse('UNAUTHORIZED');
 
-    const gate = limiter.take(`code:${codeIndex}`, now());
+    const gate = (listening ? listenLimiter : limiter).take(`code:${codeIndex}`, now());
     if (!gate.allowed) {
       return errorResponse(
         'RATE_LIMITED',
@@ -47,6 +52,8 @@ export function createHandler({
         { 'retry-after': String(gate.retryAfterSec) },
       );
     }
+
+    if (listening) return openListening(request, env, deps, config);
 
     const contentType = request.headers.get('content-type') ?? '';
     if (!contentType.toLowerCase().startsWith('application/json')) {

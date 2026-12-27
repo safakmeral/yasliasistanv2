@@ -28,6 +28,8 @@ android {
         }
     }
 
+    androidResources { noCompress += "onnx" }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -40,6 +42,12 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    // 27.12.2026: the user's voice to the large recognizer (WebSocket), and its messages.
+    implementation(libs.okhttp)
+    implementation(libs.kotlinx.serialization.json)
+    // sherpa-onnx 2.0.4 (Apache-2.0), classes of the official "static-link-onnxruntime" package; its arm64 library is
+    // in src/main/jniLibs. Runs the Turkish model in src/main/assets/kulak.
+    api(files("libs/sherpa-onnx-2.0.4.jar"))
     testImplementation(libs.junit)
     // G-07: on-device probe of the offline Turkish recognizer (no microphone, no UI).
     androidTestImplementation(libs.androidx.test.ext.junit)

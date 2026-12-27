@@ -9,20 +9,19 @@ import org.junit.Test
 class WakePhraseTest {
 
     @Test
-    fun nearSpellingsOfTheCallCount() {
+    fun theNameAloneOrAtTheStartIsACall() {
         listOf(
-            "Hey yardımcı", "hey yardımcı.", "Hey, Yardımcı!", "Ey yardımcı", "hey yardımcım", "Hey yardimci",
-            "Hay yardımcı", "heyyardımcı", "hey yardım cı", "hey yardımcı saat kaç", "Hey yardımcıı", "he yardımcı", "hey yardıncı",
-            // Heard by the phone instead of "hey yardımcı":
-            "...eyardımcı.", "Ne yardımcı?", "Bey yardımcı.", "her yardımcı", "Eee yardımcı.", "herde yardımcı", "Yardımcı.",
+            "Liva", "liva.", "Liva!", "LİVA", "Hey Liva", "liva liva", "Liva, feneri aç", "liva saat kaç", "e Liva", "Bak Liva",
+            // Written so by the small model, and nothing else was said:
+            "Riva.", "Leva", "Niva!",
         ).forEach { assertTrue(it, WakePhrase.heardIn(it)) }
     }
 
     @Test
-    fun ordinaryTalkDoesNotCount() {
+    fun ordinaryTalkAndTheOldCallDoNotCount() {
         listOf(
-            "", "Yardımcı olur musunuz?", "çok yardımcı oldu", "bir yardımcı lazım", "komşumuz yardımsever", "bana yardımcı ol", "hey nasılsın", "hey yardım et", "hey yardım", "müdür yardımcısı geldi",
-            "hep yardım ediyor", "hey yarın gelsene", "hey yavrum", "ev yardımcısı arıyoruz", "hey arkadaş", "he yarın cuma", "yardım lazım mı",
+            "", "Hey", "hey", "Hey yardımcı", "yardımcı", "bizim Liva geldi", "Liva'yı ara", "Liva'ya söyle", "livayı", "Riva'ya gidelim", "riva deresi", "lira", "yüz lira", "hava", "ayva",
+            "Elif", "Leyla", "zeytin olivya", "hey nasılsın", "ne var", "Ali var mı", "bir liva daha",
         ).forEach { assertFalse(it, WakePhrase.heardIn(it)) }
     }
 
@@ -44,12 +43,21 @@ class WakePhraseTest {
 
     @Test
     fun whatFollowsTheCallIsKept() {
-        assertEquals("feneri aç", WakePhrase.after("Hey yardımcı, feneri aç"))
-        assertEquals("Ozan'ı ara", WakePhrase.after("hey yardımcı hey yardımcı Ozan'ı ara"))
-        assertEquals("", WakePhrase.after("Hey yardımcı"))
-        assertEquals("", WakePhrase.after("heyyardımcı"))
+        assertEquals("feneri aç", WakePhrase.after("Liva, feneri aç"))
+        assertEquals("Ozan'ı ara", WakePhrase.after("Liva hey liva Ozan'ı ara"))
+        assertEquals("", WakePhrase.after("Liva"))
         assertNull(WakePhrase.after("feneri aç"))
-        assertNull(WakePhrase.after("hey yardımcı ol bana"))
+        assertNull(WakePhrase.after("Liva'yı ara")) // somebody called Liva
+        assertNull(WakePhrase.after("hey yardımcı feneri aç"))
+        assertNull(WakePhrase.after("hey")) // 27.12.2026: this crashed the listener on the phone
         assertNull(WakePhrase.after(""))
+    }
+
+    @Test
+    fun itsOwnNameBeforeACommandIsDroppedButWakesNothing() {
+        assertEquals("beş dakika say", WakePhrase.after("Levi beş dakika say"))
+        assertEquals("feneri aç", WakePhrase.after("Liva, Levi feneri aç"))
+        assertEquals(null, WakePhrase.after("Levi'yi ara"))
+        assertEquals(false, WakePhrase.heardIn("Levi feneri aç"))
     }
 }

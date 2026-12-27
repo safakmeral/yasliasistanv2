@@ -95,16 +95,22 @@ class TeachRecipes(private val apps: HelperApps) {
             finalLine = "Alarmınız kuruldu.",
         )
         DailyAction.ShowAlarms -> clock(tap("Alarm", "Alarmlar", "Alarms"), finalLine = "Alarmlarınız bu ekranda.", last = true)
+        is DailyAction.CancelAlarm -> clock(tap("Alarm", "Alarmlar", "Alarms"), finalLine = "Kapatmak istediğiniz alarmın sağındaki düğmeye dokunun.", last = true)
+        DailyAction.CancelTimer -> clock(tap("Zamanlayıcı", "Süre ölçer", "Timer"), finalLine = "İptal et düğmesine dokunun.", last = true)
         is DailyAction.StartTimer -> clock(
             tap("Zamanlayıcı", "Süre ölçer", "Timer"),
             tap("Başlat", "Başla", "Start", hint = "Önce süreyi ${DailyTexts.length(a.seconds)} yapın."),
             finalLine = "Süre işliyor.",
         )
+        is DailyAction.ExtendTimer -> clock(tap("Zamanlayıcı", "Süre ölçer", "Timer"), finalLine = "İptal et düğmesine dokunup süreyi yeniden kurun.", last = true)
+        is DailyAction.MoveAlarm -> clock(tap("Alarm", "Alarmlar", "Alarms"), finalLine = "Değiştirmek istediğiniz alarma dokunun, saatini çevirip Kaydet'e dokunun.", last = true)
+        is DailyAction.WriteComment -> Lesson.Tell("Videonun altındaki Yorumlar yazısına dokunun. En alttaki kutuya dokunup yorumunuzu yazın, sonra yazının sağındaki düğmeye basın.")
+        is DailyAction.ScrollPage -> Lesson.Tell(if (a.down) "Parmağınızı ekranın ortasına koyup yukarı doğru çekin. Sayfa aşağı iner." else "Parmağınızı ekranın ortasına koyup aşağı doğru çekin. Sayfa yukarı çıkar.")
         is DailyAction.Torch -> tile(listOf("El feneri", "Fener", "Flaş", "Flash ışığı", "Flashlight", "Torch"), a.on, "Fener", a.on)
         is DailyAction.SetSwitch -> switch(a)
         is DailyAction.Silence -> settings(
             tap("Sesler ve titreşim", "Ses ve titreşim", "Ses", "Ses ve bildirim", "Sounds and vibration", "Sound & vibration", "Sound"),
-            if (a.on) tap("Sessiz", "Sessiz mod", "Mute", "Silent") else tap("Ses", "Sesli", "Zil sesi", "Sound", "Ring"),
+            if (a.vibrate) tap("Titreşim", "Titreşim modu", "Vibrate") else if (a.on) tap("Sessiz", "Sessiz mod", "Mute", "Silent") else tap("Ses", "Sesli", "Zil sesi", "Sound", "Ring"),
             finalLine = null,
         )
         is DailyAction.SetVolumeLevel -> Lesson.Tell(VOLUME)
@@ -127,6 +133,7 @@ class TeachRecipes(private val apps: HelperApps) {
             },
         )
         is DailyAction.Play -> topic(TeachTopic.YOUTUBE_SEARCH)
+        is DailyAction.PressMedia -> Lesson.Tell("Ekranın üstünden parmağınızı aşağı çekin. Çalanın yanındaki durdurma ve ileri düğmeleri orada durur.")
         DailyAction.ShowDownloads -> open(HelperApp.FILES, "İndirdiğiniz dosyalar bu ekranda.", tap("İndirilenler", "İndirmeler", "Downloads", "Download"))
         DailyAction.ShowCalls -> open(
             HelperApp.PHONE, "Kaçırdığınız aramalar bu listede kırmızı görünür.",

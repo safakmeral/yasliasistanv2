@@ -73,17 +73,24 @@ object VoiceCommands {
      */
     private val stopSoundAlikes = setOf("buz", "duz")
 
+    /** Said to the assistant itself: it goes away, whatever plays or was done last. */
+    private val goodbyes = setOf(
+        "kapan", "kapanabilirsin", "tamam kapan", "tamam kapanabilirsin", "kapat kendini", "kendini kapat", "gidebilirsin", "tamam gidebilirsin", "git", "tamam git", "isim bitti", "tamam isim bitti",
+        "gorusuruz", "tesekkurler", "tesekkur ederim", "cok tesekkur ederim", "tamam tesekkurler", "tamam tesekkur ederim", "tamam sag ol", "tamam sagol", "sag ol", "sagol", "eyvallah",
+        "hosca kal", "hoscakal", "hosca kalin", "hoscakalin", "gule gule", "iyi geceler", "iyi gunler", "iyi aksamlar", "gorusmek uzere", "allahaismarladik", "bay bay",
+    )
+
     private val farewells = setOf(
         "tesekkurler", "tesekkur", "tesekkur ederim", "cok tesekkurler", "cok tesekkur ederim", "sag ol", "sagol", "sag olun", "sagolun",
         "cok sagol", "cok sag ol", "eyvallah", "tamam", "tamam bu kadar", "bu kadar", "hepsi bu", "hepsi bu kadar", "tamam tesekkurler",
         "tamam tesekkur ederim", "tamam sag ol", "tamam sagol", "yok", "yok sagol", "yok sag ol", "yok tesekkurler", "yok bu kadar",
         "baska yok", "hayir", "hayir tesekkurler", "hayir tesekkur ederim", "gerek yok", "istemiyorum", "kapat", "gorusuruz", "allah razi olsun",
-    )
+    ) + goodbyes
 
     private val loneStop = Regex("d[ou][a-z]{0,2}|[st]ur|yet[ae]r")
 
     /**
-     * "Dur" as the small model of "Hey yardımcı" writes it ("doş", "sür"; measured 26.12.2026). Only during a
+     * "Dur" as the small model of "Liva" writes it ("doş", "sür"; measured 26.12.2026). Only during a
      * lesson and only when it is all that was said: the worst that can happen is that the lesson stops.
      */
     fun soundsLikeStop(text: String): Boolean {
@@ -93,8 +100,18 @@ object VoiceCommands {
     }
 
     /** B4: "teşekkürler", "tamam bu kadar": the user needs nothing more. Whole utterance only. */
-    fun isFarewell(text: String): Boolean =
-        TurkishText.tokens(text).filterNot { it in setOf("lutfen", "simdilik", "artik", "canim", "yavrum", "evladim", "kizim", "oglum") }.joinToString(" ") in farewells
+    fun isFarewell(text: String): Boolean = polished(text) in farewells
+
+    /** "Kapan", "tamam teşekkürler": clear also right after "Liva", when nothing was asked yet. */
+    fun isGoodbye(text: String): Boolean = polished(text) in goodbyes
+
+    /** "Kapan": closes also while a question of ours waits, unlike "teşekkürler", which may be what is to be written. */
+    fun closesAnyway(text: String): Boolean = polished(text).let { it in goodbyes && CLOSING.containsMatchIn(it) }
+
+    private val CLOSING = Regex("\\b(kapan\\w*|kapat|gidebilirsin|git)\\b")
+
+    private fun polished(text: String): String =
+        TurkishText.tokens(text).filterNot { it in setOf("lutfen", "simdilik", "artik", "canim", "yavrum", "evladim", "kizim", "oglum", "liva", "levi", "hadi", "sen") }.joinToString(" ")
 
     /** A command that ends with a lone "dur" or "vazgeç": nothing is to be done. */
     fun takenBack(text: String): Boolean {
@@ -103,7 +120,7 @@ object VoiceCommands {
     }
 
     fun match(text: String): VoiceCommand? {
-        // "Hey yardımcı, dur" counts like "dur".
+        // "Liva, dur" counts like "dur".
         val all = TurkishText.tokens(WakePhrase.after(text) ?: text)
         if (all.size == 1 && all[0] in stopSoundAlikes) return VoiceCommand.STOP
         val words = all.filterNot { it in fillers }

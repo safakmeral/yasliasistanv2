@@ -152,8 +152,12 @@ class AssistantSession(
             return
         }
         metrics.commandReceived(spoken = false)
+        guesses = emptyList()
         heard = text.trim()
-        send(DialogEvent.TextEntered(text))
+        val state = dialog.state
+        val free = state == DialogState.Idle || state == DialogState.Listening || state == DialogState.FollowUp || state is DialogState.Done
+        val ofThePhone = free && (decisions.stopsSound(WakePhrase.after(text) ?: text) || (state != DialogState.Idle && state != DialogState.Listening && decisions.takesBack(text)))
+        send(DialogEvent.TextEntered(text, command = ofThePhone))
     }
 
     /** The typing screen closed without text: same as "Dur" when a session is running. */
@@ -241,8 +245,8 @@ class AssistantSession(
             // G-16: the microphone opens when the question's sound starts (see SpeechEvents).
             is DialogEffect.ListenWhileSpeaking -> if (!typing && alongside()) speech.listenWhenStarted(effect.utteranceId)
             is DialogEffect.Speak -> {
-                if (stepQuestionOpen && effect.utterance == Utterance.Template(Phrase.PROGRESS)) {
-                    // G-26: the user is answering a step question; the progress line is skipped as if said.
+                if (dialog.state is DialogState.Working && (stepQuestionOpen || (effect.utterance == Utterance.Template(Phrase.PROGRESS) && ports.waitsForUser()))) {
+                    // G-26: the user is answering a step question; what the job is or that it goes on is skipped as if said.
                     scheduler.schedule(0) { send(DialogEvent.SpeechFinished(effect.utteranceId)) }
                     return
                 }
@@ -266,11 +270,18 @@ class AssistantSession(
         }
     }
 
+    /** The recognizer's other guesses for the words just heard; used for that one decision (memory only). */
+    private var guesses: List<String> = emptyList()
+
     private fun decide(effect: DialogEffect.Decide) {
+        val others = guesses
+        guesses = emptyList()
         background.run(
             work = {
                 try {
-                    decisions.decideTraced(effect.requestId, effect.transcript, effect.partialOnly)
+                    val question = effect.question
+                    if (question != null) decisions.decideAnswer(effect.requestId, effect.transcript, question, others)
+                    else decisions.decideTraced(effect.requestId, effect.transcript, effect.partialOnly, others)
                 } catch (e: RuntimeException) {
                     // B5: one plain sentence instead of an endless "Bakıyorum…".
                     SafeLog.event("Session", "decision failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
@@ -285,20 +296,39 @@ class AssistantSession(
                     metrics.decided(traced.source, traced.event) // only results the dialog still waits for
                     if (traced.unnecessaryQuestion) metrics.unnecessaryQuestion() // FG-102
                 }
-                send(traced.event)
+                send((traced.event as? DialogEvent.Understood)?.copy(announcement = traced.announcement) ?: traced.event)
             },
         )
+    }
+
+    /** Where the user was before a job went to another page, until they are brought back. */
+    private var origin: String? = null
+    private var returning: Scheduler.Cancellable? = null
+
+    /** The page of the finished job stays a moment, then the user is where they were. */
+    private fun bringBackSoon(app: String?) {
+        origin = app ?: return
+        returning = scheduler.schedule(RETURN_AFTER_MS) {
+            returning = null
+            if (!closed) ports.bringBack(app)
+        }
     }
 
     private fun execute(requestId: Int) {
         metrics.executionStarted()
         var error: ErrorCode? = null
         val taken = decisions.takeAction(requestId)
+        // The next job began before the user was brought back: it still counts where they were at first.
+        val from = if (returning != null) origin else ports.frontApp()
+        returning?.cancel()
+        returning = null
         if (taken != null && taken !is Action.OpenApp) {
             // Device work (B2, G-37, G-38, U-4): one system call or several "Sen yap" screen steps; the
             // result comes on the main thread, at once or later.
             val finish = { outcome: DeviceResult ->
                 val ok = outcome is DeviceResult.Done
+                if (outcome is DeviceResult.Done && outcome.back) bringBackSoon(from)
+                decisions.finished((outcome as? DeviceResult.Done)?.text ?: (outcome as? DeviceResult.Failed)?.text)
                 metrics.executionFinished(success = ok, error = if (ok) null else ErrorCode.DEVICE_ACTION_FAILED)
                 send(
                     when (outcome) {
@@ -307,8 +337,22 @@ class AssistantSession(
                     },
                 )
             }
+            // The phone's own way failed: the cloud is asked for another one before the user is told "yapamadım".
+            val orAnotherWay = { outcome: DeviceResult ->
+                if (outcome is DeviceResult.Failed && !outcome.final && dialog.state == DialogState.Working(requestId)) {
+                    background.run(work = { runCatching { decisions.rescue(taken) }.getOrNull() }, deliver = { other ->
+                        when {
+                            dialog.state != DialogState.Working(requestId) -> finish(outcome)
+                            other == null -> finish(outcome)
+                            else -> devices.runAsync(other, finish)
+                        }
+                    })
+                } else {
+                    finish(outcome)
+                }
+            }
             try {
-                devices.runAsync(taken, finish)
+                devices.runAsync(taken, orAnotherWay)
             } catch (e: RuntimeException) {
                 SafeLog.event("Session", "action failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
                 finish(DeviceResult.Failed(null))
@@ -319,6 +363,7 @@ class AssistantSession(
         val result = when {
             action != null ->
                 if (ports.launch(action.app)) {
+                    decisions.finished(texts.appOpened(action.spokenName))
                     DialogEvent.ExecutionSucceeded(requestId, texts.appOpened(action.spokenName), followUp = FollowUps.after(action))
                 } else {
                     error = ErrorCode.APP_LAUNCH_FAILED
@@ -420,6 +465,7 @@ class AssistantSession(
     private fun render() {
         val state = dialog.state
         taskActive = !closed && state.sessionOpen
+        ports.quietMusic(!closed && (micOpen && !typing && (state.sessionOpen || state is DialogState.Done)))
         ports.render(
             OverlayState(
                 sessionActive = state.sessionOpen && !typing,
@@ -462,14 +508,34 @@ class AssistantSession(
             if (dialog.state == DialogState.FollowUp) send(DialogEvent.UserSpeaking) else render()
         }
 
-        override fun onOtherWords(text: String) {
+        override fun onOtherGuesses(texts: List<String>) {
+            guesses = texts.map { WakePhrase.after(it) ?: it }.filter(String::isNotBlank)
+        }
+
+        /**
+         * Words that are no fixed command, heard while the assistant thinks, works or says its last sentence.
+         * Nothing the user clearly said gets lost: a new command is done now, "bir tık daha" right after the
+         * running job, and other words go to the running job itself ("seçtim") or wait for it to end.
+         */
+        override fun onOtherWords(text: String, sure: Boolean) {
             if (!dialog.state.listensForCommands()) return onNothingHeard()
             val words = WakePhrase.after(text) ?: text
             if (words.isBlank()) return send(DialogEvent.Heard(text)) // only called again
-            val thinking = dialog.state is DialogState.Processing
+            val state = dialog.state
+            val working = state is DialogState.Working
+            if (working && ports.steer(words, working = true) != null) return send(DialogEvent.ListenFailed)
             background.run(
-                work = { decisions.isCertainCommand(words, thinking) },
-                deliver = { known -> send(if (known) DialogEvent.NewCommand(words) else DialogEvent.ListenFailed) },
+                work = { Triple(decisions.isCertainCommand(words, state is DialogState.Processing), working && decisions.goesOn(words), decisions.takesBack(words)) },
+                deliver = { (known, goesOn, takesBack) ->
+                    send(
+                        when {
+                            takesBack -> DialogEvent.NewCommand(words)
+                            working && (goesOn || (!known && sure)) -> DialogEvent.NextCommand(words)
+                            known || (sure && dialog.state is DialogState.Done) -> DialogEvent.NewCommand(words)
+                            else -> DialogEvent.ListenFailed
+                        },
+                    )
+                },
             )
         }
 
@@ -489,6 +555,18 @@ class AssistantSession(
                 // FG-23: a spoken "dur" also ends the task, as the Dur button would.
                 if (VoiceCommands.match(text) == VoiceCommand.STOP) send(DialogEvent.StopPressed)
                 return
+            }
+            // "Liva" - "durdur" while a video plays: the video, also one the user opened alone.
+            if (dialog.state == DialogState.Listening && !partialOnly && decisions.stopsSound(WakePhrase.after(text) ?: text)) {
+                metrics.commandReceived(spoken = true)
+                heard = text
+                return send(DialogEvent.NewCommand(text))
+            }
+            // "İptal et" right after the alarm was set means the alarm, not the assistant.
+            if ((dialog.state == DialogState.FollowUp || dialog.state is DialogState.Done) && decisions.takesBack(text)) {
+                metrics.commandReceived(spoken = true)
+                heard = text
+                return send(DialogEvent.NewCommand(text))
             }
             // G-42 (FG-37, FG-39): "yardım" / "sen yap" / "ben yapayım" steer a running guide or task.
             val state = dialog.state
@@ -541,7 +619,7 @@ class AssistantSession(
                 send(DialogEvent.SpeechFinished(utteranceId))
                 if (!dialog.state.sessionOpen) closePanelSoon()
             } else if (!closed) {
-                render() // a lesson sentence is over: "Hey yardımcı" is listened for again
+                render() // a lesson sentence is over: "Liva" is listened for again
             }
         }
 
@@ -549,6 +627,9 @@ class AssistantSession(
         override fun onSpeechInterrupted(utteranceId: Int) = onSpeechDone(utteranceId)
     }
 }
+
+/** How long the page of a finished job is left in front before the user is back where they were. */
+internal const val RETURN_AFTER_MS = 700L
 
 /** G-26: how often the step-answer microphone reopens after silence within one question. */
 internal const val MAX_STEP_ANSWER_REOPENS = 2
@@ -564,10 +645,10 @@ internal const val COMMAND_LISTEN_DELAY_MS = 40L
 
 /** After which jobs the microphone opens again for the next command. */
 internal object FollowUps {
-    /** Not after a call, a video or music, the camera, or a page where the user goes on by hand. */
+    /** Not after a call, the camera, or a page where the user goes on by hand. After a song it listens on (27.12.2026). */
     fun after(action: Action): Boolean = when (action) {
         is Action.CallContact, is Action.SendPhoto, Action.RequestContactsPermission, is Action.OpenFix,
-        is DailyAction.CallNumber, is DailyAction.Play, is DailyAction.OpenCamera, is DailyAction.Teach, DailyAction.Emergency -> false
+        is DailyAction.CallNumber, is DailyAction.OpenCamera, is DailyAction.Teach, DailyAction.Emergency -> false
         is Action.OpenSystemScreen -> !action.guide
         else -> true
     }

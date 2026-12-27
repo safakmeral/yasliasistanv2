@@ -11,12 +11,14 @@ import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.cloud.CloudClient
 import tr.yasliasistan.core.cloud.CloudFailure
 import tr.yasliasistan.core.cloud.CloudOutcome
+import tr.yasliasistan.core.context.TalkLog
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.AppFix
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.DecisionLayer
 import tr.yasliasistan.core.decision.InstalledApp
+import tr.yasliasistan.core.decision.Interpreter
 import tr.yasliasistan.core.decision.PendingQuestion
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.log.SafeLog
@@ -25,6 +27,7 @@ import tr.yasliasistan.core.masking.AuditedRequest
 import tr.yasliasistan.core.masking.CommandMaskResult
 import tr.yasliasistan.core.masking.InputSource
 import tr.yasliasistan.core.masking.MaskedScreen
+import tr.yasliasistan.core.masking.MaskedText
 import tr.yasliasistan.core.masking.MaskingSession
 import tr.yasliasistan.core.masking.ScreenMaskResult
 import tr.yasliasistan.core.masking.ScreenScope
@@ -32,6 +35,7 @@ import tr.yasliasistan.core.risk.Risk
 import tr.yasliasistan.core.risk.RiskReason
 import tr.yasliasistan.core.risk.StepConfirmRequest
 import tr.yasliasistan.core.risk.StepConfirmer
+import tr.yasliasistan.core.risk.TastePages
 import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.text.TurkishText
@@ -95,11 +99,17 @@ interface LlmPhrases {
      */
     fun pageHandedOver(after: String?): String = planBudgetExceeded()
 
+    /** Only an app was opened although more was asked for: no "Bitti", the user is told what to do. */
+    fun planOnlyOpened(): String = planDone()
+
     /** B5: the connection was lost in the middle of a job: "İnternet kesildi, iş yarım kaldı." */
     fun connectionLost(): String = unavailable()
 
     /** B5: question that opens the internet page after a failed connection; null = only said. */
     fun offerInternet(): String? = null
+
+    /** The page of a matter of taste is open (wallpaper, ringtone): the user chooses. */
+    fun chooseYourself(): String = planDone()
 
     /** What is said while that page opens. */
     fun openingFix(): String = ""
@@ -152,15 +162,54 @@ class LanguageModelLayer(
     private val maxTaskMs: Long = Defaults.LLM_TASK_MAX_MS,
     /** Jobs that worked before are done from here, without a call; null = nothing is remembered. */
     private val notes: PlanNotes? = null,
-) : DecisionLayer {
+    /** What was said and done just before; masked line by line, a line that cannot be masked stays here. */
+    private val talk: () -> List<TalkLog.Exchange> = { emptyList() },
+    /** Waits while a page is still opening in the middle of a job; the default does not. */
+    private val pause: ((Long) -> Unit)? = null,
+) : DecisionLayer, Interpreter {
 
-    private enum class Mode { FIRST, ANSWER, REPLAN }
+    private enum class Mode { FIRST, ANSWER, REPLAN, STEPS, CONFIRM }
+
+    /** Said by the user while a plan runs; the next new plan takes it into account. */
+    @Volatile
+    private var heardMeanwhile: String? = null
+
+    @Volatile
+    var running = false
+        private set
+
+    /** The last [run] reached its goal, and the job was one after which the user goes back to where they were. */
+    @Volatile
+    var returnsAfterRun = false
+        private set
+
+    /** Words said during a running plan ("seçtim", "öteki", "biraz aşağıda"); false when none runs. */
+    fun hear(text: String): Boolean {
+        if (!running) return false
+        heardMeanwhile = text
+        return true
+    }
+
+    override fun answer(answer: Command, question: String): Decision? {
+        if (client.precheck() != null) return null
+        // The text of a message is nobody's business: only that there was one.
+        val asked = QUOTED.replace(question, "(metin)")
+        return when (val c = call(answer.raw, Mode.CONFIRM, question = asked)) {
+            is Called.Ended -> null
+            is Called.Reply -> decided(c, answer.raw, Mode.CONFIRM)
+        }
+    }
+
+    override fun plan(command: Command): Decision? {
+        if (executor == null || client.precheck() != null) return null
+        return ask(command.raw, Mode.STEPS)
+    }
 
     private sealed interface Called {
         /** [failure]: the call itself failed; [badAnswer]: the answer could not be used. */
         class Ended(val text: String, val failure: CloudFailure? = null, val badAnswer: Boolean = false) : Called
 
-        class Reply(val reply: DecodedReply, val on: PlanScreen) : Called
+        class Reply(val reply: DecodedReply, val on: PlanScreen, val nothingHidden: Boolean = false) : Called
     }
 
     /** The screen a plan's element ids belong to, with the masked labels that were sent (never logged). */
@@ -218,11 +267,16 @@ class LanguageModelLayer(
             (number && words.any { w -> SCREEN_WORDS.any(w::startsWith) })
     }
 
-    private fun decided(c: Called, text: String, mode: Mode): Decision = when (c) {
+    private fun decided(c: Called, text: String, mode: Mode): Decision {
+        if (mode != Mode.CONFIRM) lost = if (c is Called.Ended && c.failure in KEPT) text.substringBefore('\n') to clock() else null
+        return read(c, text, mode)
+    }
+
+    private fun read(c: Called, text: String, mode: Mode): Decision = when (c) {
         is Called.Ended -> offer(c) ?: Decision.Say(c.text)
         is Called.Reply -> {
-            (c.reply as? DecodedReply.Plan)?.let { firstPlan = it.task to c.on }
-            toDecision(c.reply, text, mode)
+            (c.reply as? DecodedReply.Plan ?: (c.reply as? DecodedReply.Means)?.otherwise)?.let { firstPlan = it.task to c.on }
+            toDecision(c.reply, text, mode, learnable = c.nothingHidden && (mode == Mode.FIRST || mode == Mode.CONFIRM))
         }
     }
 
@@ -234,33 +288,70 @@ class LanguageModelLayer(
     }
 
     /** One model call; the masking session is cleared before anything is executed. */
-    private fun call(text: String, mode: Mode, history: List<String> = emptyList(), recovery: Recovery? = null, touched: String? = null, plainStart: Boolean = false): Called {
+    private fun call(text: String, mode: Mode, history: List<String> = emptyList(), recovery: Recovery? = null, touched: String? = null, plainStart: Boolean = false, question: String? = null, meanwhile: String? = null): Called {
         client.precheck()?.let { return Called.Ended(sentence(it), it) }
         val masking = newMasking()
         try {
-            val prepared = prepare(masking, text) ?: return Called.Ended(phrases.privateData())
+            val prepared = prepare(masking, text, question, meanwhile, opening = mode == Mode.REPLAN) ?: return Called.Ended(phrases.privateData())
             // Asked with an empty page the model starts over and leaves the page the user wanted.
             if (touched != null && prepared.sentScreen?.elements.isNullOrEmpty() && prepared.outsidePage) {
                 return Called.Ended(phrases.pageHandedOver(touched))
             }
-            val extras = PromptExtras(prepared.apps, followUp = mode != Mode.FIRST, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart)
-            val answer = when (val outcome = client.generate(prepared.request, extras)) {
+            val extras = PromptExtras(prepared.apps, followUp = mode == Mode.ANSWER, stepsOnly = mode == Mode.STEPS, question = prepared.question, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart)
+            fun read(answer: kotlinx.serialization.json.JsonObject): DecodedReply? = when (val parsed = ModelReplyParser.parse(answer)) {
+                is ParseResult.Rejected -> null.also { rejected(parsed.error) }
+                is ParseResult.Ok -> ReplyDecoder(masking, prepared.snapshot, prepared.sentScreen, prepared.apps).decode(parsed.reply)
+            }
+            var answer = when (val outcome = insist(prepared.request, extras)) {
                 is CloudOutcome.Failed -> return Called.Ended(sentence(outcome.failure), outcome.failure)
                 is CloudOutcome.Answer -> outcome.result
             }
-            SafeLog.content(TAG) { "model mode=$mode screen=${prepared.sentScreen?.packageName} ${prepared.sentScreen?.elements?.filter { it.label.isNotEmpty() }?.joinToString(";") { "${it.id}:${it.label}" }} answer=$answer" }
-            val reply = when (val parsed = ModelReplyParser.parse(answer)) {
-                is ParseResult.Rejected -> return Called.Ended(rejected(parsed.error), badAnswer = true)
-                is ParseResult.Ok -> parsed.reply
+            var read = read(answer)
+            // An answer that breaks the form is no answer: it is asked for once more (a running job counts these itself).
+            if (mode != Mode.REPLAN && (read == null || read is DecodedReply.Rejected)) {
+                SafeLog.event(TAG, "unusable answer, asked again")
+                (client.generate(prepared.request, extras.copy(badForm = true)) as? CloudOutcome.Answer)?.let { second ->
+                    answer = second.result
+                    read = read(answer)
+                }
             }
+            SafeLog.content(TAG) { "model mode=$mode screen=${prepared.sentScreen?.packageName} ${prepared.sentScreen?.elements?.filter { it.label.isNotEmpty() }?.joinToString(";") { "${it.id}:${it.label}" }} answer=$answer" }
+            val decoded = read ?: return Called.Ended(phrases.notUnderstood(), badAnswer = true)
             return Called.Reply(
-                ReplyDecoder(masking, prepared.snapshot, prepared.sentScreen, prepared.apps).decode(reply),
+                // In the middle of a job, and when the phone's own way failed, only the steps count.
+                if (mode == Mode.REPLAN || mode == Mode.STEPS) (decoded as? DecodedReply.Means)?.otherwise ?: decoded else decoded,
                 PlanScreen(prepared.snapshot, prepared.sentScreen?.elements?.associate { it.id to it.label }.orEmpty()),
+                nothingHidden = '[' !in prepared.request.command?.text.orEmpty(),
             )
         } finally {
             masking.clear() // forget every real value of this call
         }
     }
+
+    /**
+     * One question, put until it is answered: a chain that ended at busy models and a connection that dropped for a
+     * moment are both over in a second or two. What will not change (no consent, quota) is not tried again.
+     */
+    private fun insist(request: AuditedRequest, extras: PromptExtras): CloudOutcome {
+        val since = clock()
+        var outcome = client.generate(request, extras)
+        for (rest in RETRY_AFTER_MS) {
+            val failure = (outcome as? CloudOutcome.Failed)?.failure ?: return outcome
+            if (failure !in PASSING || clock() - since > INSIST_MS) return outcome
+            // Right away the first time, unless there is no connection at all: that needs a moment.
+            val wait = if (failure == CloudFailure.NETWORK) maxOf(rest, NETWORK_REST_MS) else rest
+            if (wait > 0) pause?.invoke(wait)
+            SafeLog.event(TAG, "asked again after $failure")
+            outcome = client.generate(request, extras)
+        }
+        return outcome
+    }
+
+    /** The last command that got no answer at all, for a following "tekrar dene". */
+    @Volatile
+    private var lost: Pair<String, Long>? = null
+
+    override fun unanswered(): Command? = lost?.takeIf { clock() - it.second <= Defaults.CONTEXT_TTL_MS }?.let { Command(it.first) }
 
     private class Prepared(
         val request: AuditedRequest,
@@ -269,37 +360,55 @@ class LanguageModelLayer(
         val apps: List<InstalledApp>,
         /** The app in front is one the assistant may not read, or Android hides it (no app window at all). */
         val outsidePage: Boolean,
+        val question: String?,
     )
 
     /** Masks and audits; null when anything must not leave the phone (nothing is sent then). */
-    private fun prepare(masking: MaskingSession, text: String): Prepared? {
+    private fun prepare(masking: MaskingSession, text: String, question: String?, meanwhile: String?, opening: Boolean): Prepared? {
         val currentScope = scope()
         val apps = installedApps().filter { it.packageName in currentScope.allowedPackages }
+        fun line(raw: String): MaskedText? = (masking.maskCommand(raw, InputSource.SPEECH, apps.map { it.label }) as? CommandMaskResult.Masked)?.text
+        // First what was said before, the command last: the screen may show the words of the command itself.
+        val asked = question?.let { line(it) ?: return null }
+        val before = talk().flatMap { e -> listOfNotNull(line("Kullanıcı: ${e.said}"), e.done?.let { line("Asistan: $it") }) } +
+            listOfNotNull(meanwhile?.let { line("Kullanıcı iş sürerken şunu dedi: $it") })
         val command = when (val m = masking.maskCommand(text, inputSource(), apps.map { it.label })) {
             is CommandMaskResult.Blocked -> return null
             is CommandMaskResult.Masked -> m.text
         }
-        val snapshot = screen()
-        val masked = snapshot?.let {
-            when (val s = masking.maskScreen(it, currentScope)) {
+        var snapshot = screen()
+        // Between two pages there is no app in front for a moment; asked about that, the model starts all over.
+        if (opening && pause != null) repeat(MAX_LOOKS) {
+            if (snapshot?.frontPackage() == null) {
+                pause.invoke(LOOK_MS)
+                snapshot = screen()
+            }
+        }
+        val masked = snapshot?.let { now ->
+            when (val s = masking.maskScreen(now, currentScope)) {
                 is ScreenMaskResult.Blocked -> return null
                 is ScreenMaskResult.Masked -> s.screen
             }
         }
-        val request = when (val a = masking.audit(command, masked)) {
-            is AuditResult.Blocked -> return null
+        // The question goes in a note of its own, but it is looked through like everything else that leaves the phone.
+        if (asked != null && masking.audit(asked, null) is AuditResult.Blocked) return null
+        val request = when (val a = masking.audit(command, masked, before)) {
             is AuditResult.Passed -> a.request
+            // Something in the earlier sentences may not leave the phone: the command goes without them.
+            is AuditResult.Blocked -> (masking.audit(command, masked) as? AuditResult.Passed ?: return null).request
         }
         val front = snapshot?.frontPackage()
-        return Prepared(request, snapshot ?: ScreenSnapshot.EMPTY, masked, apps, !currentScope.allows(front))
+        return Prepared(request, snapshot ?: ScreenSnapshot.EMPTY, masked, apps, !currentScope.allows(front), asked?.text)
     }
 
-    private fun toDecision(reply: DecodedReply, text: String, mode: Mode): Decision = when (reply) {
+    private fun toDecision(reply: DecodedReply, text: String, mode: Mode, learnable: Boolean): Decision = when (reply) {
+        is DecodedReply.Means -> if (mode == Mode.STEPS) Decision.Say(phrases.notUnderstood()) else Decision.Means(reply.command, reply.meant, learnable, reply.otherwise?.let { planned(it.task, text) as? Decision.Act })
+        is DecodedReply.Answer -> Decision.Say(reply.text)
         is DecodedReply.Plan -> planned(reply.task, text)
         is DecodedReply.CannotDo -> Decision.Say(reply.reason)
         is DecodedReply.Rejected -> Decision.Say(rejected(reply.error))
         is DecodedReply.Question ->
-            if (mode != Mode.FIRST) {
+            if (mode == Mode.ANSWER || mode == Mode.REPLAN) {
                 Decision.Say(rejected(ReplyError.NOT_EXACTLY_ONE)) // a second question is never asked (FG-06)
             } else {
                 // "Size nasıl yardımcı olabilirim?": there was no job yet, so the answer is a command of its own.
@@ -324,9 +433,20 @@ class LanguageModelLayer(
      * [maxTaskMs], it says where it stopped and offers "öğret".
      */
     fun run(plan: Action.RunPlan): String {
+        returnsAfterRun = false
+        heardMeanwhile = null
+        running = true
+        return try {
+            work(plan)
+        } finally {
+            running = false
+        }
+    }
+
+    private fun work(plan: Action.RunPlan): String {
         val runner = executor ?: return phrases.planNotRunnable()
         val until = clock() + maxTaskMs
-        val job = Job()
+        val job = Job().also { it.goesBack = plan.plan.goesBack }
         var task = plan.plan
         var left = stepBudget
         var replans = maxReplans
@@ -344,6 +464,7 @@ class LanguageModelLayer(
             when (outcome) {
                 is TaskOutcome.Completed -> {
                     notes?.used(found.note)
+                    returnsAfterRun = found.note.goesBack
                     return phrases.planDone()
                 }
                 is TaskOutcome.Stopped -> return phrases.planStopped()
@@ -358,7 +479,7 @@ class LanguageModelLayer(
         while (true) {
             val before = previous
             val shown = on
-            if (!firstRun && before != null && shown != null && goalReached(task, before, shown.screen)) return finished(plan, job)
+            if (heardMeanwhile == null && !firstRun && before != null && shown != null && goalReached(task, before, shown.screen)) return finished(plan, job)
             firstRun = false
             var recovery: Recovery? = null
             if (task.steps.isEmpty()) {
@@ -388,7 +509,7 @@ class LanguageModelLayer(
                     "problem=${(outcome as? TaskOutcome.NeedsUser)?.problem} done=${outcome.stepsDone}")
                 SafeLog.content(TAG) { "plan steps: " + task.steps.joinToString { it.action.toString() } }
                 when (outcome) {
-                    is TaskOutcome.Completed -> if (task.steps.any { it.action == ScreenAction.Done }) return finished(plan, job)
+                    is TaskOutcome.Completed -> if (heardMeanwhile == null && task.steps.any { it.action == ScreenAction.Done }) return finished(plan, job)
                     is TaskOutcome.NeedsUser -> if (!replannable(outcome, shown)) return outcome.message
                     is TaskOutcome.Stopped -> return phrases.planStopped()
                     else -> return outcome.message ?: phrases.planStopped()
@@ -398,11 +519,19 @@ class LanguageModelLayer(
             }
             while (true) {
                 if (left <= 0 || replans <= 0 || clock() >= until) return stuck(plan, job) // FG-27
+                val front = if (pause != null && !TastePages.contains(job.startedIn)) screen()?.frontPackage() else null
+                if (TastePages.contains(front)) {
+                    finished(plan, job)
+                    returnsAfterRun = false // the user goes on here
+                    return phrases.chooseYourself()
+                }
                 replans--
                 val tapped = previous?.let(::counted)?.lastOrNull() is ScreenAction.Tap
-                val next = replan(plan.command, job.history(), recovery, if (tapped) job.lastTouched.orEmpty() else null)
+                val meanwhile = heardMeanwhile
+                val next = call(plan.command, Mode.REPLAN, job.history(), recovery, if (tapped) job.lastTouched.orEmpty() else null, meanwhile = meanwhile)
+                if (heardMeanwhile == meanwhile) heardMeanwhile = null
                 val unusable = (next as? Called.Ended)?.badAnswer == true ||
-                    ((next as? Called.Reply)?.reply is DecodedReply.Rejected)
+                    ((next as? Called.Reply)?.reply.let { it is DecodedReply.Rejected || it is DecodedReply.Means })
                 // A badly formed answer is asked for once more; nothing was done with it.
                 if (unusable && badAnswers++ < MAX_BAD_ANSWERS) continue
                 when (next) {
@@ -411,10 +540,14 @@ class LanguageModelLayer(
                         is DecodedReply.Plan -> {
                             if (!reply.task.confident && !confirmUnsure(reply.task)) return phrases.planStopped()
                             on = next.on
+                            job.goesBack = job.goesBack && (reply.task.goesBack || reply.task.steps.all { it.action == ScreenAction.Done })
                             task = reply.task
                         }
                         is DecodedReply.CannotDo -> return reply.reason
-                        is DecodedReply.Question -> return rejected(ReplyError.NOT_EXACTLY_ONE) // no question mid-task (FG-06)
+                        is DecodedReply.Answer -> return reply.text
+                        is DecodedReply.Means -> return phrases.planStuck(job.lastTouched)
+                        // "Ne yazayım?" in the middle of a job: the job rests here, the answer goes on with it (the talk is known).
+                        is DecodedReply.Question -> return reply.text
                         is DecodedReply.Rejected -> return rejected(reply.error)
                     }
                 }
@@ -436,10 +569,16 @@ class LanguageModelLayer(
     /** The job is done: it is written down, so the next similar command needs no call. */
     private fun finished(plan: Action.RunPlan, job: Job): String {
         val steps = job.trace
+        // "müslüm gürses aç" ended with YouTube's first page and "Bitti", and was even written down as learned.
+        if (steps != null && PlanNotes.onlyOpens(plan.command, steps)) {
+            SafeLog.event(TAG, "only an app was opened, not called done")
+            return phrases.planOnlyOpened()
+        }
         if (notes != null && steps != null) {
-            val kept = notes.add(plan.command, plan.plan.readback, job.startedIn, steps)
+            val kept = notes.add(plan.command, plan.plan.readback, job.startedIn, steps, job.goesBack)
             SafeLog.event(TAG, "job noted=$kept steps=${steps.size}")
         }
+        returnsAfterRun = job.goesBack
         return phrases.planDone()
     }
 
@@ -453,6 +592,9 @@ class LanguageModelLayer(
         private val tried = HashSet<String>()
         private val lines = ArrayDeque<String>()
         private var repeats = 0
+
+        /** The job only changes something: afterwards the user is brought back. */
+        var goesBack = false
 
         /** What really worked, for the notebook; null once a step cannot be found again by name. */
         var trace: List<NoteStep>? = emptyList()
@@ -576,10 +718,6 @@ class LanguageModelLayer(
         return true
     }
 
-    /** The same command, masked again, with the fresh screen (FG-24 "ekranı yeniden oku"). */
-    private fun replan(command: String, history: List<String>, recovery: Recovery?, touched: String?): Called =
-        call(command, Mode.REPLAN, history, recovery, touched)
-
     /** FG-82 mid-task: an unsure new plan runs only after the user's explicit yes. */
     private fun confirmUnsure(task: PlannedTask): Boolean =
         confirmer.confirm(StepConfirmRequest(Risk.MEDIUM, setOf(RiskReason.UNCERTAIN), phrases.unsurePlan(task.readback), null))
@@ -613,9 +751,9 @@ class LanguageModelLayer(
     private fun confirmFirst(task: PlannedTask): Decision = Decision.Ask(
         phrases.unsurePlan(task.readback),
         PendingQuestion { answer ->
-            when (ConfirmationParser.parse(answer.raw)) {
-                ConfirmationParser.Answer.YES -> onPlan(task)
-                ConfirmationParser.Answer.NO, ConfirmationParser.Answer.SOFT_YES -> Decision.Say(phrases.planDeclined())
+            when (ConfirmationParser.parse(answer.raw, phrases.unsurePlan(task.readback))) {
+                ConfirmationParser.Answer.YES, ConfirmationParser.Answer.SOFT_YES -> onPlan(task)
+                ConfirmationParser.Answer.NO -> Decision.Say(phrases.planDeclined())
                 ConfirmationParser.Answer.UNCLEAR -> null
             }
         },
@@ -624,8 +762,13 @@ class LanguageModelLayer(
 
     /** The user's answer goes back with the original command and the question, masked again. */
     private inner class FollowUp(private val original: String, private val question: String) : PendingQuestion {
-        override fun answer(command: Command): Decision =
-            ask("$original\nSoru: $question\nCevap: ${command.raw}", Mode.ANSWER)
+        override fun answer(command: Command): Decision? {
+            val text = "$original\nSoru: $question\nCevap: ${command.raw}"
+            val c = call(text, Mode.ANSWER)
+            // Asked again although it had its answer: the words were no answer but a wish of their own.
+            if ((c as? Called.Reply)?.reply is DecodedReply.Question && command.tokens.size >= 2) return null
+            return decided(c, text, Mode.ANSWER)
+        }
     }
 
     private fun asksWhatToDo(question: String): Boolean {
@@ -652,11 +795,29 @@ class LanguageModelLayer(
     private companion object {
         const val TAG = "LanguageModel"
 
+        /** At most this often a page that is still opening is looked at again. */
+        const val MAX_LOOKS = 4
+        const val LOOK_MS = 600L
+
+        /** The words of a message inside our own question. */
+        val QUOTED = Regex("\"[^\"]*\"")
+
         /** Badly formed answers asked for again in one task. */
         const val MAX_BAD_ANSWERS = 1
 
         /** With "numara" in the same question: it asks about the screen, not about the wish. */
         val SCREEN_WORDS = listOf("satir", "oge", "menu", "secene", "bolum")
+
+        /** Rests before the second and the third try. */
+        val RETRY_AFTER_MS = longArrayOf(0, 900)
+        const val NETWORK_REST_MS = 700L
+
+        /** After this long no further try begins. */
+        const val INSIST_MS = 9_000L
+
+        /** Failures that are often over a moment later. */
+        val PASSING = setOf(CloudFailure.NETWORK, CloudFailure.TIMEOUT, CloudFailure.UNAVAILABLE, CloudFailure.BAD_RESPONSE)
+        val KEPT = PASSING + setOf(CloudFailure.RATE_LIMITED, CloudFailure.QUOTA_EXHAUSTED)
 
         val CONNECTION = setOf(CloudFailure.NETWORK, CloudFailure.TIMEOUT, CloudFailure.UNAVAILABLE)
 

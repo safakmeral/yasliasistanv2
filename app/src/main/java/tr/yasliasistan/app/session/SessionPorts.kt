@@ -46,6 +46,18 @@ interface SessionPorts {
      * turn when the words were handled on the device, else null (the words go on as a command).
      */
     fun steer(text: String, working: Boolean): String? = null
+
+    /** The app the user is in now (the launcher too); null = not known. */
+    fun frontApp(): String? = null
+
+    /** Shows [app] again as it was left, after a job that had to go to another page. */
+    fun bringBack(app: String) = Unit
+
+    /** The job waits for something only the user does (choosing photos): "Bakıyorum…" would be untrue. */
+    fun waitsForUser(): Boolean = false
+
+    /** The assistant listens or talks: music goes quieter meanwhile, so both are heard. */
+    fun quietMusic(on: Boolean) = Unit
 }
 
 /** Runs decision work off the main thread and delivers its result back on the main thread. */

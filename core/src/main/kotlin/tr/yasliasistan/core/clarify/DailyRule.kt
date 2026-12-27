@@ -6,8 +6,10 @@ import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.DailyAction.SetAlarm
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledAppsSource
+import tr.yasliasistan.core.decision.MediaKey
 import tr.yasliasistan.core.decision.Rule
 import tr.yasliasistan.core.dialog.ConfirmationParser
+import tr.yasliasistan.core.text.TurkishText
 import java.time.LocalDateTime
 import java.time.LocalTime
 
@@ -28,14 +30,33 @@ class DailyRule(
         val t = command.tokens
         if (t.isEmpty()) return null
         ReachIntents.emergency(t)?.let { return it }
+        CommentIntents.decide(command)?.let { return it }
         if (MessageWords.isToPerson(command.raw)) return null
         MathAnswer.of(command.raw)?.let { return Decision.Say(it) }
-        return TimeIntents.decide(command, facts)
+        return MediaIntents.decide(t)
+            ?: SoundIntents.decide(t, facts.sound())
+            ?: TimeIntents.decide(Daily.joined(command), facts)
             ?: InfoIntents.decide(t, facts)
             ?: PhoneIntents.decide(t)
             ?: ReachIntents.decide(command, apps)
+            ?: complaint(t)
     }
 }
+
+/**
+ * "Ses tellerim ağrıyor", "başım dönüyor": a kind word and an offer to call somebody, never advice (FG-83). It is
+ * answered on the phone, so nothing about the user's health goes to the internet. Emergencies were read before.
+ */
+private fun complaint(t: List<String>): Decision? {
+    if (t.size > 7) return null
+    val text = t.joinToString(" ")
+    val asks = t.any { it == "ne" || it == "nasil" || it == "hangi" || it.startsWith("ilac") || it == "ara" || it.startsWith("yaz") || it.startsWith("soyle") }
+    return if (!asks && AILING.containsMatchIn(text)) Decision.Say(DailyTexts.getWell()) else null
+}
+
+private val AILING = Regex(
+    "\\b\\w+(m|mi|mu) (cok |biraz |hala |yine |feci )?(agriyor|sizliyor|yaniyor|tutuldu|sisti|donuyor|bulaniyor|kasiniyor)\\b|\\b(hastayim|hastalandim|halsizim|usuttum|grip oldum|atesim (var|cikti)|midem kotu|kendimi (iyi hissetmiyorum|kotu hissediyorum)|iyi degilim)\\b",
+)
 
 /** Shared helpers of the everyday rules. */
 internal object Daily {
@@ -47,7 +68,7 @@ internal object Daily {
         "lutfen", "bana", "benim", "bir", "bi", "hemen", "simdi", "su", "sunu", "bu", "bunu", "de", "da", "ki", "mi", "mu",
         "misin", "musun", "misiniz", "musunuz", "hadi", "haydi", "acaba", "efendim", "biraz", "artik", "ya", "yav", "abi", "abla",
         "kizim", "oglum", "evladim", "yavrum", "canim", "guzelim", "zahmet", "olmazsa", "rica", "etsem", "ederim", "ediyorum",
-        "bakalim", "bakayim", "hey", "yardimci", "asistan", "sen", "siz", "ben", "beni", "bizim", "an", "tekrar", "yeniden", "peki", "tamam",
+        "bakalim", "bakayim", "hey", "yardimci", "asistan", "liva", "levi", "sen", "siz", "ben", "beni", "bizim", "an", "tekrar", "yeniden", "peki", "tamam",
         "misinz", "miyim", "olur", "istiyorum", "ister", "istesem", "icin", "o", "onu", "ne", "olsa", "zahmetse", "gel",
     )
 
@@ -55,9 +76,40 @@ internal object Daily {
 
     fun rest(tokens: List<String>) = tokens.filterNot(::isPolite)
 
+    /** The recognizer writes "8'e" also as "8 e": the ending goes back to its number. */
+    fun joined(c: Command): Command =
+        if (!LOOSE_ENDING.containsMatchIn(c.raw)) c else Command(LOOSE_ENDING.replace(c.raw) { it.groupValues[1] + it.groupValues[2] })
+
+    private val LOOSE_ENDING = Regex("(?<!\\d)(\\d{1,2}) (e|a|ye|ya|deki|daki|teki|taki|de|da|te|ta|i|ı|u|ü|yi|yı|yu|yü)(?=\\s|$)", RegexOption.IGNORE_CASE)
+
     fun rejected(answer: Command) = ConfirmationParser.parse(answer.raw) == ConfirmationParser.Answer.NO
 
     val CANCELLED = Decision.Say("Tamam, yapmıyorum.")
+}
+
+/** "Şarkıyı durdur", "sıradakine geç", "müzik devam etsin": the keys of whatever plays. */
+internal object MediaIntents {
+    private fun isThing(w: String) = Regex("^(muzig|muzik|sarki|turku|video|film|ilahi|calan)\\w*$").matches(w)
+    private val glue = setOf("sey", "seyi", "olan", "ettir", "ettirir", "et", "etsin", "etsene", "calmasin", "dursun", "oynatmayi", "calmayi", "telefonda", "su", "anda")
+
+    fun decide(t: List<String>): Decision? {
+        val rest = Daily.rest(t)
+        val next = rest.any { it.startsWith("siradaki") || it.startsWith("sonraki") || it.startsWith("oburu") || it == "digerine" }
+        val previous = rest.any { it.startsWith("onceki") }
+        val thing = rest.any(::isThing)
+        val stop = rest.any { CommandWords.isVerbOf(it, "durdur", "kapat", "kes", "sustur", "duraklat") || it == "kapa" || it == "dursun" || it == "calmasin" }
+        val on = rest.any { it == "devam" }
+        val move = rest.any { CommandWords.isVerbOf(it, "gec", "ac", "cal", "atla", "don") }
+        if (rest.any { !isThing(it) && it !in glue && !it.startsWith("siradaki") && !it.startsWith("sonraki") && !it.startsWith("onceki") && it != "digerine" && !it.startsWith("oburu") && it != "devam" && it != "kapa" && !CommandWords.isVerbOf(it, "durdur", "kapat", "kes", "sustur", "duraklat", "gec", "ac", "cal", "atla", "don") }) return null
+        val key = when {
+            thing && stop && !next -> MediaKey.PAUSE
+            on && thing -> MediaKey.PLAY
+            next && (thing || move) -> MediaKey.NEXT
+            previous && thing -> MediaKey.PREVIOUS
+            else -> return null
+        }
+        return Daily.act(DailyAction.PressMedia(key), DailyTexts.media(key), DailyTexts.confirmMedia(key))
+    }
 }
 
 /** Alarm, timer and reminder. */
@@ -127,10 +179,10 @@ internal object TimeIntents {
         val wake = t.any(::isWake)
         val warn = t.any(::isWarn)
         if (!alarm && !timer && !remind && !wake && !warn) return null
-        if (alarm && t.any(::isOff)) {
-            if (t.any { !isAlarm(it) && !isOff(it) && !isGlue(it) && TurkishTime.parse(listOf(it), bareHour = true) == null }) return null
-            return Daily.act(DailyAction.ShowAlarms, DailyTexts.cancelAlarm(), DailyTexts.showAlarms().removeSuffix(".") + " mı?")
+        if (timer && !alarm && t.any(::isOff) && t.all { isTimer(it) || isOff(it) || isGlue(it) || it in cancelGlue }) {
+            return Daily.act(DailyAction.CancelTimer, DailyTexts.cancelTimer(), DailyTexts.confirmCancelTimer())
         }
+        if ((alarm || remind) && t.any(::isOff)) return cancel(t)
         val time = TurkishTime.parse(t, bareHour = alarm || wake)
         val setting = t.any(::isSet)
         if (alarm && !setting && !remind && !wake && (time == null || t.any(::isShow))) {
@@ -150,9 +202,42 @@ internal object TimeIntents {
             val day = time?.day ?: SpokenDay()
             return Decision.Ask(DailyTexts.askWhen(), { answerWhen(it, label, day, facts) }, 0)
         }
-        if (alarm && !remind && strangers(t, time) > MAX_STRANGERS) return null
+        if (alarm && !remind && strangers(t, time) > MAX_STRANGERS) {
+            // A time, "alarm" and "kur" were said: the rest may be a slip. It is read back, not handed on
+            // (the cloud then set the alarm by hand on the clock's own page, at a wrong hour).
+            if (!setting || strangers(t, time) > MAX_ODD_WORDS) return null
+            val d = at(time, null, facts, mayAsk = true)
+            return if (d is Decision.Act) Decision.Act(d.action, certain = false, readback = d.readback, announcement = d.announcement) else d
+        }
         return at(time, label, facts, mayAsk = true)
     }
+
+    /** "Akşam sekize kurduğun alarmı kapat", "sekizdeki alarmı iptal et", "bütün alarmları sil". */
+    private fun cancel(t: List<String>): Decision? {
+        val time = TurkishTime.parse(t, bareHour = true)
+        val used = time?.used.orEmpty()
+        val strange = t.withIndex().any { (i, w) -> i !in used && !isAlarm(w) && !isRemind(w) && !isOff(w) && !isGlue(w) && w !in cancelGlue }
+        if (strange || time?.seconds != null) return null
+        val hour = time?.hour
+        if (hour == null) return cancelAct(DailyAction.CancelAlarm(all = t.any { it in allWords || it.startsWith("alarmlar") }))
+        if (!time.ambiguous) return cancelAct(DailyAction.CancelAlarm(hour, time.minute))
+        return Decision.Ask(DailyTexts.askPart(hour, time.minute), { answer ->
+            val part = TurkishTime.partIn(answer.tokens)
+            when {
+                Daily.rejected(answer) -> Daily.CANCELLED
+                part == null -> null
+                else -> cancelAct(DailyAction.CancelAlarm(TurkishTime.inPart(hour, part), time.minute))
+            }
+        }, 2)
+    }
+
+    /** Every alarm at once is asked first; one alarm is easily set again. */
+    fun cancelAct(a: DailyAction.CancelAlarm) = Daily.act(a, DailyTexts.cancelAlarm(a), DailyTexts.confirmCancelAlarm(a), certain = !a.all)
+
+    private val allWords = setOf("butun", "hepsini", "hepsi", "tum", "tumunu")
+    private val cancelGlue = allWords + setOf(
+        "kurdugun", "kurdugum", "kurdugumuz", "kurulan", "kurulu", "kurmustun", "kurmustuk", "kurmustum", "kurdun", "kurduk", "kurdum", "olan", "calan", "calacak", "calmasin", "az", "once", "demin", "deminki", "onceki", "son", "acik", "etsene", "et", "eder",
+    )
 
     /** Words that belong to nothing we know: a few are tolerated (recognizer slips), a sentence of them is not ours. */
     private fun strangers(t: List<String>, time: SpokenTime?): Int = t.withIndex().count { (i, w) ->
@@ -169,8 +254,19 @@ internal object TimeIntents {
             i += parts.size
             w.raw.takeIf { range.none { it in used } && parts.none { p -> isRemind(p) || isAlarm(p) || (isGlue(p) && p !in keptInLabel) } }
         }
-        return words.joinToString(" ").trim().takeIf { it.isNotEmpty() }?.take(MAX_LABEL)
+        // "Şey ... ilacımı": searching for the word is no part of it.
+        val kept = words.filterNot { w -> TurkishText.tokens(w).all { it in hesitation } }.ifEmpty { words }
+        return kept.joinToString(" ").trim().takeIf { it.isNotEmpty() }?.take(MAX_LABEL)
     }
+
+    private val hesitation = setOf("sey", "seyi", "sey yap", "yap", "yani", "hani", "iste", "neydi", "ee", "eee")
+
+    /** What people have themselves reminded of: among several hearings of one sentence the one with such a word is right. */
+    fun isUsualReminder(label: String): Boolean = TurkishText.tokens(label).any { w -> USUAL.any(w::startsWith) }
+    private val USUAL = listOf(
+        "ilac", "hap", "tansiyon", "seker", "insulin", "igne", "damla", "doktor", "hastane", "randevu", "tahlil", "yemek", "yemeg", "ocak", "ocag", "firin", "cay", "corba", "su ", "camasir", "bulasik", "namaz", "dua",
+        "yuruyus", "spor", "toplanti", "ders", "fatura", "aramay", "almay", "icmey", "cop", "cicek", "cicegi", "kedi", "kopek", "mac", "dizi", "market", "pazar", "kek", "borek", "uyan", "kalk", "sulama", "kapatma", "odeme", "yikama", "krem", "vitamin", "torun", "okul",
+    )
 
     private val keptInLabel = setOf("etmek", "ver", "ekle", "koy", "ac", "yap", "say", "tut", "telefon", "telefonu")
 
@@ -183,9 +279,9 @@ internal object TimeIntents {
         return timerAct(seconds)
     }
 
-    private fun timerAct(seconds: Int): Decision? {
+    private fun timerAct(seconds: Int, label: String? = null): Decision? {
         if (seconds !in 1..DailyAction.StartTimer.MAX_SECONDS) return null
-        return Daily.act(DailyAction.StartTimer(seconds), DailyTexts.timer(seconds), DailyTexts.confirmTimer(seconds))
+        return DailyAction.StartTimer(seconds, label).let { Daily.act(it, DailyTexts.timer(it), DailyTexts.confirmTimer(it)) }
     }
 
     private fun answerTimer(answer: Command): Decision? {
@@ -195,8 +291,12 @@ internal object TimeIntents {
         return TurkishTime.parse(answer.tokens + "dakika")?.seconds?.let(::timerAct)
     }
 
+    /** "Akşam sekize kurduğun alarmı kapat" is no answer to "sabah mı, akşam mı?": it is a command of its own. */
+    private fun isOwnCommand(answer: Command) = answer.tokens.size > 1 && answer.tokens.any(::isOff) || (answer.tokens.size > 3 && answer.tokens.any { isAlarm(it) || isRemind(it) || isTimer(it) })
+
     private fun answerWhen(answer: Command, label: String?, day: SpokenDay, facts: PhoneFacts): Decision? {
         if (Daily.rejected(answer)) return Daily.CANCELLED
+        if (isOwnCommand(answer)) return null
         val time = TurkishTime.parse(answer.tokens, bareHour = true)
         if (time == null || (time.hour == null && time.seconds == null)) {
             return if (answer.tokens.size > 4) null else Decision.Say(DailyTexts.notUnderstoodTime())
@@ -209,7 +309,8 @@ internal object TimeIntents {
     private fun at(time: SpokenTime, label: String?, facts: PhoneFacts, mayAsk: Boolean): Decision {
         val now = facts.now()
         time.seconds?.let { s ->
-            if (!time.fromNow && label == null && s < SHORT_TIMER) return timerAct(s)!!
+            // An alarm rings only on a full minute: "2 dakika sonra" was up to a minute late. A timer counts seconds.
+            if (s < SHORT_TIMER) return timerAct(s, label)!!
             val then = now.plusSeconds(s.toLong() + ROUND_UP)
             return alarm(SetAlarm(then.hour, then.minute, label), SpokenDay(), then, now, certain = s < DAY_SECONDS)
         }
@@ -229,6 +330,7 @@ internal object TimeIntents {
 
     private fun answerPart(answer: Command, time: SpokenTime, label: String?, facts: PhoneFacts): Decision? {
         if (Daily.rejected(answer)) return Daily.CANCELLED
+        if (isOwnCommand(answer)) return null
         val again = TurkishTime.parse(answer.tokens, bareHour = true)
         val part = TurkishTime.partIn(answer.tokens)
         val hour = when {
@@ -271,6 +373,7 @@ internal object TimeIntents {
 
     private const val MAX_LABEL = 60
     private const val MAX_STRANGERS = 1
+    private const val MAX_ODD_WORDS = 4
     private const val MAX_BARE_REMIND = 3
     private const val SHORT_TIMER = 3600
     private const val DAY_SECONDS = 23 * 3600
@@ -287,16 +390,17 @@ internal object InfoIntents {
         return clock(t, rest, facts) ?: date(t, rest, facts) ?: battery(t, rest, facts) ?: abilities(t, rest)
     }
 
-    private val abilityWords = setOf("neler", "nelere", "baska", "isler", "isleri", "is", "ise", "isi", "hangi", "yarar", "yararsin", "yariyorsun", "senin", "sana", "size", "konuda", "konularda", "yardim", "komutlar", "komut")
+    private val abilityWords = setOf("neler", "nelere", "baska", "soyle", "soyler", "soylesene", "anlat", "anlatir", "say", "sayar", "seyler", "seyleri", "ozelliklerin", "ozelliklerini", "becerilerin", "yaptigin", "yaptiklarin", "yaptiklarini", "var", "yapiyorsun", "yaparsin", "yaparsiniz", "isler", "isleri", "is", "ise", "isi", "hangi", "yarar", "yararsin", "yariyorsun", "senin", "sana", "size", "konuda", "konularda", "yardim", "komutlar", "komut")
 
     /** "Ne yapabilirsin?", "Sana ne diyebilirim?", "Ne işe yararsın?": answered with examples, without the internet. */
     private fun abilities(t: List<String>, rest: List<String>): Decision? {
         val asks = rest.any {
-            it.startsWith("yapabilir") || it.startsWith("yapabiliyor") || it.startsWith("diyebilir") || it.startsWith("sorabilir") ||
+            it.startsWith("yapabilir") || it.startsWith("yapabildi") || it.startsWith("yaparsin") || it.startsWith("yapiyorsun") || it.startsWith("ozellikler") || it.startsWith("yaptiklarin") || it.startsWith("yapabiliyor") || it.startsWith("diyebilir") || it.startsWith("sorabilir") ||
                 it.startsWith("soyleyebilir") || it.startsWith("edebilir") || it.startsWith("yarar") || it.startsWith("yariyor")
         }
         // "Bu ne işe yarar?" asks about a thing, not about the assistant.
         val question = t.any { it in setOf("ne", "neler", "nelere", "hangi") } && t.none { it in setOf("bu", "su", "o", "bunu", "sunu", "onu") }
+        if (rest.any { it == "kimsin" || it == "kimsiniz" } && rest.size <= 2 || (rest.any { it == "adin" || it == "ismin" || it == "adiniz" } && t.size <= 4 && t.any { it == "ne" || it == "nedir" || it == "soyle" })) return Decision.Say(DailyTexts.whoAmI())
         val verb = Regex("(yapabil|diyebil|sorabil|soyleyebil|edebil|yarar|yariyor)\\w*")
         return if (asks && question && rest.all { it in abilityWords || verb.matches(it) }) Decision.Say(DailyTexts.abilities()) else null
     }

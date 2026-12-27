@@ -99,7 +99,7 @@ class OverlayController(
         removeIfShown(bubble, bubbleShown).also { bubbleShown = false }
     }
 
-    /** The "Konuş" button is wanted: chosen by the user, or "Hey yardımcı" cannot listen now. */
+    /** The "Konuş" button is wanted: chosen by the user, or "Liva" cannot listen now. */
     var bubbleWanted = false
         set(value) {
             if (field == value) return

@@ -12,8 +12,9 @@ object UtteranceEnd {
     const val COMPLETE_MS = 250L
     const val UNSURE_MS = 900L
     const val UNFINISHED_MS = 1_800L
+    const val MESSAGE_MS = 1_500L
 
-    private val answers = setOf("evet", "hayir", "olur", "olmaz", "tamam", "tesekkurler", "ederim", "sagol", "kapat", "istemiyorum")
+    private val answers = setOf("evet", "hayir", "olur", "olmaz", "tamam", "tesekkurler", "ederim", "sagol", "kapat", "istemiyorum", "ac", "yap", "gonder", "aynen", "tabii", "tabi", "elbette", "olsun", "hadi")
 
     /** Last words that make a command whole. */
     private val verbs = setOf(
@@ -30,6 +31,8 @@ object UtteranceEnd {
         val last = words.lastOrNull() ?: return UNFINISHED_MS
         return when {
             VoiceCommands.match(text) != null || (words.size <= 2 && last in answers) -> COMPLETE_MS
+            // "Helenim'e WhatsApp'tan mesaj gönder ... merhaba de": the text often comes after a breath.
+            last in sendVerbs && isMessage(words) -> MESSAGE_MS
             words.size >= 2 && last in verbs -> COMPLETE_MS
             last in openWords -> UNFINISHED_MS
             // "Helenim'e", "WhatsApp'tan", "Ozan'ı": the verb is still to come.
@@ -38,6 +41,12 @@ object UtteranceEnd {
             else -> UNSURE_MS
         }
     }
+
+    private val sendVerbs = setOf("gonder", "gonderir", "at", "atar", "yaz", "yazar", "yolla")
+
+    /** A message is wanted and no words for it were said yet. */
+    private fun isMessage(words: List<String>) =
+        words.size in 2..6 && words[words.size - 2].let { it == "mesaj" || it == "sms" || it.startsWith("whatsap") } && "diye" !in words
 
     private fun lastRaw(text: String) = text.trim().substringAfterLast(' ')
 }

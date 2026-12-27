@@ -156,13 +156,15 @@ class DialogMachineTest {
     @Test
     fun unclearAnswerAsksOnceMoreThenCountsAsNo() {
         toAwaiting()
-        val first = send(Heard("bilmiyorum"))
+        send(Heard("bilmiyorum"))
+        val first = send(DialogEvent.AnswerRead(last<Decide>().requestId, null))
         assertEquals(listOf(Utterance.Template(Phrase.CONFIRM_AGAIN)), spoken(first))
         assertTrue(machine.state is DialogState.ReadingBack)
         send(SpeechFinished(lastSpeechId()))
         assertTrue(machine.state is DialogState.AwaitingConfirmation)
 
-        val second = send(Heard("şey bilmem"))
+        send(Heard("şey bilmem"))
+        val second = send(DialogEvent.AnswerRead(last<Decide>().requestId, null))
         assertTrue(second.none { it is Execute })
         assertEquals(listOf(Utterance.Template(Phrase.CANCELLED)), spoken(second))
     }
@@ -183,6 +185,7 @@ class DialogMachineTest {
         toAwaiting()
         val oldToken = lastTimerToken()
         send(Heard("bilmiyorum"))
+        send(DialogEvent.AnswerRead(last<Decide>().requestId, null))
         send(SpeechFinished(lastSpeechId()))
         assertTrue(send(TimerFired(oldToken)).isEmpty())
         assertTrue(machine.state is DialogState.AwaitingConfirmation)

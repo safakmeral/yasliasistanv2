@@ -170,7 +170,7 @@ class VoiceInputCoordinator(
             when {
                 it.interrupted || it.taken -> Unit
                 // The user began before our sentence ended: their first words are not thrown away.
-                it.words.isNotEmpty() && isUser(it.words, it) -> {
+                it.words.isNotEmpty() && (isUser(it.words, it) || surely(it.words, it)) -> {
                     SafeLog.event(TAG, "the user is already talking; the turn goes on")
                     it.taken = true
                     ui.showMic(MicIndicator.OPEN)
@@ -334,8 +334,30 @@ class VoiceInputCoordinator(
             ((headphones() || spoken.isBlank()) && EchoCheck.classify(text, spoken) == EchoCheck.Verdict.USER)
     }
 
+    /** The recognizer's other guesses go ahead of the text they belong to; our own voice is taken out of them too. */
+    private fun offerGuesses(outcome: SpeechOutcome.Heard, turn: BargeInTurn?) {
+        if (turn == null) return ui.onOtherGuesses(outcome.alternatives)
+        // Words of our own sentence may be the user's too ("akşam 8 için kuruldu" ... "akşam 8 alarmını kapat"):
+        // the whole sentence as it was heard is tried first, then the other guesses.
+        val part = userPart(outcome.text, turn)
+        val whole = listOfNotNull(outcome.text.takeIf { part != null && part != it })
+        ui.onOtherGuesses(whole + outcome.alternatives.mapNotNull { EchoCheck.userPart(it, turn.spokenText()) })
+    }
+
+    /** Two or more words that are not in our own sentence, or nothing of ours was in the air. */
+    private fun surely(text: String, turn: BargeInTurn): Boolean {
+        val spoken = turn.spokenText()
+        val words = TurkishText.tokens(text)
+        if (words.size < 2) return false
+        if (spoken.isBlank() || headphones()) return true
+        val own = TurkishText.tokens(spoken)
+        // On the loudspeaker our own words come back misheard ("ayalar" for "ayarlar"): a like beginning is enough to doubt.
+        return words.count { w -> own.none { EchoCheck.sameWord(w, it) || (w.length >= 5 && it.length >= 5 && w.take(2) == it.take(2)) } } >= 2
+    }
+
     private fun handleTaken(turn: BargeInTurn, outcome: SpeechOutcome) {
         if (outcome !is SpeechOutcome.Heard) return handle(outcome)
+        offerGuesses(outcome, turn)
         val words = userPart(outcome.text, turn)
         if (words != null) ui.onHeard(words, outcome.partialOnly) else openMicrophone() // the user has not spoken yet
     }
@@ -350,7 +372,8 @@ class VoiceInputCoordinator(
     private fun stopAtOnce(turn: BargeInTurn, partial: String) {
         val spoken = turn.spokenText()
         val leftovers = spoken.isNotBlank() && EchoCheck.endsWithStop(partial, spoken)
-        val userText = if (leftovers) STOP_WORD else EchoCheck.userPart(partial, spoken) ?: return
+        // The word itself, not just "dur": "iptal" right after an alarm was set means the alarm.
+        val userText = if (leftovers) TurkishText.tokens(partial).last() else EchoCheck.userPart(partial, spoken) ?: return
         if (VoiceCommands.match(userText) != VoiceCommand.STOP) return
         SafeLog.event(TAG, "command turn: stop heard")
         turn.interrupted = true
@@ -363,11 +386,12 @@ class VoiceInputCoordinator(
         when (outcome) {
             is SpeechOutcome.Heard -> {
                 val userText = EchoCheck.userPart(outcome.text, turn.spokenText())
+                offerGuesses(outcome, turn)
                 if (userText != null && VoiceCommands.match(userText) != null) {
                     SafeLog.event(TAG, "command turn: command heard")
                     ui.onHeard(userText, outcome.partialOnly)
                 } else if (userText != null && !outcome.partialOnly) {
-                    ui.onOtherWords(userText) // B4: maybe a new command; the session decides
+                    ui.onOtherWords(userText, sure = surely(userText, turn)) // B4: maybe a new command; the session decides
                 } else {
                     ui.onNothingHeard() // not a command (or own voice): the dialog listens again
                 }
@@ -405,13 +429,15 @@ class VoiceInputCoordinator(
     private fun handleBargeIn(turn: BargeInTurn, outcome: SpeechOutcome) {
         when (outcome) {
             is SpeechOutcome.Heard -> {
-                val userText = EchoCheck.userPart(outcome.text, turn.spokenText())
+                // A short answer after our question was well under way is the user's, whatever its words.
+                val userText = EchoCheck.userPart(outcome.text, turn.spokenText()) ?: outcome.text.takeIf { noEcho(turn) && TurkishText.tokens(it).size <= 2 }
                 if (userText == null) {
                     SafeLog.event(TAG, "barge-in: own voice ignored")
                     if (turn.interrupted) ui.onNothingHeard()
                     return
                 }
                 if (!turn.interrupted) interrupt(turn)
+                offerGuesses(outcome, turn)
                 ui.onHeard(userText, outcome.partialOnly)
             }
             SpeechOutcome.NothingHeard -> if (turn.interrupted) ui.onNothingHeard()
@@ -429,7 +455,10 @@ class VoiceInputCoordinator(
 
     private fun handle(outcome: SpeechOutcome) {
         when (outcome) {
-            is SpeechOutcome.Heard -> ui.onHeard(outcome.text, outcome.partialOnly)
+            is SpeechOutcome.Heard -> {
+                offerGuesses(outcome, null)
+                ui.onHeard(outcome.text, outcome.partialOnly)
+            }
             SpeechOutcome.NothingHeard -> ui.onNothingHeard()
             SpeechOutcome.Cancelled -> Unit
             is SpeechOutcome.Failed -> {
@@ -460,7 +489,6 @@ class VoiceInputCoordinator(
 
         /** Our voice was in the air this long and nothing of it was recognized. */
         private const val NO_ECHO_AFTER_MS = 1_500L
-        private const val STOP_WORD = "dur"
         private const val TAG = "VoiceInput"
 
         fun noticeFor(availability: EngineAvailability): VoiceNotice = when (availability) {
@@ -496,11 +524,14 @@ interface VoiceInputUi {
      */
     fun onHeard(text: String, partialOnly: Boolean = false)
 
+    /** Other guesses of the recognizer for the text the next [onHeard] or [onOtherWords] brings; same privacy rule. */
+    fun onOtherGuesses(texts: List<String>) = Unit
+
     /** Silence or noise: no command (NFG-18). */
     fun onNothingHeard()
 
-    /** B4: words that are no fixed command, heard while a job runs. */
-    fun onOtherWords(text: String) = onNothingHeard()
+    /** B4: words that are no fixed command, heard while a job runs. [sure]: clearly the user's, no piece of our own voice. */
+    fun onOtherWords(text: String, sure: Boolean) = onNothingHeard()
 
     /** G-16: the user talked while the assistant spoke; cut the speech now (FG-14). */
     fun onUserInterrupted() = Unit

@@ -100,9 +100,10 @@ class MaskingSession(
      * Final audit right before sending (§7): scans the command and every screen string again.
      * Only a [AuditResult.Passed] request may reach the cloud client.
      */
-    fun audit(command: MaskedText?, screen: MaskedScreen?): AuditResult {
+    fun audit(command: MaskedText?, screen: MaskedScreen?, talk: List<MaskedText> = emptyList()): AuditResult {
         val texts = buildList {
             command?.let { add(it.text) }
+            talk.forEach { add(it.text) }
             screen?.packageName?.let { add(it) }
             screen?.elements?.forEach { add(it.label) }
         }
@@ -111,7 +112,7 @@ class MaskingSession(
             SafeLog.event(TAG, "final audit blocked: $reason")
             return AuditResult.Blocked(reason)
         }
-        return AuditResult.Passed(AuditedRequest(command, screen))
+        return AuditResult.Passed(AuditedRequest(command, screen, talk))
     }
 
     internal sealed interface PartsResult {

@@ -64,6 +64,8 @@ sealed interface ScreenMaskResult {
 class AuditedRequest internal constructor(
     val command: MaskedText?,
     val screen: MaskedScreen?,
+    /** What was said and done just before, line by line, masked like the command. */
+    val talk: List<MaskedText> = emptyList(),
 ) {
     override fun toString() = "AuditedRequest(command=${command != null}, screen=${screen != null})"
 }

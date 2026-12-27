@@ -56,7 +56,12 @@ internal class AndroidActionPerformer(
     }
 
     override fun scroll(target: ScreenElement, direction: ScrollDirection, length: ScrollLength): Boolean {
-        val area = ScrollGeometry.visible(target.bounds, screenBounds())
+        val screen = screenBounds()
+        // A search bar or a round button often floats over the end of the list (One UI Settings): the finger keeps above it.
+        val area = ScrollGeometry.visible(target.bounds, screen).let {
+            val low = (screen.bottom * LIST_END).toInt()
+            if (direction.vertical && it.bottom > low && low - it.top > screen.height / 4) it.copy(bottom = low) else it
+        }
         val swipe = if (area.isEmpty || target.secret) null else ScrollGeometry.swipe(area, direction, length, OwnOverlayWindows.touchableBoxes())
         swipe?.let(indicator::showSwipe)
         if (swipe != null && gestures.swipe(swipe)) return true
@@ -162,11 +167,11 @@ internal class AndroidActionPerformer(
         }
     }
 
-    /** Center of the element's on-screen part; null if it is off screen. */
+    /** Center of the element's on-screen part, clear of our own buttons; null if there is no such place. */
     private fun center(target: ScreenElement): Point? {
         if (target.secret) return null
         val visible = ScrollGeometry.visible(target.bounds, screenBounds())
-        return if (visible.isEmpty) null else Point(visible.centerX, visible.centerY)
+        return ScrollGeometry.touchPoint(visible, OwnOverlayWindows.touchableBoxes())
     }
 
     private fun screenBounds(): Bounds {
@@ -184,5 +189,8 @@ internal class AndroidActionPerformer(
     private companion object {
         /** Beyond the system's (user-adjustable) long-press delay, so the press surely counts. */
         const val LONG_PRESS_EXTRA_MS = 300L
+
+        /** Share of the screen height below which no scroll begins. */
+        const val LIST_END = 0.92f
     }
 }

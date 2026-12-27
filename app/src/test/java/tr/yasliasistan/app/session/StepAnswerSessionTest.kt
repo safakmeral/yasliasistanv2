@@ -111,7 +111,7 @@ class StepAnswerSessionTest {
         val c = confirmer()
         val result = ask(c)
         questionSaid(c, ConfirmQuestion.FIRST)
-        mic.hear("tamam") // a soft assent is not a yes for a Medium/High step
+        mic.hear("ne bileyim") // neither yes nor no
         questionSaid(c, ConfirmQuestion.AGAIN)
         mic.hear("bilmiyorum")
         assertFalse(result.answer())

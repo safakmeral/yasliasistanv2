@@ -3,7 +3,6 @@ package tr.yasliasistan.app.device
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
@@ -32,7 +31,6 @@ import tr.yasliasistan.core.guide.SettingsRoutes
 import tr.yasliasistan.core.guide.SliderAdjust
 import tr.yasliasistan.core.llm.CloudRouteAsker
 import tr.yasliasistan.core.masking.MaskingSession
-import tr.yasliasistan.core.decision.VolumeChange
 import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.masking.ContactName
 
@@ -45,14 +43,18 @@ import tr.yasliasistan.core.masking.ContactName
 class AndroidDeviceActions(
     context: Context,
     /** G-38: runs a confirmed model plan and reports its one sentence on the main thread; null = no runner. */
-    private val plans: ((Action.RunPlan, (String) -> Unit) -> Boolean)? = null,
+    private val plans: ((Action.RunPlan, (DeviceResult) -> Unit) -> Boolean)? = null,
     /** U-4: masking for route questions (with the address book's names, like the planning layer). */
     private val masking: () -> MaskingSession = { MaskingSession() },
+    /** Takes a stuck job to the named place with the cloud's help, then calls back. */
+    private val findWay: (String, () -> Unit) -> Unit = { _, done -> done() },
 ) : DeviceActions {
     private val context = context.applicationContext
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     private val daily = DailyDeviceActions(this.context)
+    private val sound = SoundControl(this.context)
+    private val clock = ClockTasks(this.context)
     private val switches = SwitchTask(this.context)
     private val sliders = SliderTask(this.context)
     private val press = ApprovedPressTask(this.context)
@@ -64,7 +66,7 @@ class AndroidDeviceActions(
             open(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)), R.string.device_dialer_opened)
         }
         is Action.MessageContact -> withNumber(action.contact) { number -> message(number, action.channel) }
-        is Action.AdjustVolume -> volume(action.change)
+        is Action.AdjustVolume -> sound.step(action)
         is Action.OpenSystemScreen ->
             if (action.guide) {
                 guide(action.screen)
@@ -90,19 +92,27 @@ class AndroidDeviceActions(
         when (action) {
             is Action.SendPhoto -> WhatsAppPhotoTask(context).run(action, ::phoneEntries, done)
             // G-38: the layer's closing sentence ("Bitti.", "Durdum.", why it stopped) is said as the result.
-            is Action.RunPlan -> if (plans?.invoke(action) { done(DeviceResult.Done(it)) } != true) done(DeviceResult.Failed(null))
+            is Action.RunPlan -> if (plans?.invoke(action, done) != true) done(DeviceResult.Failed(null))
             is Action.OpenSystemScreen -> when {
                 action.guide -> done(run(action))
-                action.screen == SystemScreen.TEXT_SIZE -> textSizeForUser(action, done)
+                action.screen == SystemScreen.TEXT_SIZE -> {
+                    val raise = action.raise
+                    if (raise == null || GuideTask.active) textSizeForUser(action, done)
+                    else sliders.textSize(raise, SettingsRoutes.goalStep(RouteGoal.TEXT_SIZE).planner as SliderAdjust, NOTCH, textLine(raise), done, onMissing = { textSizeForUser(action, done) })
+                }
                 // B2: a direction or a level was said: the bar is moved; else the page is shown as before.
                 action.raise != null || action.percent != null ->
                     sliders.brightness(action.percent, action.raise ?: true, done, onMissing = { done(run(action)) })
                 else -> done(run(action))
             }
-            is DailyAction.Silence -> when (val direct = daily.run(action)) {
-                is DeviceResult.Done -> done(direct)
-                is DeviceResult.Failed -> SoundModeTask(context).run(action.on, done)
-            }
+            is DailyAction.Silence -> sound.silence(action)?.let(done) ?: SoundModeTask(context, sound).run(action, done)
+            is DailyAction.CancelAlarm -> clock.cancelAlarm(action, done)
+            DailyAction.CancelTimer -> clock.cancelTimer(done)
+            is DailyAction.ExtendTimer -> clock.extendTimer(action, daily::run, done)
+            is DailyAction.MoveAlarm -> clock.moveAlarm(action, daily::run, done)
+            is DailyAction.ScrollPage -> scroll(action, done)
+            is DailyAction.PressMedia -> if (action.key == tr.yasliasistan.core.decision.MediaKey.PAUSE) sound.pause(done) else done(run(action))
+            is DailyAction.WriteComment -> CommentTask(context, findWay).run(action, done)
             is DailyAction.Play -> PlayTask(context).run(action, done, onMissing = { done(daily.run(action)) })
             is DailyAction.Teach -> lessons.run(action, done)
             is DailyAction.SetSwitch -> switches.run(action, done)
@@ -122,6 +132,24 @@ class AndroidDeviceActions(
                 }
             }
             else -> done(run(action))
+        }
+    }
+
+    /** The page in front moves by most of its height. */
+    private fun scroll(a: DailyAction.ScrollPage, done: (DeviceResult) -> Unit) {
+        val runner = tr.yasliasistan.app.accessibility.ScreenActions.runner ?: return done(DeviceResult.Failed("Önce asistanın erişilebilirlik iznini açmanız gerekiyor."))
+        val move = tr.yasliasistan.core.action.ScreenAction.Scroll(
+            null, if (a.down) tr.yasliasistan.core.action.ScrollDirection.DOWN else tr.yasliasistan.core.action.ScrollDirection.UP, tr.yasliasistan.core.action.ScrollLength.LONG,
+        )
+        val step = tr.yasliasistan.core.action.TaskStep(tr.yasliasistan.core.action.StepPlanner.fixed(move), explore = null, name = "kaydırma", verify = false, approved = true, told = false)
+        runner.runTask(listOf(step)) { outcome ->
+            done(
+                when (outcome) {
+                    is tr.yasliasistan.core.action.TaskOutcome.Completed -> DeviceResult.Done(if (a.down) "Aşağı indim." else "Yukarı çıktım.")
+                    is tr.yasliasistan.core.action.TaskOutcome.Stopped -> DeviceResult.Failed("Durdum.", final = true)
+                    else -> DeviceResult.Failed(if (a.down) "Sayfa daha aşağı inmiyor." else "Sayfa daha yukarı çıkmıyor.", final = true)
+                },
+            )
         }
     }
 
@@ -220,8 +248,7 @@ class AndroidDeviceActions(
                         if (raise == null) {
                             atPage()
                         } else {
-                            val line = if (raise) "Yazıları bir boy büyüttüm." else "Yazıları bir boy küçülttüm."
-                            sliders.move(runner, goal, to = null, by = if (raise) NOTCH else -NOTCH, line = line, done = done, onMissing = atPage)
+                            sliders.move(runner, goal, to = null, by = if (raise) NOTCH else -NOTCH, line = textLine(raise), done = done, onMissing = atPage)
                         }
                     }
                     outcome is TaskOutcome.Stopped || outcome is TaskOutcome.Declined || outcome is TaskOutcome.Refused ||
@@ -233,6 +260,8 @@ class AndroidDeviceActions(
         }, "assistant-route").start()
     }
 
+    private fun textLine(raise: Boolean) = if (raise) "Yazıları bir boy büyüttüm." else "Yazıları bir boy küçülttüm."
+
     private fun message(number: String, channel: MessageChannel): DeviceResult = when (channel) {
         MessageChannel.Sms -> open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)), R.string.device_message_opened)
         is MessageChannel.WhatsApp -> {
@@ -243,26 +272,6 @@ class AndroidDeviceActions(
                 val link = Uri.parse("https://api.whatsapp.com/send?phone=$digits")
                 open(Intent(Intent.ACTION_VIEW, link).setPackage(channel.app.packageName), R.string.device_message_opened)
             }
-        }
-    }
-
-    private fun volume(change: VolumeChange): DeviceResult {
-        val audio = context.getSystemService(AudioManager::class.java) ?: return DeviceResult.Failed(null)
-        val direction = when (change) {
-            VolumeChange.UP -> AudioManager.ADJUST_RAISE
-            VolumeChange.DOWN -> AudioManager.ADJUST_LOWER
-            VolumeChange.SHOW -> AudioManager.ADJUST_SAME
-        }
-        return try {
-            val steps = if (change == VolumeChange.SHOW) 1 else VOLUME_STEPS
-            repeat(steps) {
-                audio.adjustSuggestedStreamVolume(direction, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI)
-            }
-            DeviceResult.Done(context.getString(R.string.device_volume_done))
-        } catch (e: SecurityException) {
-            // Do Not Disturb can forbid ringer changes.
-            SafeLog.event(TAG, "volume change refused", SafeLog.Level.WARN)
-            DeviceResult.Failed(null)
         }
     }
 
@@ -312,9 +321,6 @@ class AndroidDeviceActions(
 
         /** The first step waits for the start sentence by itself (AssistantVoice.sayStep). */
         const val GUIDE_START_DELAY_MS = 600L
-
-        /** Volume keys pressed per "sesi aç / kıs" command; the system panel shows the result. */
-        const val VOLUME_STEPS = 2
 
         /** Smaller than one notch of any text-size bar: the bar then moves exactly one. */
         const val NOTCH = 0.01f

@@ -42,7 +42,8 @@ object EchoCheck {
         val foreign = words.filter { word -> reference.none { sameWord(word, it) } }
         return when {
             foreign.any { it in replyWords } -> Verdict.USER
-            words.size == 1 -> if (foreign.isEmpty()) Verdict.ECHO else Verdict.UNSURE
+            // "Aç" may be the beginning of our own "açayım mı?": alone it must not answer the question.
+            words.size == 1 -> if (foreign.isEmpty() || reference.any { it.startsWith(words[0]) && it.endsWith("yim") && it.length > words[0].length }) Verdict.ECHO else Verdict.UNSURE
             (words.size - foreign.size).toDouble() / words.size > ECHO_SHARE -> Verdict.ECHO
             else -> Verdict.USER
         }
@@ -91,7 +92,7 @@ object EchoCheck {
     }
 
     /** Same word, allowing a different ending the recognizer may produce ("haritalar" / "haritalari"). */
-    internal fun sameWord(a: String, b: String): Boolean {
+    fun sameWord(a: String, b: String): Boolean {
         if (a == b) return true
         val common = a.commonPrefixWith(b).length
         return common >= MIN_STEM && common >= STEM_SHARE * maxOf(a.length, b.length)

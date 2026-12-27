@@ -3,7 +3,6 @@ package tr.yasliasistan.app.device
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -75,12 +74,12 @@ internal class SwitchTask(private val context: Context) {
                 SafeLog.event(TAG, "switch ${s.toggle} page=$page $outcome")
                 when {
                     outcome is TaskOutcome.Completed && SwitchRecipes.reached(s.toggle, s.on, page, outcome.screen) ->
-                        done(DeviceResult.Done(DailyTexts.switched(s, already = outcome.stepsDone == 0)))
-                    outcome is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum."))
+                        done(DeviceResult.Done(DailyTexts.switched(s, already = outcome.stepsDone == 0), back = true))
+                    outcome is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
                     // Tapped, but the phone asks something first (a "Kapat" dialog, a permission text).
                     outcome is TaskOutcome.Completed || outcome.stepsDone > 0 ->
                         done(DeviceResult.Failed("${cap(DailyTexts.plain(s.toggle))} düğmesine dokundum. Ekranda bir soru varsa onu siz yanıtlayın."))
-                    outcome is TaskOutcome.Refused || outcome is TaskOutcome.Declined -> done(DeviceResult.Failed(outcome.message))
+                    outcome is TaskOutcome.Refused || outcome is TaskOutcome.Declined -> done(DeviceResult.Failed(outcome.message, final = true))
                     else -> tryPage(s, pages.drop(1), runner, done)
                 }
             }
@@ -98,25 +97,34 @@ internal class SwitchTask(private val context: Context) {
  * Ringer mode through the phone's own sound page, for phones that do not let an app leave or enter
  * full silence (B2, seen on the A15): the "Ses / Titreşim / Sessiz" choice is tapped by name.
  */
-internal class SoundModeTask(private val context: Context) {
+internal class SoundModeTask(private val context: Context, private val sound: SoundControl) {
     private val main = Handler(Looper.getMainLooper())
 
-    fun run(silent: Boolean, done: (DeviceResult) -> Unit) {
-        val failed = DeviceResult.Failed(if (silent) "Telefonu sessize alamadım. Ses ayarları açık." else "Telefonun sesini açamadım. Ses ayarları açık.")
+    fun run(s: DailyAction.Silence, done: (DeviceResult) -> Unit) {
+        val failed = DeviceResult.Failed(
+            when {
+                s.vibrate -> "Telefonu titreşime alamadım. Ses ayarları açık."
+                s.on -> "Telefonu sessize alamadım. Ses ayarları açık."
+                else -> "Telefonun sesini açamadım. Ses ayarları açık."
+            },
+        )
         val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
         if (!context.openSettingsPage(SettingsPage.SOUND)) return done(failed)
-        val names = if (silent) listOf("Sessiz", "Sessize al", "Silent", "Mute") else listOf("Ses", "Sesli", "Zil sesi açık", "Sound", "Ring")
+        val names = when {
+            s.vibrate -> listOf("Titreşim", "Titreşim modu", "Titreşime al", "Vibrate")
+            s.on -> listOf("Sessiz", "Sessize al", "Silent", "Mute")
+            else -> listOf("Ses", "Sesli", "Zil sesi açık", "Sound", "Ring")
+        }
         val steps = listOf(
             TaskStep(StepPlanner.fixed(ScreenAction.Wait(900)), explore = null),
             TaskStep(LabelTap(names), explore = null, verify = false, told = false),
             TaskStep(StepPlanner.fixed(ScreenAction.Wait(500)), explore = null),
         )
-        val audio = context.getSystemService(AudioManager::class.java)
         main.postDelayed({
             runner.runTask(steps) { outcome ->
                 SafeLog.event("SoundModeTask", "sound mode $outcome")
-                val reached = if (silent) audio.ringerMode != AudioManager.RINGER_MODE_NORMAL else audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
-                done(if (reached) DeviceResult.Done(if (silent) "Telefon sessizde." else "Telefon artık sesli çalacak.") else failed)
+                val reached = sound.reached(s)
+                done(if (reached) DeviceResult.Done(DailyTexts.silenced(s, already = false), back = true) else failed)
             }
         }, 350)
     }
@@ -139,6 +147,26 @@ internal class SliderTask(private val context: Context) {
         main.postDelayed({ move(runner, slider, percent?.div(100f), if (raise) STEP else -STEP, line, done, onMissing) }, START_MS)
     }
 
+    /** The display page has an address of its own on every phone; from there one known name leads to the text-size bar. No internet. */
+    fun textSize(raise: Boolean, slider: SliderAdjust, notch: Float, line: String, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        val row = GuideRecipes.settings(tr.yasliasistan.core.decision.SystemScreen.TEXT_SIZE).map { it.planner }.filterIsInstance<tr.yasliasistan.core.guide.LabelTap>().lastOrNull()
+        if (row == null || !context.openSettingsPage(SettingsPage.DISPLAY)) return onMissing()
+        val steps = listOf(
+            TaskStep(StepPlanner.fixed(ScreenAction.Wait(OPEN_WAIT_MS)), explore = null),
+            TaskStep(row, inPackage = GuideRecipes.SETTINGS_PACKAGE, explore = ScrollDirection.DOWN, told = false),
+        )
+        main.postDelayed({
+            runner.runTask(steps) { outcome ->
+                when (outcome) {
+                    is TaskOutcome.Completed -> move(runner, slider, to = null, by = if (raise) notch else -notch, line = line, done = done, onMissing = onMissing)
+                    is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
+                    else -> onMissing()
+                }
+            }
+        }, START_MS)
+    }
+
     /** The bar is on the screen already (the text-size page). */
     fun move(runner: ScreenActionRunner, slider: SliderAdjust, to: Float?, by: Float, line: String, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
         val steps = listOf(
@@ -148,8 +176,8 @@ internal class SliderTask(private val context: Context) {
         runner.runTask(steps) { outcome ->
             SafeLog.event("SliderTask", "slider $outcome")
             when (outcome) {
-                is TaskOutcome.Completed -> done(DeviceResult.Done(line))
-                is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum."))
+                is TaskOutcome.Completed -> done(DeviceResult.Done(line, back = true))
+                is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
                 else -> onMissing()
             }
         }

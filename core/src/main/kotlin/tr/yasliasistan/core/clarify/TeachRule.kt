@@ -62,7 +62,7 @@ class TeachRule(
         is Decision.Choose -> d.options.firstOrNull()?.let { teach(DailyAction.Teach(it)) } ?: Decision.Say(DailyTexts.cannotTeach())
         // The answer would only fill in a detail a lesson does not need.
         is Decision.Ask -> teach(DailyAction.Teach(goal = job.raw))
-        is Decision.Say, Decision.CannotDo -> d
+        is Decision.Say, is Decision.Means, Decision.CannotDo -> d
     }
 
     /** "Alarm kurmayı öğret" without a time: the lesson uses an example instead of asking. */

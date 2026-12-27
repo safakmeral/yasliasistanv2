@@ -22,7 +22,7 @@ internal class Explainer(private val phrases: ExplainPhrases, private val risk: 
             is Decision.Ask -> if (d.candidates > 1) phrases.askedSeveral() else phrases.askedMissing()
             is Decision.Choose -> phrases.askedSeveral()
             is Decision.Say -> d.text
-            Decision.CannotDo -> phrases.cannotDo()
+            Decision.CannotDo, is Decision.Means -> phrases.cannotDo()
         }
     }
 
@@ -32,7 +32,7 @@ internal class Explainer(private val phrases: ExplainPhrases, private val risk: 
             is Decision.Act -> listOfNotNull(basis(turn.reason, d), riskNote(d.action)).joinToString(" ")
             is Decision.Ask, is Decision.Choose -> phrases.askDetail()
             is Decision.Say -> phrases.noMoreDetail()
-            Decision.CannotDo -> phrases.cannotDoDetail()
+            Decision.CannotDo, is Decision.Means -> phrases.cannotDoDetail()
         }
     }
 

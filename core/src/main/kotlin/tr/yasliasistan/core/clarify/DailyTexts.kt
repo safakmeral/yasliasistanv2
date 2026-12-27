@@ -1,11 +1,17 @@
 package tr.yasliasistan.core.clarify
 
+import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.MediaKey
 import tr.yasliasistan.core.decision.PhoneMove
 import tr.yasliasistan.core.decision.PhoneToggle
 import tr.yasliasistan.core.decision.SearchPlace
+import tr.yasliasistan.core.decision.SoundTarget
+import tr.yasliasistan.core.decision.SystemScreen
+import tr.yasliasistan.core.decision.VolumeChange
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 /**
  * Turkish sentences of the everyday jobs (B2; NFG-05: short, one question). They live here and not
@@ -81,12 +87,49 @@ object DailyTexts {
 
     fun notUnderstoodTime() = "Saati anlayamadım. \"Yarın sabah yedide alarm kur\" gibi söyleyebilirsiniz."
     fun showAlarms() = "Alarmlarınızı açıyorum."
-    fun cancelAlarm() = "Alarmlarınızı açıyorum. Kapatmak istediğiniz alarmın yanındaki düğmeye dokunun."
-    fun shifted(a: DailyAction.SetAlarm) =
-        "Yeni alarmı ${time(a.hour, a.minute)} için kuruyorum. Eski alarm da duruyor; isterseniz Saat uygulamasından kapatın."
+    fun cancelAlarm(a: DailyAction.CancelAlarm) = when {
+        a.all -> "Bütün alarmları kapatıyorum."
+        a.hour == null -> "Alarmı kapatıyorum."
+        else -> "${cap(time(a.hour, a.minute))} alarmını kapatıyorum."
+    }
 
-    fun timer(seconds: Int) = "${cap(length(seconds))} sayıyorum."
-    fun confirmTimer(seconds: Int) = "${cap(length(seconds))} için zamanlayıcı kurayım mı?"
+    fun confirmCancelAlarm(a: DailyAction.CancelAlarm) = cancelAlarm(a).removeSuffix("kapatıyorum.") + "kapatayım mı?"
+    fun alarmOff(a: DailyAction.CancelAlarm, already: Boolean): String = when {
+        a.all -> if (already) "Açık alarmınız yok." else "Bütün alarmları kapattım."
+        a.hour == null -> "Alarmı kapattım."
+        already -> "${cap(time(a.hour, a.minute))} alarmı zaten kapalı."
+        else -> "${cap(time(a.hour, a.minute))} alarmını kapattım."
+    }
+
+    fun noSuchAlarm(a: DailyAction.CancelAlarm) = "${cap(time(a.hour ?: 0, a.minute))} için kurulu bir alarm bulamadım."
+    fun whichAlarm() = "Alarmlarınız ekranda. Hangi saattekini kapatayım?"
+    fun cancelTimer() = "Zamanlayıcıyı kapatıyorum."
+    fun confirmCancelTimer() = "Zamanlayıcıyı kapatayım mı?"
+    fun moving(m: DailyAction.MoveAlarm) = "Alarmı ${time(m.to.hour, m.to.minute)} için değiştiriyorum."
+    fun confirmMoving(m: DailyAction.MoveAlarm) = "Alarmı ${time(m.to.hour, m.to.minute)} için değiştireyim mi?"
+    fun moved(m: DailyAction.MoveAlarm, oldIsOff: Boolean) =
+        "Alarm artık ${time(m.to.hour, m.to.minute)} için kurulu." + if (oldIsOff) "" else " Eski alarmı kapatamadım, o da çalabilir."
+
+    fun extending(e: DailyAction.ExtendTimer) = "Süreyi ${length(kotlin.math.abs(e.by))} ${if (e.by > 0) "uzatıyorum" else "kısaltıyorum"}."
+    fun confirmExtending(e: DailyAction.ExtendTimer) = "Süreyi ${length(kotlin.math.abs(e.by))} ${if (e.by > 0) "uzatayım mı" else "kısaltayım mı"}?"
+    fun extended(e: DailyAction.ExtendTimer, left: Int) =
+        "${cap(length(kotlin.math.abs(e.by)))} ${if (e.by > 0) "ekledim" else "kısalttım"}. ${cap(length(if (left >= 120) (left + 30) / 60 * 60 else left))} kaldı."
+
+    fun askComment() = "Yoruma ne yazayım?"
+    fun commenting() = "Yorumu yazıyorum."
+    fun confirmComment(c: DailyAction.WriteComment) = "Şu yorumu yazıp göndereyim mi: \"${c.text}\"?"
+    fun commented() = "Yorumunuzu gönderdim."
+    fun commentsClosed() = "Burada yorumlar kapalı, yazamıyorum."
+    fun noCommentBox() = "Yorum kutusunu bulamadım. Önce yorum yazmak istediğiniz videoyu açın. Hesabınız açık değilse de yorum yazılamıyor."
+    fun whichVideo() = "Hangi videoya yazacağımı bilemedim. Önce videoyu açın, sonra yorumunuzu söyleyin."
+    fun commentLeft() = "Yorumunuz yazılı duruyor ama gönder düğmesinden emin olamadım. Yazının sağındaki düğmeye siz dokunun."
+
+    fun scrolling(s: DailyAction.ScrollPage) = if (s.down) "Aşağı iniyorum." else "Yukarı çıkıyorum."
+    fun confirmScrolling(s: DailyAction.ScrollPage) = if (s.down) "Sayfayı aşağı kaydırayım mı?" else "Sayfayı yukarı kaydırayım mı?"
+
+    fun timer(t: DailyAction.StartTimer) = if (t.label == null) "${cap(length(t.seconds))} sayıyorum." else "${cap(length(t.seconds))} sonra hatırlatacağım: ${t.label}."
+    fun confirmTimer(t: DailyAction.StartTimer) = "${cap(length(t.seconds))} için zamanlayıcı kurayım mı?"
+    fun timerDone(t: DailyAction.StartTimer) = if (t.label == null) "${cap(length(t.seconds))} başladı." else "${cap(length(t.seconds))} sonra çalacak."
     fun askTimer() = "Kaç dakika sayayım?"
 
     // --- Information -----------------------------------------------------------------------------
@@ -102,8 +145,12 @@ object DailyTexts {
         else -> "Şarj yüzde $percent."
     }
 
-    fun abilities() = "Saati söyler, alarm kurar, feneri açarım. Birini arar, mesaj yazarım. " +
-        "“Feneri aç” ya da “Yazıları büyüt” deyin. Kendiniz öğrenmek isterseniz “öğret” deyin."
+    fun abilities() = "Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açarım. " +
+        "Sesi, ekranı, yazıları ve internet ayarlarını değiştiririm. Bilmediğim bir işi de söyleyin, yolunu bulmaya çalışırım. Hangisini yapayım?"
+
+    fun getWell() = "Geçmiş olsun. İsterseniz bir yakınınızı ya da doktorunuzu arayayım. Kimi arayacağımı söylemeniz yeter."
+
+    fun whoAmI() = "Adım Levi. Telefonda size yardım ederim. Bana “Liva” diye seslenin."
 
     fun batteryUnknown() = "Şarj durumunu şu an okuyamadım."
 
@@ -111,10 +158,75 @@ object DailyTexts {
 
     fun torch(on: Boolean) = if (on) "Feneri yakıyorum." else "Feneri söndürüyorum."
     fun confirmTorch(on: Boolean) = if (on) "Feneri yakayım mı?" else "Feneri söndüreyim mi?"
-    fun silence(on: Boolean) = if (on) "Telefonu sessize alıyorum." else "Telefonun sesini geri açıyorum."
-    fun confirmSilence(on: Boolean) = if (on) "Telefonu sessize alayım mı?" else "Telefonu sessizden çıkarayım mı?"
-    fun volume(percent: Int) = if (percent == 100) "Sesi sonuna kadar açıyorum." else "Sesi yüzde $percent yapıyorum."
-    fun confirmVolume(percent: Int) = "Sesi yüzde $percent yapayım mı?"
+    fun silence(s: DailyAction.Silence) = when {
+        s.on && s.vibrate -> "Telefonu titreşime alıyorum."
+        s.on -> "Telefonu sessize alıyorum."
+        else -> "Telefonun zil sesini açıyorum."
+    }
+
+    fun confirmSilence(s: DailyAction.Silence) = when {
+        s.on && s.vibrate -> "Telefonu titreşime alayım mı?"
+        s.on -> "Telefonu sessize alayım mı?"
+        else -> "Telefonun zil sesini açayım mı?"
+    }
+
+    /** What was really reached, read back from the phone after the change. */
+    fun silenced(s: DailyAction.Silence, already: Boolean): String = when {
+        s.on && s.vibrate -> if (already) "Telefon zaten titreşimde." else "Telefon titreşimde."
+        s.on -> if (already) "Telefon zaten sessizde." else "Telefon sessizde."
+        already -> "Telefonun zil sesi zaten açık."
+        else -> "Telefonun zil sesi açık." + if (s.guessed) " Müzik ya da videoyu yükseltmek için “medya sesini aç” deyin." else ""
+    }
+
+    /** Object form: "Zil sesini". */
+    fun soundObject(t: SoundTarget) = when (t) {
+        SoundTarget.MEDIA -> "Medya sesini"
+        SoundTarget.RING -> "Zil sesini"
+        SoundTarget.ALARM -> "Alarm sesini"
+        SoundTarget.CALL -> "Görüşme sesini"
+        SoundTarget.ASSISTANT -> "Kendi sesimi"
+    }
+
+    private fun soundName(t: SoundTarget) = when (t) {
+        SoundTarget.MEDIA -> "Medya sesi"
+        SoundTarget.RING -> "Zil sesi"
+        SoundTarget.ALARM -> "Alarm sesi"
+        SoundTarget.CALL -> "Görüşme sesi"
+        SoundTarget.ASSISTANT -> "Benim sesim"
+    }
+
+    fun soundStep(a: Action.AdjustVolume) = when (a.change) {
+        VolumeChange.UP -> soundObject(a.target) + " yükseltiyorum."
+        VolumeChange.DOWN -> soundObject(a.target) + " kısıyorum."
+        VolumeChange.SHOW -> "Ses ayarını gösteriyorum."
+    }
+
+    fun confirmSoundStep(a: Action.AdjustVolume) = when (a.change) {
+        VolumeChange.UP -> soundObject(a.target) + " yükselteyim mi?"
+        VolumeChange.DOWN -> soundObject(a.target) + " kısayım mı?"
+        VolumeChange.SHOW -> "Ses ayarını göstereyim mi?"
+    }
+
+    fun volume(percent: Int, target: SoundTarget) = when (percent) {
+        100 -> soundObject(target) + " sonuna kadar açıyorum."
+        0 -> soundObject(target) + " kapatıyorum."
+        else -> soundObject(target) + " yüzde $percent yapıyorum."
+    }
+
+    fun confirmVolume(percent: Int, target: SoundTarget) = when (percent) {
+        0 -> soundObject(target) + " kapatayım mı?"
+        else -> soundObject(target) + " yüzde $percent yapayım mı?"
+    }
+
+    /** Said from the levels read before and after, never from the wish: nothing changed is told as it is. */
+    fun soundReached(target: SoundTarget, before: Int, after: Int, max: Int, wantedUp: Boolean?): String = when {
+        after == 0 -> soundName(target) + if (before == 0) " zaten kapalı." else " kapandı."
+        before == after && wantedUp == true && after >= max -> soundName(target) + " zaten en yüksekte."
+        before == after && wantedUp == false -> soundName(target) + " daha fazla kısılmıyor."
+        before == after && wantedUp == true -> soundObject(target) + " yükseltemedim. Telefonun yanındaki ses tuşunu deneyin."
+        after >= max -> soundName(target) + " en yüksekte."
+        else -> soundName(target) + " yüzde ${(after * 100f / max).roundToInt()}."
+    }
 
     /** Accusative form for sentences: "Wi-Fi'yi açıyorum". */
     fun toggleObject(t: PhoneToggle) = when (t) {
@@ -171,6 +283,16 @@ object DailyTexts {
         PhoneMove.SCREENSHOT -> "Ekran görüntüsü alayım mı?"
     }
 
+    fun screenStep(s: SystemScreen, up: Boolean) = when (s) {
+        SystemScreen.TEXT_SIZE -> if (up) "Yazıları büyütüyorum." else "Yazıları küçültüyorum."
+        SystemScreen.BRIGHTNESS -> if (up) "Ekranı parlaklaştırıyorum." else "Ekranı kısıyorum."
+    }
+
+    fun confirmScreenStep(s: SystemScreen, up: Boolean) = when (s) {
+        SystemScreen.TEXT_SIZE -> if (up) "Yazıları büyüteyim mi?" else "Yazıları küçülteyim mi?"
+        SystemScreen.BRIGHTNESS -> if (up) "Ekranı parlaklaştırayım mı?" else "Ekranı kısayım mı?"
+    }
+
     fun camera(video: Boolean) = if (video) "Kamerayı video için açıyorum." else "Kamerayı açıyorum."
     fun confirmCamera() = "Kamerayı açayım mı?"
     fun photos(latest: Boolean) = if (latest) "Son fotoğrafınızı açıyorum." else "Fotoğraflarınızı açıyorum."
@@ -207,6 +329,27 @@ object DailyTexts {
         SearchPlace.MAP -> "Haritada arıyorum: ${s.query}."
         SearchPlace.ROUTE -> "Yol tarifini açıyorum: ${s.query}."
         SearchPlace.YOUTUBE -> "YouTube'da arıyorum: ${s.query}."
+    }
+
+    fun media(k: MediaKey) = when (k) {
+        MediaKey.PAUSE -> "Durduruyorum."
+        MediaKey.PLAY -> "Devam ettiriyorum."
+        MediaKey.NEXT -> "Sıradakine geçiyorum."
+        MediaKey.PREVIOUS -> "Öncekine dönüyorum."
+    }
+
+    fun confirmMedia(k: MediaKey) = when (k) {
+        MediaKey.PAUSE -> "Çalanı durdurayım mı?"
+        MediaKey.PLAY -> "Devam ettireyim mi?"
+        MediaKey.NEXT -> "Sıradakine geçeyim mi?"
+        MediaKey.PREVIOUS -> "Öncekine döneyim mi?"
+    }
+
+    fun mediaDone(k: MediaKey) = when (k) {
+        MediaKey.PAUSE -> "Durdurdum."
+        MediaKey.PLAY -> "Devam ediyor."
+        MediaKey.NEXT -> "Sıradakine geçtim."
+        MediaKey.PREVIOUS -> "Öncekine döndüm."
     }
 
     fun play(p: DailyAction.Play) = "YouTube'da açıyorum: ${p.query}."

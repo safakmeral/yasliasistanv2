@@ -13,6 +13,7 @@ import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.Rule
+import tr.yasliasistan.core.decision.SoundTarget
 import tr.yasliasistan.core.decision.rules.OpenAppRule
 import java.time.LocalDateTime
 
@@ -25,6 +26,7 @@ class DailyRuleTest {
 
     /** A Friday, 14:20. */
     private var now = LocalDateTime.of(2026, 12, 25, 14, 20)
+    private var sound: PhoneFacts.Sound? = null
     private var battery: PhoneFacts.Battery? = PhoneFacts.Battery(64, false)
     private var apps = listOf(
         Apps.settings, Apps.whatsapp, InstalledApp("Kamera", "cam", "C"), InstalledApp("Galeri", "gal", "G"), InstalledApp("Saat", "clk", "K"),
@@ -34,6 +36,7 @@ class DailyRuleTest {
     private val facts = object : PhoneFacts {
         override fun now() = this@DailyRuleTest.now
         override fun battery() = this@DailyRuleTest.battery
+        override fun sound() = this@DailyRuleTest.sound
     }
     private val access = FakeAccess(true, ContactBook.of(People.all))
     private val rules: List<Rule> = listOf(
@@ -49,17 +52,19 @@ class DailyRuleTest {
         is Decision.Say -> "SAY " + d.text
         is Decision.Ask -> "ASK " + d.text
         is Decision.Choose -> "CHOOSE"
-        Decision.CannotDo -> "CANNOT"
+        Decision.CannotDo, is Decision.Means -> "CANNOT"
         is Decision.Act -> (if (d.certain) "" else "?") + action(d.action)
     }
 
     private fun action(a: Action): String = when (a) {
         is DailyAction.SetAlarm -> "ALARM %02d:%02d".format(a.hour, a.minute) + (if (a.weekdays.isEmpty()) "" else " " + a.weekdays.sorted().joinToString("")) + (a.label?.let { " [$it]" } ?: "")
         DailyAction.ShowAlarms -> "ALARMS"
-        is DailyAction.StartTimer -> "TIMER ${a.seconds}"
+        is DailyAction.StartTimer -> "TIMER ${a.seconds}" + (a.label?.let { " [$it]" } ?: "")
+        is DailyAction.CancelAlarm -> if (a.all) "OFF ALL" else if (a.hour == null) "OFF" else "OFF %02d:%02d".format(a.hour, a.minute)
+        DailyAction.CancelTimer -> "TIMER OFF"
         is DailyAction.Torch -> "TORCH ${a.on}"
-        is DailyAction.Silence -> "SILENT ${a.on}"
-        is DailyAction.SetVolumeLevel -> "VOLUME ${a.percent}"
+        is DailyAction.Silence -> if (a.vibrate) "VIBRATE" else "SILENT ${a.on}"
+        is DailyAction.SetVolumeLevel -> "VOLUME ${a.percent}" + if (a.target == SoundTarget.MEDIA) "" else " ${a.target}"
         is DailyAction.SetSwitch -> "${a.toggle} ${a.on}"
         is DailyAction.CallNumber -> "CALL ${a.number}"
         is DailyAction.AddContact -> "CONTACT ${a.name}/${a.number}"
@@ -76,7 +81,7 @@ class DailyRuleTest {
         is Action.CallContact -> "CALL_PERSON ${a.contact.id}"
         is Action.MessageContact -> "MESSAGE ${a.contact.id} ${if (a.channel is MessageChannel.Sms) "SMS" else "WA"} ${a.text}"
         is Action.OpenSystemScreen -> "${a.screen} ${a.raise} ${a.percent}"
-        is Action.AdjustVolume -> "STEP ${a.change}"
+        is Action.AdjustVolume -> "STEP ${a.change}" + if (a.target == SoundTarget.MEDIA) "" else " ${a.target}"
         else -> a::class.simpleName!!
     }
 
@@ -136,8 +141,11 @@ class DailyRuleTest {
 
     @Test
     fun remindersAndTimers() = all(
-        check("ALARM 14:40", "yirmi dakika sonra alarm kur", "20 dakika sonra beni uyar", "20 dakika sonra hatırlat"),
-        check("ALARM 14:40 [ocağı kapatmayı]", "20 dakika sonra ocağı kapatmayı hatırlat", "bana yirmi dakika sonra ocağı kapatmayı hatırlatır mısın"),
+        // Counted to the second: an alarm would ring at the next full minute ("2 dakika sonra" came after 3).
+        check("TIMER 1200", "yirmi dakika sonra alarm kur", "20 dakika sonra beni uyar", "20 dakika sonra hatırlat"),
+        check("TIMER 120 [ilacımı]", "2 dakika sonra ilacımı hatırlat", "iki dakika sonra ilacımı hatırlat", "bana 2 dk sonra ilacımı hatırlatır mısın"),
+        check("ALARM 16:20 [ilacımı]", "2 saat sonra ilacımı hatırlat"),
+        check("TIMER 1200 [ocağı kapatmayı]", "20 dakika sonra ocağı kapatmayı hatırlat", "bana yirmi dakika sonra ocağı kapatmayı hatırlatır mısın"),
         check("ALARM 20:00 [ilacımı]", "akşam sekizde ilacımı hatırlat", "akşam 8'de ilacımı hatırlat lütfen"),
         check("TIMER 600", "on dakikalık zamanlayıcı kur", "10 dakika zamanlayıcı", "10 dakikalık sayaç başlat", "10 dakika geri sayım yap", "zamanlayıcıyı on dakikaya kur", "on dakika geri say", "bana 10 dakikalık zamanlayıcı kurar mısın", "zamanlayıcı kur on dakika"),
         check("TIMER 5400", "bir buçuk saatlik zamanlayıcı kur"),
@@ -149,8 +157,7 @@ class DailyRuleTest {
     @Test
     fun alarmList() = group(
         "ALARMS",
-        "alarmlarımı göster", "alarmları göster", "kurulu alarmlar neler", "alarm var mı", "hangi alarmlar kurulu", "alarmı kapat", "alarmı iptal et",
-        "alarmlarımı sil", "sabah yedi alarmını kapat", "alarmlarıma bak",
+        "alarmlarımı göster", "alarmları göster", "kurulu alarmlar neler", "alarm var mı", "hangi alarmlar kurulu", "alarmlarıma bak", "alarmlarım", "alarmları göster lütfen",
     )
 
     // --- Information -----------------------------------------------------------------------------
@@ -256,7 +263,7 @@ class DailyRuleTest {
     fun silentMode() {
         group(
             "SILENT true",
-            "telefonu sessize al", "sessize al", "sessiz moda geç", "telefonu sustur", "sesi kapat", "telefonu sessiz yap", "titreşime al", "sessiz modu aç", "telefon çalmasın",
+            "telefonu sessize al", "sessize al", "sessiz moda geç", "telefonu sustur", "sesi kapat", "telefonu sessiz yap", "sessiz modu aç", "telefon çalmasın",
         )
         all(check("SILENT false", "sessizden çıkar", "sessiz modu kapat", "telefonu sessizden çıkar", "sessiz moddan çık"), check("?SILENT false", "telefon sessizde kalmış"))
     }
@@ -272,6 +279,66 @@ class DailyRuleTest {
         check("BRIGHTNESS true null", "ekran çok karanlık", "parlaklığı artır"),
         check("TEXT_SIZE true null", "yazıları büyüt", "yazılar çok küçük"),
     )
+
+    // --- 26.12.2026: what the user's own trial brought up ------------------------------------------
+
+    private fun ringing(ringer: PhoneFacts.Ringer, playing: Boolean = false, call: Boolean = false) { sound = PhoneFacts.Sound(ringer, playing, call) }
+
+    @Test
+    fun alarmIsTurnedOffByItsHour() {
+        all(
+            check("OFF 20:00", "akşam 8 e kurduğun alarmı kapat", "akşam 8'e kurduğun alarmı kapat", "akşam sekize kurduğun alarmı kapat", "akşam sekiz alarmını iptal et", "saat akşam 8 deki alarmı kapatır mısın", "20:00 alarmını kapat", "akşam 8 alarmını sil", "akşam sekizde çalacak alarmı iptal et", "akşam 8'e kurulu alarmı kaldır"),
+            check("OFF 07:00", "sabah yedi alarmını kapat", "yarın sabah 7 alarmını iptal et"),
+            check("OFF", "alarmı kapat", "alarmı iptal et", "alarmı kapatır mısın"),
+            check("?OFF ALL", "bütün alarmları kapat", "alarmlarımı sil", "alarmların hepsini kapat", "tüm alarmları iptal et"),
+            check("TIMER OFF", "zamanlayıcıyı kapat", "zamanlayıcıyı iptal et", "sayacı durdur"),
+            // A number that is no hour: the next guess of the recognizer is tried instead.
+            check("-", "akşam 800'e kurduğun alarmı kapat"),
+        )
+        val ask = decide("sekizdeki alarmı kapat") as Decision.Ask
+        assertEquals("OFF 20:00", code(ask.pending.answer(Command("akşam"))))
+    }
+
+    @Test
+    fun alarmSaidInManyWaysNeverReachesTheCloud() = all(
+        check("ALARM 20:00", "akşam 8 e alarm kur", "akşam 8'e alarm kur", "akşam sekize alarm kur", "alarm kur akşam 8 e", "akşam 8 için alarm kurar mısın", "bana akşam sekize bir alarm kuruver", "bugün akşam 8 e alarm kur",
+            "akşam sekize alarm kurmanı istiyorum", "saat akşam 8 e alarm ayarla", "akşam 8 de çalacak alarm kur", "akşam 8 e alarım kur", "20 00 a alarm kur"),
+        check("?ALARM 20:00", "akşam sekize dizi için alarm kur bizim diziyi kaçırmayayım"),
+    )
+
+    @Test
+    fun theSameWordsMeanTheSoundThatMatters() {
+        val open = arrayOf("sesi aç", "sesini aç", "sesi açar mısın", "ses aç")
+        ringing(PhoneFacts.Ringer.SILENT)
+        all(check("SILENT false", *open, "telefonun sesini aç", "telefonun sesini yükselt", "zil sesini aç", "sesli moda al", "telefonu sesliye al", "sessizden çıkar", "telefon neden çalmıyor"),
+            check("STEP UP", "sesi yükselt", "sesi arttır", "sesi artır", "medya sesini aç", "müziğin sesini aç", "videonun sesini yükselt"),
+            check("STEP DOWN", "sesi kıs", "müziği kıs"),
+            check("VIBRATE", "telefonu titreşime al", "titreşime al", "titreşim moduna geç", "sessizden titreşime al"))
+        assertTrue(((decide("sesi aç") as Decision.Act).action as DailyAction.Silence).guessed)
+        ringing(PhoneFacts.Ringer.SILENT, playing = true)
+        all(check("STEP UP", *open, "sesi yükselt", "biraz daha aç sesi"), check("STEP DOWN", "sesi kıs", "sesi biraz kıs", "sesi azalt"), check("VOLUME 0", "sesi kapat", "sesi kes"),
+            check("SILENT false", "zil sesini aç"), check("SILENT true", "sessize al", "telefonu sessize al"))
+        ringing(PhoneFacts.Ringer.NORMAL)
+        all(check("STEP UP", *open, "sesi yükselt"), check("STEP UP RING", "telefonun sesini aç", "zil sesini yükselt", "telefonun çaldığını duymuyorum", "zili duyamıyorum"),
+            check("STEP DOWN RING", "telefonun sesini kıs", "zil sesini kıs"), check("STEP UP ALARM", "alarm sesini yükselt"), check("SILENT true", "sesi kapat"),
+            check("STEP UP ASSISTANT", "seni duyamıyorum", "sizi duyamıyorum", "senin sesini aç"), check("VOLUME 50 RING", "zil sesini yüzde elli yap"), check("VOLUME 100", "medya sesini sonuna kadar aç"))
+        ringing(PhoneFacts.Ringer.NORMAL, call = true)
+        all(check("STEP UP CALL", "sesi aç", "sesi yükselt", "karşı tarafı duyamıyorum"), check("STEP DOWN CALL", "sesi kıs"))
+    }
+
+    @Test
+    fun aSingerIsPlayedWithoutTheCloud() {
+        all(
+            check("PLAY Müslüm Gürses", "müslüm gürses", "müslüm gürses aç", "Müslüm Gürses'i aç", "müslüm kürses aç", "müslüm gürses açar mısın", "bana müslüm gürses aç", "müslüm gürsesi aç"),
+            check("PLAY Neşet Ertaş", "neşet ertaş", "neşet ertaş türküsü aç".replace(" türküsü", "")),
+            check("PLAY Tarkan", "tarkan aç").map { it }.filterNot { "?PLAY Tarkan" in it },
+            check("?PLAY kurtlar vadisi", "kurtlar vadisi aç"),
+            check("OPEN YouTube", "youtube aç", "yutubu aç"),
+            check("OPEN Kamera", "kamera aç").filterNot { "CAMERA" in it },
+        )
+        for (s in listOf("yazılım bilgilerini aç", "engelli numaraları aç", "ekran koruyucuyu aç", "pil tasarrufunu aç", "yeni sekme aç", "müslüm", "gürses", "nilüfer", "sıla"))
+            assertFalse("$s -> ${code(decide(s))}", "PLAY" in code(decide(s)))
+    }
 
     // --- Moves, camera, photos -------------------------------------------------------------------
 
@@ -378,6 +445,7 @@ class DailyRuleTest {
             "ambulans geçti sokaktan", "itfaiye müzesi nerede", "yüz on iki lira tuttu", "112 lira ödedim", "hava attı bana", "havalı çocuk", "Havva hanım nasıl",
             "Mehmet nerede", "gözlüğüm nerede", "ayarlara nasıl giderim", "interneti kim buldu", "internet faturası ne kadar", "google nedir", "youtube nedir",
             "yolu kapatmışlar", "yol çok uzundu", "kaç yaşındasın", "nasılsın", "teşekkür ederim", "iyi geceler", "gece uyuyamadım", "karanlık bir geceydi",
+            "sesin çok güzel", "komşunun sesi çok geliyor", "müzik öğretmeni aradı",
             "beş dakika bekle", "yirmi dakika bekledim", "yedi buçukta geldi", "sayıları say", "geri sayım başladı mı televizyonda",
         )
         assertTrue(said.size >= 60)

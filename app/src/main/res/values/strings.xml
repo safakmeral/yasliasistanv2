@@ -1,7 +1,7 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!-- All user-facing text is Turkish and lives here. -->
 <resources>
-    <string name="app_name">Telefon Asistanı</string>
+    <string name="app_name">Levi</string>
 
     <!-- Home: accessibility status (G-05) -->
 
@@ -19,7 +19,7 @@
 
     <!-- After consent: guidance while the user is in Settings (TK-15) -->
     <string name="a11y_waiting_title">Son bir adım</string>
-    <string name="a11y_waiting_steps">Açılan ekranda \"Telefon Asistanı\" yazısına dokunun. Sonra düğmeyi açın ve \"İzin ver\" deyin.</string>
+    <string name="a11y_waiting_steps">Açılan ekranda \"Levi\" yazısına dokunun. Sonra düğmeyi açın ve \"İzin ver\" deyin.</string>
     <string name="a11y_restricted_title">Düğme gri ve açılmıyorsa</string>
     <string name="a11y_restricted_steps">Aşağıdaki düğmeye basın. Sağ üstteki üç noktaya dokunun. \"Kısıtlı ayarlara izin ver\" seçin. Sonra buraya dönüp tekrar deneyin.</string>
     <string name="a11y_open_settings_again">Ayarları yeniden aç</string>
@@ -69,7 +69,7 @@
     <string name="decision_choose_app">Hangisini açayım: %1$s?</string>
     <string name="decision_or">ya da</string>
     <string name="decision_too_many">Birden çok uygulama buldum. Adını tam söyler misiniz?</string>
-    <string name="decision_cannot_do">Bunu henüz yapamıyorum.</string>
+    <string name="decision_cannot_do">Bunu tam anlayamadım. Başka türlü söyler misiniz?</string>
     <string name="decision_bank_blocked">%1$s bir banka ya da ödeme uygulaması. Güvenliğiniz için bu uygulamalarda hiçbir işlem yapmıyorum. Bu işi kendiniz yapın ya da bir yakınınızdan yardım isteyin.</string>
     <string name="app_opened">%1$s açıldı.</string>
 
@@ -89,7 +89,7 @@
 
     <!-- Voice setup screen (G-07): microphone permission and Turkish offline pack -->
     <string name="voice_setup_title">Sesli komut</string>
-    <string name="voice_setup_privacy">Sesinizi yalnız telefonunuzun içinde yazıya çeviririm. Sesiniz internete gönderilmez ve kaydedilmez.</string>
+    <string name="voice_setup_privacy">Sesinizi telefonunuzun içinde yazıya çeviririm ve kaydetmem. \"Sizi daha iyi duymam\" iznini vermediyseniz sesiniz internete gönderilmez.</string>
     <string name="voice_mic_title">1. Mikrofon izni</string>
     <string name="voice_mic_why">Söylediklerinizi duyabilmem için mikrofon izni gerekiyor. Mikrofonu siz bana seslenince ya da \"Konuş\" düğmesine dokununca açarım. Sizi dinlerken ekranın üstünde \"Dinliyorum\" yazar.</string>
     <string name="voice_mic_granted">Mikrofon izni verildi.</string>
@@ -156,12 +156,12 @@
     <string name="caption_setting_off">Yazı desteği: Kapalı (açmak için basın)</string>
     <string name="caption_setting_on">Yazı desteği: Açık (kapatmak için basın)</string>
     <string name="caption_setting_hint">Açıkken söylediklerim balonun yanında kısa yazı olarak da görünür. Yazıya dokunursanız tamamı görünür.</string>
-    <string name="tts_try_text">Merhaba. Ben telefon asistanınızım. Size böyle konuşacağım.</string>
+    <string name="tts_try_text">Merhaba. Ben Levi. Size böyle konuşacağım.</string>
     <string name="read_aloud">Bu yazıyı sesli oku</string>
 
     <!-- Shown by Android in the accessibility settings list -->
     <string name="a11y_service_summary">Telefonu kullanırken size yardım eder.</string>
-    <string name="a11y_service_description">Telefon Asistanı yalnız siz bir iş istediğinizde ekrana bakar, size yol gösterir ya da sizin yerinize dokunur. Ekran fotoğrafı çekmez, şifre okumaz, banka uygulamalarına dokunmaz. Ekrandan gördükleri telefonunuzda kalır.</string>
+    <string name="a11y_service_description">Levi yalnız siz bir iş istediğinizde ekrana bakar, size yol gösterir ya da sizin yerinize dokunur. Ekran fotoğrafı çekmez, şifre okumaz, banka uygulamalarına dokunmaz. Ekrandan gördükleri telefonunuzda kalır.</string>
 
     <!--
       G-30: privacy notice and separate consents (NFG-56, NFG-57, NFG-77, NFG-81).
@@ -170,17 +170,21 @@
       Data controller name/contact: app/veri-sorumlusu.properties only.
     -->
     <string name="privacy_title">Gizlilik ve izinler</string>
-    <string name="privacy_intro">Burada bilgilerinizin nerede kaldığını anlatıyorum. Üç ayrı izin var. Her birine ayrı karar verirsiniz. Hiçbirine izin vermeseniz de size yardım ederim.</string>
+    <string name="privacy_intro">Burada bilgilerinizin nerede kaldığını anlatıyorum. Dört ayrı izin var. Her birine ayrı karar verirsiniz. Hiçbirine izin vermeseniz de size yardım ederim.</string>
     <string name="privacy_stays_title">Telefonunuzda kalanlar</string>
-    <string name="privacy_stays">Sesiniz, ekranınızın görüntüsü, rehberiniz ve mesajlarınız telefonunuzdan çıkmaz. Sesinizi telefonun kendisi yazıya çevirir. Mikrofonu siz \"Konuş\" düğmesine dokununca açarım. \"Hey yardımcı\" özelliğini açarsanız, ekran açıkken bu sözü beklemek için de açık tutarım.</string>
+    <string name="privacy_stays">Ekranınızın görüntüsü, rehberiniz ve mesajlarınız telefonunuzdan çıkmaz. Sesinizi telefonun kendisi yazıya çevirir; aşağıdaki \"Sizi daha iyi duymam\" iznini vermezseniz sesiniz de telefonunuzdan çıkmaz. Mikrofonu siz \"Konuş\" düğmesine dokununca açarım. \"Liva\" diye seslenme özelliğini açarsanız, ekran açıkken bu sözü beklemek için de açık tutarım.</string>
     <string name="privacy_cloud_title">1. İnternetten yardım (yurt dışı)</string>
-    <string name="privacy_cloud_body">Bazı işleri telefon tek başına çözemez. O zaman isteğinizin yazısını ve ekrandaki düğme adlarını internetteki bir yapay zekâya sorarım. Bir ayarın yerini sorarken telefonunuzun markasını, modelini, Android ve One UI sürümünü de söylerim; bunlar sizi tanıtan bilgiler değildir. Göndermeden önce adları, numaraları ve mesajları telefonda gizlerim. Yerlerine \"KİŞİ 1\" gibi işaretler koyarım.</string>
+    <string name="privacy_cloud_body">Bazı işleri telefon tek başına çözemez. O zaman isteğinizin yazısını ve ekrandaki düğme adlarını internetteki bir yapay zekâya sorarım. \"Bir tık daha\" gibi kısa sözleri anlayabilmem için son birkaç konuşmamızın yazısını da eklerim; yazdırdığınız mesajların içeriğini eklemem. Bir ayarın yerini sorarken telefonunuzun markasını, modelini, Android ve One UI sürümünü de söylerim; bunlar sizi tanıtan bilgiler değildir. Göndermeden önce adları, numaraları ve mesajları telefonda gizlerim. Yerlerine \"KİŞİ 1\" gibi işaretler koyarım. Yalnız YouTube gibi video ve müzik uygulamalarında ekrandaki video ve şarkı adları olduğu gibi gider; yoksa istediğiniz videoyu bulamam.</string>
     <string name="privacy_cloud_where">Bu yazılar yurt dışına gider: Google\'a (Gemini) ve gerekirse yedek olarak ABD\'deki Groq\'a. Arada Cloudflare adlı bir aracı sunucudan geçer. Google, ücretsiz hizmete gönderilenleri kendi ürünlerini geliştirmek için kullanabilir; çalışanları bunları okuyabilir.</string>
     <string name="privacy_cloud_risk">Gizleme dikkatle yapılır ama kusursuz değildir. Nadiren bir ad ya da bilgi gizlenmeden gidebilir. Emin olamadığımda hiç göndermem.</string>
     <string name="privacy_cloud_no">İzin vermezseniz internete hiçbir şey göndermem. Telefonun kendi bildiği işlerle yardım ederim.</string>
-    <string name="privacy_recipe_title">2. Yaptığımız işleri hatırlamam</string>
-    <string name="privacy_recipe_body">Bir işi başardığımda, bir dahaki sefere daha hızlı yapmak için adımlarını telefonunuzda saklarım. Aynı izinle ana ekranınızın düzenini de (uygulama ve klasör adları, yerleri) ve hangi işi kaç kez başardığımızı hatırlarım. İzin vermezseniz bunları yalnız uygulama açıkken hatırlarım; izni geri alırsanız hepsini silerim. Kişi adları, numaralar ve mesajlar saklanmaz. Kişilerinizle ilgili uygulamalarda yapılan işlerin adımları da saklanmaz. 180 gün kullanılmayan kayıt kendiliğinden silinir.</string>
-    <string name="privacy_research_title">3. Araştırma için ses kaydı</string>
+    <string name="privacy_voice_title">2. Sizi daha iyi duymam (yurt dışı)</string>
+    <string name="privacy_voice_body">Telefonun içindeki ses tanıyıcı bazen yanlış duyar. İzin verirseniz bana söylediklerinizin sesini internetteki daha güçlü bir ses tanıyıcıya da dinletirim; sizi daha doğru anlarım. Ses yalnız beni çağırdıktan sonra, siz konuşurken gider. \"Liva\" sözünü beklerken duyduklarım gitmez.</string>
+    <string name="privacy_voice_where">Sesiniz yurt dışına, Google\'a gider; arada Cloudflare adlı aracı sunucudan geçer. Yazıda yaptığım gibi adları ve numaraları seste gizleyemem: ne söylerseniz o gider. Google, ücretsiz hizmete gönderilenleri kendi ürünlerini geliştirmek için kullanabilir; çalışanları dinleyebilir.</string>
+    <string name="privacy_voice_no">İzin vermezseniz sesiniz telefonunuzda kalır; sizi telefonun kendi tanıyıcılarıyla duyarım.</string>
+    <string name="privacy_recipe_title">3. Yaptığımız işleri hatırlamam</string>
+    <string name="privacy_recipe_body">Bir işi başardığımda, bir dahaki sefere daha hızlı yapmak için adımlarını telefonunuzda saklarım. Aynı izinle ana ekranınızın düzenini de (uygulama ve klasör adları, yerleri) ve hangi işi kaç kez başardığımızı hatırlarım. \"Bir gıdım daha\" gibi size özgü söyleyişleri de öğrenirim; içinde ad ya da numara geçenleri saklamam. İzin vermezseniz bunları yalnız uygulama açıkken hatırlarım; izni geri alırsanız hepsini silerim. Kişi adları, numaralar ve mesajlar saklanmaz. Kişilerinizle ilgili uygulamalarda yapılan işlerin adımları da saklanmaz. 180 gün kullanılmayan kayıt kendiliğinden silinir.</string>
+    <string name="privacy_research_title">4. Araştırma için ses kaydı</string>
     <string name="privacy_research_body">Bu uygulama bir öğrenci projesidir. İzin verirseniz, sizi ne kadar doğru anladığımı ölçmek için sesinizi kısa süre telefonunuzda şifreli saklarım. Kayıt telefondan çıkmaz. Ölçüm bitince, en geç 7 gün içinde silinir. Araştırma için gerekli onaylar alınmadan bu kayıt kullanılmaz.</string>
     <string name="privacy_accept">Kabul ediyorum</string>
     <string name="privacy_refuse">Kabul etmiyorum</string>
@@ -207,12 +211,13 @@
     <string name="privacy_d_controller_title">Veri sorumlusu</string>
     <string name="privacy_d_controller">Veri sorumlusu, bu uygulamayı bitirme projesi olarak geliştiren öğrencidir: %1$s. İletişim: %2$s.</string>
     <string name="privacy_d_data_title">Hangi bilgiler, nerede?</string>
-    <string name="privacy_d_data_device">Telefonunuzda kalır, hiçbir yere gönderilmez: sesiniz, sesinizin yazıya çevrilmiş hâli, ekrandaki bilgilerin tamamı, rehberiniz, gizlenen bilgilerin gerçek karşılıkları, kayıtlı işler, kullanım ölçümleri ve izin kayıtlarınız. Ekran görüntüsü hiç alınmaz. \"Hey yardımcı\" özelliği baştan kapalıdır. Açarsanız mikrofon ekran açıkken bu sözü bekler; duyulan ses yalnız telefonun belleğinde işlenir, hemen silinir, kaydedilmez. Ekran kapanınca, pil yüzde 20\'nin altına inince ve telefon görüşmesinde mikrofon kapanır.</string>
-    <string name="privacy_d_data_cloud">Yalnız \"İnternetten yardım\" iznini verirseniz ve telefon bir işi kendi başına çözemezse gönderilir: gizlenmiş komut yazısı, ekrandaki düğme ve başlıkların gizlenmiş kısa özeti, yapılabilecek işlemlerin listesi ve açık olan uygulamanın adı (banka ve ödeme uygulamalarından ve kapattığınız uygulamalardan hiçbir şey gönderilmez). Bir ayar sayfasının yolu sorulurken ayrıca telefonunuzun markası, modeli, Android sürümü ve One UI sürümü gönderilir; bunlar kişisel bilgi değildir, seri numarası ya da telefonu tanıtan bir kimlik gönderilmez. Gizlenmiş yazı bile bağlamdan size ait bir bilgi taşıyabileceği için kişisel veri sayılır.</string>
+    <string name="privacy_d_data_device">Telefonunuzda kalır, hiçbir yere gönderilmez: sesiniz (\"Sizi daha iyi duymam\" iznini vermediyseniz), sesinizin yazıya çevrilmiş gizlenmemiş hâli, ekrandaki bilgilerin tamamı, rehberiniz, gizlenen bilgilerin gerçek karşılıkları, kayıtlı işler, kullanım ölçümleri ve izin kayıtlarınız. Ekran görüntüsü hiç alınmaz. \"Liva\" diye seslenme özelliği baştan kapalıdır. Açarsanız mikrofon ekran açıkken bu sözü bekler; duyulan ses yalnız telefonun belleğinde işlenir, hemen silinir, kaydedilmez. Ekran kapanınca, pil yüzde 20\'nin altına inince ve telefon görüşmesinde mikrofon kapanır.</string>
+    <string name="privacy_d_data_cloud">Yalnız \"İnternetten yardım\" iznini verirseniz ve telefon bir işi kendi başına çözemezse gönderilir: gizlenmiş komut yazısı, son beş dakikadaki en çok dört konuşmanızın gizlenmiş yazısı ve benim yanıtlarım (yazdırdığınız mesajların içeriği eklenmez), ekrandaki düğme ve başlıkların gizlenmiş kısa özeti (video ve müzik uygulamalarında, yani YouTube, YouTube Music, Spotify ve Netflix\'te, ekrandaki başlıklar gizlenmeden gider; bunlar ne izlediğiniz hakkında fikir verebilir. Rehberinizdeki adlar ve numaralar orada da gizlenir), yapılabilecek işlemlerin listesi ve açık olan uygulamanın adı (banka ve ödeme uygulamalarından ve kapattığınız uygulamalardan hiçbir şey gönderilmez). Bir ayar sayfasının yolu sorulurken ayrıca telefonunuzun markası, modeli, Android sürümü ve One UI sürümü gönderilir; bunlar kişisel bilgi değildir, seri numarası ya da telefonu tanıtan bir kimlik gönderilmez. Gizlenmiş yazı bile bağlamdan size ait bir bilgi taşıyabileceği için kişisel veri sayılır.</string>
+    <string name="privacy_d_data_voice">Yalnız \"Sizi daha iyi duymam\" iznini verirseniz gönderilir: beni çağırdıktan sonra söylediklerinizin sesi. Ses, kimin konuştuğunu belli edebilen kişisel bir veridir ve içindeki adlar gizlenemez. Karşılığında yalnız yazıya çevrilmiş hâli gelir. Bu izin \"İnternetten yardım\" izninden ayrıdır; birini verip öbürünü vermeyebilirsiniz.</string>
     <string name="privacy_d_purpose_title">Neden?</string>
     <string name="privacy_d_purpose">Söylediğiniz işi anlamak ve telefonda adım adım yapmak ya da size göstermek için. Bilgileriniz reklam, satış ya da başka bir amaçla kullanılmaz.</string>
     <string name="privacy_d_recipients_title">Kimlere, hangi ülkeye?</string>
-    <string name="privacy_d_recipient_google">Google (Gemini API, ücretsiz katman): asıl yapay zekâ. Google veriyi tesisi bulunan herhangi bir ülkede geçici olarak saklayabilir; Türkiye\'de ya da Avrupa Ekonomik Alanı\'nda kalacağının güvencesi yoktur. Ücretsiz katmanda Google gönderilenleri ürünlerini geliştirmek için kullanabilir ve çalışanları okuyabilir. Bu yüzden kişisel bilgiler göndermeden önce gizlenir.</string>
+    <string name="privacy_d_recipient_google">Google (Gemini API, ücretsiz katman): asıl yapay zekâ. Google veriyi tesisi bulunan herhangi bir ülkede geçici olarak saklayabilir; Türkiye\'de ya da Avrupa Ekonomik Alanı\'nda kalacağının güvencesi yoktur. Ücretsiz katmanda Google gönderilenleri ürünlerini geliştirmek için kullanabilir ve çalışanları okuyabilir. Bu yüzden yazılardaki kişisel bilgiler göndermeden önce gizlenir; ses gizlenemediği için ayrı izne bağlıdır.</string>
     <string name="privacy_d_recipient_groq">Groq: yalnız Google\'a ulaşılamazsa kullanılan yedek. Veriler başta ABD olmak üzere yurt dışında işlenir. \"Sıfır veri saklama\" ayarı açık tutulur; Groq gönderilenleri yapay zekâ eğitiminde kullanmaz. Aynı izin ve aynı gizleme kuralları geçerlidir.</string>
     <string name="privacy_d_recipient_cloudflare">Cloudflare: isteği yapay zekâya ileten aracı sunucu (yurt dışı). Gizli anahtarları telefonda tutmamak için kullanılır. İçerik kaydı tutmayacak biçimde ayarlanmıştır; internet bağlantı adresinizi (IP) görür.</string>
     <string name="privacy_d_legal_title">Hukuki sebep</string>
@@ -220,7 +225,7 @@
     <string name="privacy_d_risks_title">Olası riskler</string>
     <string name="privacy_d_risks">Yurt dışındaki şirketlerde Türkiye\'deki koruma düzeyi olmayabilir. Gizleme kusursuz değildir: nadiren bir ad ya da bilgi gizlenmeden gidebilir ya da gizlenmiş yazıdan size dair bir şey anlaşılabilir. Telefon emin olamadığında isteği hiç göndermez.</string>
     <string name="privacy_d_retention_title">Ne kadar saklanır?</string>
-    <string name="privacy_d_retention">Telefonunuzda: kullanım ölçümleri (içeriksiz) 30 gün; internete giden gizlenmiş isteklerin denetim kopyası 7 gün; kayıtlı işler, işlerin adımları, ana ekran düzeni (uygulama ve klasör adları, yerleri) ve iş sayaçları yalnız \"Yaptığımız işleri hatırlamam\" iznini verdiyseniz saklanır; izni geri alınca silinir, 180 gün kullanılmazsa kendiliğinden silinir; araştırma ses kaydı ölçüm bitince, en geç 7 gün; izin kayıtlarınız (tarih ve metin sürümü) siz silene dek. Yurt dışında: Groq ve aracı sunucu içerik saklamayacak biçimde ayarlıdır; Google\'ın ücretsiz katmandaki saklama süresini Google belirler, biz değiştiremeyiz.</string>
+    <string name="privacy_d_retention">Telefonunuzda: kullanım ölçümleri (içeriksiz) 30 gün; internete giden gizlenmiş isteklerin denetim kopyası 7 gün; kayıtlı işler, işlerin adımları, ana ekran düzeni (uygulama ve klasör adları, yerleri) ve iş sayaçları yalnız \"Yaptığımız işleri hatırlamam\" iznini verdiyseniz saklanır; izni geri alınca silinir, 180 gün kullanılmazsa kendiliğinden silinir; araştırma ses kaydı ölçüm bitince, en geç 7 gün; izin kayıtlarınız (tarih ve metin sürümü) siz silene dek. Sesinizi biz hiçbir yerde saklamayız. Yurt dışında: Groq ve aracı sunucu içerik saklamayacak biçimde ayarlıdır; Google\'ın ücretsiz katmandaki saklama süresini Google belirler, biz değiştiremeyiz.</string>
     <string name="privacy_d_a11y_title">Erişilebilirlik izni ne için?</string>
     <string name="privacy_d_rights_title">Haklarınız</string>
     <string name="privacy_d_rights">KVKK madde 11 gereği; verilerinizin işlenip işlenmediğini öğrenme, bilgi isteme, düzeltilmesini ya da silinmesini isteme, itiraz etme ve zarar görürseniz giderilmesini isteme hakkınız vardır. Bunun için yukarıdaki iletişim adresine yazabilirsiniz.</string>
@@ -271,19 +276,24 @@
     <string name="clarify_text_size">Ekran ayarlarını açıyorum. Yazı boyutunu \"Yazı tipi boyutu\" bölümünden değiştirebilirsiniz.</string>
     <string name="device_dialer_opened">Arama ekranı açıldı. Aramak için yeşil düğmeye basın.</string>
     <string name="device_message_opened">Mesaj ekranı açıldı. Mesajınızı yazıp kendiniz gönderin.</string>
-    <string name="device_volume_done">Tamam, ses ayarlandı.</string>
+    <string name="home_cloud_title">İnternetten yardım kapalı</string>
+    <string name="home_cloud_body">Gizlilik metni değişti ya da henüz karar vermediniz. Bu izin olmadan yalnız bildiğim işleri yaparım.</string>
+    <string name="home_cloud_button">Oku ve karar ver</string>
+    <string name="home_ringer_title">Sessize alma daha hızlı olabilir</string>
+    <string name="home_ringer_body">Bir kez izin verirseniz telefonu sessize ya da titreşime ayar sayfası açmadan alırım. Listede Levi\'yi bulup açın.</string>
+    <string name="home_ringer_button">İzin sayfasını aç</string>
     <string name="device_screen_opened">Ekran ayarları açıldı.</string>
     <string name="device_permission_opened">İzin verdikten sonra komutunuzu yeniden söyleyin.</string>
     <string name="device_no_number">Bu kişinin rehberde telefon numarası yok.</string>
 
     <!-- G-34/G-35: cloud (language model through the proxy). Short, honest, no technical terms. -->
-    <string name="cloud_no_consent">Bu iş için internet yardımı gerekiyor, izin vermediniz.</string>
+    <string name="cloud_no_consent">Bunun için internetten yardım almam gerekiyor ama izniniz kapalı. Ayarlar sayfamda Gizlilik ve izinler bölümünden açabilirsiniz.</string>
     <string name="cloud_not_configured">Bu iş için internet yardımı gerekiyor ama bu telefonda henüz kurulmadı. Bildiğim işlerle devam edebilirim.</string>
-    <string name="cloud_quota_exhausted">İnternet yardımı şu an dolu, bildiğim işlerle devam edebilirim.</string>
-    <string name="cloud_unavailable">İnternete şu an ulaşamadım. Hiçbir şey yapmadım; biraz sonra yeniden deneyebilirsiniz.</string>
+    <string name="cloud_quota_exhausted">İnternet yardımı şu an dolu. Birkaç dakika sonra \"tekrar dene\" derseniz yeniden sorarım. Telefonun kendi işlerini şimdi de yaparım.</string>
+    <string name="cloud_unavailable">İnternetteki yardımcıdan cevap alamadım, hiçbir şey yapmadım. Biraz sonra \"tekrar dene\" derseniz yeniden sorarım.</string>
     <string name="cloud_unauthorized">İnternet yardımının erişim kodu kabul edilmedi. Hiçbir şey yapmadım.</string>
     <string name="cloud_private_data">Ekranda ya da sözünüzde gizli bilgi var, bunu internete soramam.</string>
-    <string name="cloud_not_understood">Cevabı anlayamadım, hiçbir şey yapmadım.</string>
+    <string name="cloud_not_understood">Bunu tam anlayamadım. Başka türlü söyler misiniz?</string>
     <string name="cloud_plan_not_runnable">Bu işi henüz kendim yapamıyorum.</string>
     <string name="cloud_unsure_plan">Tam emin olamadım. %1$s Evet derseniz yaparım.</string>
     <string name="cloud_plan_declined">Peki, hiçbir şey yapmadım.</string>
@@ -293,14 +303,16 @@
     <string name="cloud_known_job">Tamam, hemen yapıyorum.</string>
     <string name="cloud_plan_stopped">Durdum.</string>
     <string name="cloud_plan_budget">Bu iş beklediğimden uzun sürdü. Buradan sonrasını siz yapabilirsiniz.</string>
+    <string name="cloud_plan_only_opened">Uygulamayı açtım ama istediğinizin tamamını yapamadım. Bir daha söyler misiniz?</string>
     <string name="cloud_plan_stuck">Bu işin yolunu bulamadım.</string>
     <string name="cloud_page_handed_over">Sayfayı açtım. Burada ben dokunamıyorum, buradan sonrasını siz yapabilirsiniz.</string>
     <string name="cloud_plan_stuck_after">“%1$s” sayfasına kadar geldim, sonrasını bulamadım.</string>
     <string name="cloud_connection_lost">İnternet kesildi, iş yarım kaldı. Bağlantı gelince yeniden söyleyin.</string>
     <string name="cloud_offer_internet">İnternete ulaşamadım. İnternet ayarını açayım mı?</string>
     <string name="cloud_offer_consent">Bunu ancak internetten yardım alarak yapabilirim, bunun için izniniz gerekiyor. İzin sayfasını açayım mı?</string>
+    <string name="cloud_choose_yourself">Sayfayı açtım. Beğendiğinizi siz seçin. Takılırsanız bana seslenin.</string>
     <string name="cloud_opening_fix">Sayfayı açıyorum.</string>
-    <string name="device_fix_internet">Wi-Fi ya da mobil veriyi buradan açabilirsiniz.</string>
+    <string name="device_fix_internet">Wi-Fi ya da mobil veriyi buradan açabilirsiniz. Açınca bana \"tekrar dene\" deyin.</string>
     <string name="device_fix_consent">İzin sayfası açık. Okuyup karar verebilirsiniz.</string>
     <string name="session_crashed">Bir sorun oldu, durdum. Yeniden söyler misiniz?</string>
     <string name="bubble_label_cloud">İnternet</string>

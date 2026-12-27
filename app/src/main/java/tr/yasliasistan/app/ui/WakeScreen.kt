@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import tr.yasliasistan.app.R
 import tr.yasliasistan.app.listen.ModelDownloadUi
 import tr.yasliasistan.app.wake.WakeSettings
+import tr.yasliasistan.speech.ears.SmallEar
 import tr.yasliasistan.speech.net.HttpGateway
 import tr.yasliasistan.speech.whisper.DownloadResult
 import tr.yasliasistan.speech.whisper.ModelDownloader
@@ -26,7 +27,7 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * "Hey yardımcı" (B8, experimental): what it means for the microphone is said first, then the one-time
+ * "Liva" (B8, experimental): what it means for the microphone is said first, then the one-time
  * model download (its size on the button), then the switch. Off until the user turns it on.
  */
 @Composable
@@ -50,7 +51,7 @@ fun WakeSection() {
     val on by WakeSettings.on.collectAsState()
     val scope = rememberCoroutineScope()
     val stop = remember { AtomicBoolean(false) }
-    var ready by remember { mutableStateOf(WhisperModelStore.forContext(context).find(WakeListener.MODEL.fileName) != null) }
+    var ready by remember { mutableStateOf(SmallEar.available || WhisperModelStore.forContext(context).find(WakeListener.MODEL.fileName) != null) }
     var download by remember { mutableStateOf<ModelDownloadUi>(ModelDownloadUi.Idle) }
     DisposableEffect(Unit) { onDispose { stop.set(true) } }
 

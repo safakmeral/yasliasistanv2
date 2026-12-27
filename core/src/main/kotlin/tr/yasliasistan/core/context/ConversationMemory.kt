@@ -2,8 +2,10 @@ package tr.yasliasistan.core.context
 
 import tr.yasliasistan.core.clarify.IndirectKind
 import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledApp
+import tr.yasliasistan.core.decision.MediaKey
 import tr.yasliasistan.core.masking.ContactName
 
 /** Why the assistant understood a command the way it did (layer 1 of "neden?", FG-15). */
@@ -42,6 +44,10 @@ internal class ConversationMemory(private val clock: () -> Long, private val ttl
     private var touchedAt = 0L
     private var turn: Turn? = null
     private var lastExecuted: Decision.Act? = null
+
+    /** The last job was done with the cloud's steps: "bir daha" is not about the older job any more. */
+    private var plan = false
+    private var player: Action? = null
     private var lastContact: ContactName? = null
     private var lastApp: InstalledApp? = null
 
@@ -63,8 +69,24 @@ internal class ConversationMemory(private val clock: () -> Long, private val ttl
         if (act.action != action) return
         current.executed = true
         lastExecuted = act
+        if (action is DailyAction.Play) player = action
+        if (action is DailyAction.PressMedia) player = action.takeIf { it.key != MediaKey.PAUSE }
+        plan = false
         touchedAt = clock()
     }
+
+    fun planExecuted() {
+        plan = true
+        touchedAt = clock()
+    }
+
+    /** The last job, when the phone itself knows it well enough to repeat or reverse it. */
+    fun lastJob(): Action? = fresh { lastExecuted?.action?.takeUnless { plan } }
+
+    /** What was started and not stopped since: other jobs may have come after it ("sesi kıs", then "durdur"). */
+    fun player(): Action? = fresh { player }
+
+    val planWasLast: Boolean get() = fresh { plan } == true
 
     fun turn(): Turn? = fresh { turn }
 
@@ -79,6 +101,8 @@ internal class ConversationMemory(private val clock: () -> Long, private val ttl
         lastExecuted = null
         lastContact = null
         lastApp = null
+        player = null
+        plan = false
         explainLevel = 0
     }
 

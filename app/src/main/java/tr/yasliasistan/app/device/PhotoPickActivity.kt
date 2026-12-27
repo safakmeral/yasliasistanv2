@@ -44,6 +44,33 @@ internal object PhotoPick {
     @Volatile
     private var pending: ((List<Uri>) -> Unit)? = null
 
+    /** Presses the picker's button when the user says so; set by the waiting task. */
+    var runner: tr.yasliasistan.app.accessibility.ScreenActionRunner? = null
+
+    val waiting: Boolean get() = pending != null
+
+    /**
+     * Words said while the photos are chosen: "seçtim" presses "Bitti". False = something else was wanted
+     * ("en üsttekini seç"), which the caller lets the cloud do on this page. Main thread.
+     */
+    fun onHeard(text: String): Boolean {
+        val hands = runner
+        if (!waiting || hands == null || !tr.yasliasistan.core.guide.PhotoPicking.isDone(text)) return false
+        val press = tr.yasliasistan.core.action.TaskStep(tr.yasliasistan.core.guide.PhotoPicking.PRESS_DONE, explore = null, name = "Bitti", verify = false, approved = true, told = false, patienceMs = 1_500)
+        hands.runTask(listOf(press)) { outcome ->
+            tr.yasliasistan.core.log.SafeLog.event("PhotoPick", "done pressed: $outcome")
+            if (outcome !is tr.yasliasistan.core.action.TaskOutcome.Completed && waiting) {
+                tr.yasliasistan.app.voice.AssistantVoice.sayNow("Henüz seçili fotoğraf göremiyorum. Göndermek istediğiniz fotoğrafa dokunun, sonra “seçtim” deyin.")
+            }
+        }
+        return true
+    }
+
+    /** The job is over in another way: a picker left open belongs to nothing any more. */
+    fun forget() {
+        pending = null
+    }
+
     fun await(onPicked: (List<Uri>) -> Unit) {
         pending = onPicked
     }

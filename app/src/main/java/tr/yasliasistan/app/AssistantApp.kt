@@ -22,6 +22,8 @@ class AssistantApp : Application() {
         AppConsents.init(this)
         // G-34: cloud client (off until the proxy address/code are entered and consent is given).
         AppCloud.init(this)
+        // The Turkish recognizer inside the app; loaded when somebody speaks for the first time.
+        tr.yasliasistan.speech.ears.SmallEar.init(this)
         // G-08: start the voice engine now so the first sentence is not delayed by engine start-up.
         AssistantVoice.init(this)
         tr.yasliasistan.app.session.WorkerFailures.install()

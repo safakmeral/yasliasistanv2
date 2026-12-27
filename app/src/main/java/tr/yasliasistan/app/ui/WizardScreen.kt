@@ -29,6 +29,8 @@ data class WizardState(
     val accessibilityOn: Boolean,
     val contactsGranted: Boolean,
     val cloudConsent: ConsentStatus,
+    val voiceConsent: ConsentStatus,
+    val voiceDecidedAt: Long?,
     val cloudDecidedAt: Long?,
     val cloudReady: Boolean,
     val batteryFree: Boolean,
@@ -46,6 +48,7 @@ class WizardActions(
     val startAccessibility: () -> Unit,
     val askContacts: () -> Unit,
     val decideCloud: (Boolean) -> Unit,
+    val decideVoice: (Boolean) -> Unit,
     val decideMemory: (Boolean) -> Unit,
     val askBattery: () -> Unit,
     val scanHome: () -> Unit,
@@ -226,7 +229,14 @@ private fun Internet(state: WizardState, actions: WizardActions) {
         BodyText(stringResource(R.string.wizard_net_setup_missing))
         SecondaryButton(stringResource(R.string.settings_cloud), onClick = actions.openCloudSetup)
     }
-    Onward(state.cloudConsent == ConsentStatus.GRANTED || state.cloudConsent == ConsentStatus.REFUSED, actions.next)
+    ConsentCard(
+        purpose = ConsentPurpose.VOICE_TRANSFER,
+        status = state.voiceConsent,
+        decidedAt = state.voiceDecidedAt,
+        onAccept = { actions.decideVoice(true) },
+        onRefuse = { actions.decideVoice(false) },
+    )
+    Onward(listOf(state.cloudConsent, state.voiceConsent).all { it == ConsentStatus.GRANTED || it == ConsentStatus.REFUSED }, actions.next)
 }
 
 @Composable

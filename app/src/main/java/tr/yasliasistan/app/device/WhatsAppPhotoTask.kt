@@ -60,7 +60,8 @@ internal class WhatsAppPhotoTask(private val context: Context) {
                 share(action, digits, photos, runner, done)
             }
         }
-        AssistantVoice.sayNow("Göndermek istediğiniz fotoğraflara dokunun. Sonra alttaki Ekle düğmesine basın.")
+        PhotoPick.runner = runner
+        AssistantVoice.sayNow("Göndermek istediğiniz fotoğraflara dokunun. Seçince “seçtim” deyin.")
         try {
             PhotoPickActivity.start(context)
         } catch (e: ActivityNotFoundException) {
@@ -114,7 +115,7 @@ internal class WhatsAppPhotoTask(private val context: Context) {
         val last = checked
         val steps = listOf(
             TaskStep(StepPlanner.fixed(ScreenAction.Wait(WAIT_FOR_PREVIEW_MS)), explore = null),
-            TaskStep(last, inPackage = pkg, explore = null, name = "Gönder düğmesi", verify = false),
+            TaskStep(last, inPackage = pkg, explore = null, name = "Gönder düğmesi", verify = false, patienceMs = PREVIEW_PATIENCE_MS),
         )
         main.postDelayed({
             runner.runTask(steps) { outcome ->
@@ -139,8 +140,11 @@ internal class WhatsAppPhotoTask(private val context: Context) {
 
     private companion object {
         const val TAG = "WhatsAppPhoto"
-        const val OPEN_DELAY_MS = 1_200L
-        const val WAIT_FOR_PREVIEW_MS = 1_500L
+        const val OPEN_DELAY_MS = 500L
+        const val WAIT_FOR_PREVIEW_MS = 500L
+
+        /** The preview is looked for again and again instead of one long fixed wait: quick phones go on at once. */
+        const val PREVIEW_PATIENCE_MS = 8_000L
         const val GUIDE_START_DELAY_MS = 1_200L
 
         /**

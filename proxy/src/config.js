@@ -7,16 +7,27 @@ export const API_VERSION = 1;
 /** The only endpoint. */
 export const ENDPOINT_PATH = '/v1/generate';
 
+/** Live speech-to-text (WebSocket). */
+export const LISTEN_PATH = '/v1/listen';
+export const LISTEN = Object.freeze({
+  model: 'models/gemini-transcribe-live-1',
+  url: 'https://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent',
+});
+
 /**
  * Fallback chain (docs/DOGRULAMALAR.md section 5). Each step is tried in order;
- * the next one is used only on 429 / 5xx / timeout / invalid JSON.
- * Gemini quota is per model, so chaining two Gemini models adds capacity.
+ * the next one is used on any failure: 429, 5xx, timeout, invalid JSON, and since 27.12.2026 also when a model
+ * refuses the request (4xx): what one model refuses another often accepts.
+ * Gemini quota is per model, so chaining Gemini models adds capacity. Measured 27.12.2026 with our own commands
+ * (docs/olcum/bulut-modelleri-2026-12-27.md): 3.1-flash-lite is as good and as quick as 3.5-flash-lite; 3.6-flash
+ * has about 20 free requests a day, so it comes last; 3.7-flash and 3.8-flash gave no answer within 12 s.
  */
 export const MODEL_CHAIN = Object.freeze([
   Object.freeze({ provider: 'gemini', model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' }),
-  Object.freeze({ provider: 'gemini', model: 'gemini-3.6-flash', thinkingLevel: 'minimal' }),
+  Object.freeze({ provider: 'gemini', model: 'gemini-3.1-flash-lite', thinkingLevel: 'minimal' }),
   Object.freeze({ provider: 'groq', model: 'openai/gpt-oss-120b', reasoningEffort: 'low' }),
   Object.freeze({ provider: 'groq', model: 'openai/gpt-oss-20b', reasoningEffort: 'low' }),
+  Object.freeze({ provider: 'gemini', model: 'gemini-3.6-flash', thinkingLevel: 'minimal' }),
 ]);
 
 /** Provider base URLs (official public APIs). */
@@ -55,18 +66,25 @@ export const RATE_LIMIT = Object.freeze({
   maxTrackedKeys: 100,
 });
 
+/** Listening turns are short and many; still far above what one person needs. */
+export const LISTEN_RATE_LIMIT = Object.freeze({ maxRequests: 40, windowMs: 60_000, maxTrackedKeys: 100 });
+
 /** Short timeouts (speed principle, V-06). */
 export const TIMEOUTS = Object.freeze({
   attemptMs: 6_000,
   totalMs: 15_000,
+  /** No answer after this long: the next model is asked as well, and the first good answer counts. */
+  hedgeMs: 2_200,
   /** Do not start a new attempt with less time than this left. */
   minAttemptMs: 1_000,
 });
 
 export const DEFAULT_CONFIG = Object.freeze({
+  listen: LISTEN,
   modelChain: MODEL_CHAIN,
   providerUrls: PROVIDER_URLS,
   limits: LIMITS,
   rateLimit: RATE_LIMIT,
+  listenRateLimit: LISTEN_RATE_LIMIT,
   timeouts: TIMEOUTS,
 });

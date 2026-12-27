@@ -9,5 +9,13 @@ interface PhoneFacts {
     /** null = could not be read. */
     fun battery(): Battery?
 
+    /** What sounds now; null = not known, then nothing is guessed from it. */
+    fun sound(): Sound? = null
+
+    enum class Ringer { NORMAL, VIBRATE, SILENT }
+
+    /** [mediaPlaying]: music or a video sounds, or did when the user began to speak. */
+    data class Sound(val ringer: Ringer, val mediaPlaying: Boolean, val inCall: Boolean = false)
+
     data class Battery(val percent: Int, val charging: Boolean)
 }

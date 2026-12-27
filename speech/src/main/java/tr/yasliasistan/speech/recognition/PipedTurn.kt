@@ -29,6 +29,10 @@ class PipedTurn(
     private val pieces = mutableListOf<String>()
     private var piece = ""
 
+    /** Other guesses for each kept piece, and for the current one. */
+    private val otherPieces = mutableListOf<List<String>>()
+    private var otherPiece = emptyList<String>()
+
     /** The recognizer closed the current piece: its words will not change any more. */
     private var pieceClosed = false
     private var shown = ""
@@ -54,6 +58,7 @@ class PipedTurn(
     /** The assistant stopped talking: from now on this is an ordinary turn. */
     fun speechOver() {
         noSpeechMs = ListenConfig.NO_SPEECH_MS
+        ordinary = true
         if (isFinished || ending || !open) return
         if (!hasText) waitForSpeech()
         maxTimer?.cancel()
@@ -67,8 +72,26 @@ class PipedTurn(
 
     /** The user can be heard (loudness only): the turn is not given up while they talk. */
     fun onVoice() {
+        lastVoice()
         if (isFinished || ending || hasText || noSpeechTimer == null) return
         waitForSpeech()
+    }
+
+    private var early: Cancellable? = null
+
+    /** Our own voice is not in the air (any more). */
+    private var ordinary = !config.duringSpeech
+
+    /**
+     * The recognizer closes a piece only about a second after the last word. A sentence that is clearly whole
+     * ("feneri aç") does not wait for that: once nothing more is heard for a moment, the sound is ended and the
+     * final words come at once. Any new voice or word puts it off.
+     */
+    private fun lastVoice() {
+        early?.cancel()
+        early = null
+        if (isFinished || ending || !open || pieceClosed || !hasText || !ordinary || endWaitMs(text()) > EARLY_ONLY_UP_TO) return
+        early = scheduler.schedule(EARLY_MS) { requestEnd() }
     }
 
     /** A new piece begins; the last one is kept. */
@@ -78,12 +101,26 @@ class PipedTurn(
     }
 
     private fun keepPiece() {
-        if (piece.isNotBlank()) pieces += piece
+        if (piece.isNotBlank()) {
+            pieces += piece
+            otherPieces += otherPiece
+        }
         piece = ""
+        otherPiece = emptyList()
         // pieceClosed stays: until new words come the user is still silent.
     }
 
-    fun onPartial(raw: String) {
+    /** The whole sentence with one piece heard differently, best guesses first. */
+    private fun alternatives(): List<String> {
+        val said = pieces + piece
+        val others = otherPieces + listOf(otherPiece)
+        return said.indices.reversed().flatMap { i ->
+            others[i].map { guess -> said.mapIndexed { k, w -> if (k == i) guess else w }.filter(String::isNotBlank).joinToString(" ") }
+        }.filter { it != text() }.distinct().take(MAX_ALTERNATIVES)
+    }
+
+    /** [others]: the recognizer's next guesses for the same piece. */
+    fun onPartial(raw: String, others: List<String> = emptyList()) {
         if (isFinished) return
         val words = raw.trim()
         if (words.isEmpty()) return
@@ -92,8 +129,12 @@ class PipedTurn(
         if (words != piece) {
             if (piece.isEmpty() && pieces.isNotEmpty() && !closed) pieceClosed = false
             piece = words
+            otherPiece = emptyList()
         }
-        if (closed) pieceClosed = true
+        if (closed) {
+            pieceClosed = true
+            otherPiece = others.map(String::trim).filter { it.isNotEmpty() && it != words }
+        }
         noSpeechTimer?.cancel()
         noSpeechTimer = null
         val all = text()
@@ -102,6 +143,7 @@ class PipedTurn(
             listener.onPartialText(all)
         }
         waitForEnd()
+        lastVoice()
     }
 
     fun onPieceEnd() {
@@ -152,7 +194,7 @@ class PipedTurn(
 
     private fun finishWithText() {
         val usable = TranscriptFilter.usableText(text())
-        finish(if (usable == null) SpeechOutcome.NothingHeard else SpeechOutcome.Heard(usable, partialOnly = !pieceClosed))
+        finish(if (usable == null) SpeechOutcome.NothingHeard else SpeechOutcome.Heard(usable, partialOnly = !pieceClosed, alternatives = alternatives()))
     }
 
     private fun finish(outcome: SpeechOutcome) {
@@ -165,8 +207,16 @@ class PipedTurn(
         listener.onOutcome(outcome)
     }
 
+    private companion object {
+        const val MAX_ALTERNATIVES = 6
+
+        /** Quiet after a whole sentence; the loudness is reported every 300 ms while somebody talks. */
+        const val EARLY_MS = 550L
+        const val EARLY_ONLY_UP_TO = 250L
+    }
+
     private fun stopTimers() {
-        listOf(noSpeechTimer, quietTimer, maxTimer).forEach { it?.cancel() }
+        listOf(noSpeechTimer, quietTimer, maxTimer, early).forEach { it?.cancel() }
         noSpeechTimer = null
         quietTimer = null
         maxTimer = null

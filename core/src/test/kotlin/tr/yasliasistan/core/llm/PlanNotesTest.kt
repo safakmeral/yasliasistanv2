@@ -109,4 +109,12 @@ class PlanNotesTest {
         val step = NoteStep(ActionKind.TAP, set, fromCommand = true)
         assertEquals(3, (NoteTarget(step, "telefon hakkında").plan(page) as tr.yasliasistan.core.action.ScreenAction.Tap).target.id)
     }
+
+    @Test
+    fun openingAnAppIsNotTheWholeJob() {
+        val open = NoteStep(ActionKind.OPEN_APP, yt, appLabel = "YouTube", activity = "A")
+        assertEquals(false, notes.add("müslüm gürses aç", "YouTube açılıyor.", null, listOf(open)))
+        assertEquals(null, notes.find("müslüm gürses aç", null))
+        assertEquals(true, notes.add("youtube uygulamasını açar mısın", "YouTube açılıyor.", null, listOf(open)))
+    }
 }

@@ -1,4 +1,4 @@
-# Yaşlı Telefon Asistanı (BST401 Bitirme Projesi)
+# Levi: Yaşlı Telefon Asistanı (BST401 Bitirme Projesi)
 
 Yaşlı kullanıcıların akıllı telefonu kullanmasına yardım eden Android uygulaması. Ekranda yüzen bir daireye dokunup derdini sesle söyleyen kullanıcıya iki kipte yardım eder:
 - **Sen yap:** uygulama adımları kendisi yapar, her dokunuşu ekranda gösterir ve sesli anlatır.
@@ -10,10 +10,11 @@ Yaşlı kullanıcıların akıllı telefonu kullanmasına yardım eden Android u
 | İnternetsiz | "Saat kaç", "Şarjım ne kadar", "Yarın sabah yediye alarm kur", "20 dakika sonra ilacımı hatırlat" |
 | Telefon ayarları (internetsiz) | "Feneri aç", "Sesi kıs", "Yazıları büyüt", "Bluetooth'u aç", "Karanlık modu kapat" |
 | İletişim | "Ayşe'yi ara", "Ayşe'ye mesaj yaz, yarın geliyorum": kişi ve metin okunur, "evet" denmeden hiçbir şey gönderilmez |
+| YouTube | "Müslüm Gürses aç", "durdur", "bu videoya yorum yaz" (metin okunur, "evet" denmeden gönderilmez) |
 | Öğret | "Alarm kurmayı öğret", "Bluetooth açmayı öğret" |
 | Bilinmeyen işler | Açık rıza verildiyse maskelenmiş metinle Gemini'ye sorulur: "Göz rahatlığı kalkanı sayfasını aç" |
 
-Cevaptan sonra yaklaşık 8 saniye daha dinler; "dur" ya da "teşekkürler" bitirir. "Hey yardımcı" ile çağırma deneyseldir ve kapalı gelir.
+Cevaptan sonra yaklaşık 8 saniye daha dinler; "kapan" ya da "teşekkürler" bitirir. Bir şey çalıyorsa "durdur" onu durdurur. Kısa sözler son işe bağlanır ("bir tık daha", "iptal et", "şunu da yaz"). "Liva" diye seslenme isteğe bağlıdır ve kapalı gelir.
 
 **Denenmeyenler:** arama, SMS, WhatsApp ve gerçek sesle konuşma testleri geliştiriciye bırakıldı (`docs/SENIN-TESTLERIN.md`). Samsung dışındaki telefonlar yalnız sahte ekranlarla sınandı.
 
@@ -22,7 +23,7 @@ Cevaptan sonra yaklaşık 8 saniye daha dinler; "dur" ya da "teşekkürler" biti
 - `speech/`: çevrimdışı Türkçe konuşma tanıma (whisper.cpp) ve ağ izin listesi.
 - `app/`: Android uygulaması (erişilebilirlik servisi, yüzen daire, arayüz).
 - `proxy/`: bulut yapay zekâ için Cloudflare Workers vekil sunucusu (anahtarlar depoda değil).
-- `docs/`: gereksinimler, plan, sapmalar, maskeleme, ölçüm ve denetim belgeleri. Ölçüm özeti: `docs/olcum/ozet-2026-12-01.md`; son telefon turu, Gemini, yerel dil modeli ve "Hey yardımcı" ölçümleri: `docs/olcum/*-2026-12-25.md`. `kanit/`: test çıktısı.
+- `docs/`: gereksinimler, plan, sapmalar, maskeleme, ölçüm ve denetim belgeleri. Ölçüm özeti: `docs/olcum/ozet-2026-12-01.md`; son telefon turu, Gemini, yerel dil modeli ve eski sesleniş ölçümleri: `docs/olcum/*-2026-12-25.md`; "Liva" ölçümü: `docs/olcum/liva-2026-12-27.md`. `kanit/`: test çıktısı.
 - Kullanıcı çalışması: danışman kararıyla (01.12.2026) etik kurul başvurusu ve 65+ çalışması yapılmaz; danışman onay verince okuldan rızalı öğrencilerle kullanılabilirlik testi yapılacaktır (`docs/SAPMALAR.md`).
 
 ## Gereksinimler
@@ -54,7 +55,7 @@ APK teslim klasöründe ve depoda yoktur; aşağıdaki adımlarla derlenir. Gös
 Konuşma tanıma modelleri (Whisper) ve gömme modeli depoda yoktur; nasıl indirildikleri `THIRD_PARTY_NOTICES.md` ve `docs/KURULUM.md` içinde yazılıdır.
 
 ## Gizlilik (KVKK)
-- Ses tanıma telefonda yapılır, ses buluta gönderilmez. Doğrulama (30.11.2026): Galaxy A15 uçak modundayken (ağ yok) Whisper tiny motoru üç Türkçe TTS cümlesini telefonda yazıya çevirdi (ham çıktı: `kanit/cevrimdisi-asr-ham-2026-11-30.txt`). Android'in sistem tanıyıcısı kodda cihaz içi tanıyıcıya ve `EXTRA_PREFER_OFFLINE` ayarına zorlanmıştır (kod incelemesi); uçak modunda cihaz denemesi canlı mikrofon ölçümüyle birlikte planlıdır, henüz yapılmadı (`kanit/cevrimdisi-asr-2026-11-30.md`).
+- Ses tanıma telefonda yapılır. Yalnız kullanıcı kapalı gelen **"Sizi daha iyi duymam"** iznini açarsa, komut verirkenki sesi ayrıca Google'ın ses tanıyıcısına gider (27.12.2026; `docs/SAPMALAR.md`). Doğrulama (30.11.2026): Galaxy A15 uçak modundayken (ağ yok) Whisper tiny motoru üç Türkçe TTS cümlesini telefonda yazıya çevirdi (ham çıktı: `kanit/cevrimdisi-asr-ham-2026-11-30.txt`). Android'in sistem tanıyıcısı kodda cihaz içi tanıyıcıya ve `EXTRA_PREFER_OFFLINE` ayarına zorlanmıştır (kod incelemesi); uçak modunda cihaz denemesi canlı mikrofon ölçümüyle birlikte planlıdır, henüz yapılmadı (`kanit/cevrimdisi-asr-2026-11-30.md`).
 - Buluta yalnız açık rıza ile ve maskelenmiş metin gider; adlar ve numaralar `[KISI_1]`, `[TEL_1]` gibi yer tutuculara çevrilir (`docs/MASKELEME.md`).
 - Banka/ödeme uygulamalarında işlem yapılmaz; parola alanları okunmaz; gönder/sil gibi riskli işlemler sesli onay ister.
 - Depoda API anahtarı yoktur. Depoda gerçek rehber, fotoğraf, ses kaydı ya da kullanıcı verisi yoktur; yalnız uygulama içi aydınlatma metni için veri sorumlusunun (öğrencinin) adı ve iletişim adresi bulunur (`app/veri-sorumlusu.properties`). Testlerdeki numara ve e-postalar uydurmadır (`0500 000 00 01`, `@example.com`). Tarama: `gitleaks`, bu teslim deposunun kendisinde (git geçmişi ve klasör, 02.12.2026; gerçek bulgu yok; çıktı `kanit/gizli-veri-taramasi-2026-12-01.txt`; örnek/test değerleri `.gitleaksignore` içinde).

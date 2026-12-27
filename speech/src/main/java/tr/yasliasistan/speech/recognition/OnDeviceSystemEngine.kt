@@ -141,7 +141,7 @@ class OnDeviceSystemEngine(context: Context) : SpeechEngine, LanguagePackInstall
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, config.languageTag)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_GUESSES)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
         // Hints only; many recognizers ignore them, so RecognitionTurn enforces the timing itself.
@@ -187,5 +187,8 @@ class OnDeviceSystemEngine(context: Context) : SpeechEngine, LanguagePackInstall
     private companion object {
         const val TAG = "OnDeviceSpeech"
         const val RETRY_MS = 350L
+
+        /** The right words are often the second guess; the decision rules choose ([SpeechOutcome.Heard.alternatives]). */
+        const val MAX_GUESSES = 5
     }
 }

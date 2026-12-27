@@ -65,3 +65,32 @@ Bu yüzden medya sesi sonda 4'e değil, 0'da bırakılır ve kullanıcıya söyl
 - Telefonda sessiz konuşma denemesi: `TalkProbeActivity` (yalnız debug) üretilen konuşmayı mikrofon yerine verir; medya ve asistan sesi 0 iken çalışır.
 - Denenemedi (kullanıcıya kaldı): gerçek insan sesi, hoparlörde yankı, Bluetooth'ta ilk hece, gerçek arama ve gerçek mesaj gönderme.
 - Değişiklikler commit edilmedi, push yok.
+
+## 26.12.2026 gece: kullanıcının ikinci sesli denemesi
+- Düzeltilenler `docs/SAPMALAR.md` son yedi kayıtta. Testler: core 1353, speech 142, app 219 (debug ve release).
+- Telefonda sessiz denendi: alarm kurma/kapatma (uzun listede de), hepsini kapatma, hatırlatma, zamanlayıcı iptali, "müslüm gürses aç", "sesi kıs", Helenim mesajı (nefes payıyla, "hayır").
+- Denenmedi: ses yükselten komutlar, titreşim, zil izni verilmiş hâli, WhatsApp'a fotoğrafta kısalan bekleme, yeni maskeleme kuralıyla bulut (rıza yeniden verilmeli).
+- Tanıyıcıya ipucu sözcüğü vermek (`EXTRA_BIASING_STRINGS`) sonucu değiştirmedi, eklenmedi.
+- Kullanıcı test listesi: `docs/SENIN-TESTLERIN.md` A bölümü. Commit yok, push yok.
+
+## 27.12.2026: üçüncü sesli denemenin sonuçları
+- Kök neden: aydınlatma metni 5'e çıkmış, telefondaki bulut izni 4'te kalmıştı; bulut hiç çağrılmıyordu. Ana ekranda artık uyarı kartı çıkar.
+- "Akşam sekize kurduğun alarmı kapat": tanıyıcı "kurdular mı kapat" yazabiliyor; öbür tahminler ve bütün cümle de denenir.
+- Yalnız "hey" duyulunca uyandırma iş parçacığı çöküyordu (dizin hatası); düzeldi.
+- Samsung Ayarlar'da uzun kaydırma alttaki yüzen "Ara" çubuğunda başlıyor ve listeyi oynatmıyordu; düzeldi.
+- Yazı boyutu buluta sorulmadan Ekran sayfasından açılır (14,7 sn -> yaklaşık 5 sn).
+- Ayrıntı ve gerekçeler: `docs/SAPMALAR.md`, 27.12.2026 satırları. Yeni test listesi: `docs/SENIN-TESTLERIN.md` A bölümü.
+- Uyarı: `uiautomator dump` erişilebilirlik servisini kısa süre kapatır; konuşma denemesi sürerken kullanılmaz.
+- Vekil sunucu: ikinci model isteği reddedince zincir duruyor (`UPSTREAM_REJECTED`). Sunucuya dokunulmadı; öneri raporda.
+- Commit yok, push yok.
+- Açık eksikler: YouTube yorum kutusu bulunamıyor (adı değişmiş); sesle fotoğraf seçme her zaman bitmiyor; uçak modu, gerçek insan sesi ve hoparlör yankısı denenmedi.
+
+## 27.12.2026 akşam: duyma, "durdur", yorum ve bulut turu
+- Yapılanlar: isteğe bağlı bulut kulağı (kapalı gelir), telefonda ikinci küçük kulak, evet/hayır ve miktar sözleri, "durdur" ayrımı, YouTube yorumu, buluttan ısrarla cevap alma, "tekrar dene". Gerekçeler: `docs/SAPMALAR.md` son dokuz satır.
+- Ölçümler: `docs/olcum/bulut-modelleri-2026-12-27.md`. Yeni test listesi: `docs/SENIN-TESTLERIN.md` (baştan yazıldı).
+- Telefonda sessiz denendi: süre uzatma/kısaltma, alarm kaydırma, sayfa kaydırma, çalan videoyu durdurma ve sürdürme, "kapan", "cık", "ı ıh", yorum (normal video, Shorts, sayılı panel; **gönder düğmesine basılmadan**), klavye sayfası (ilk 10-13 sn, defterden 6 sn), bulut kulağı (bilgisayar sesiyle, geçici izinle; izin kaydı eski hâline döndürüldü).
+- Denenmedi: gerçek yorum gönderme, "tekrar dene" (internet kesilemediği için yalnız birim testi), Spotify/radyo durdurma, gerçek insan sesi, televizyon gürültüsü.
+- Vekil yeniden yayımlandı (`36b86833-c336-43ab-9556-bbaae3a063ba`); önceki sürüme `wrangler rollback` ile dönülür.
+- Açık karar: sesin buluta gidebilmesi NFG-16 ve NFG-48 ile çelişir, danışmana bildirilmeli.
+- Yorum denemesi: yalnız debug sürümde `ScreenProbeReceiver --ez dry true` her şeyi yapar ama göndermez.
+- Commit yok, push yok.

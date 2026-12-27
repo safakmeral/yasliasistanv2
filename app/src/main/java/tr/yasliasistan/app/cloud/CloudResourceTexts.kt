@@ -20,6 +20,7 @@ class CloudResourceTexts(private val context: Context) : LlmPhrases {
     override fun planDeclined() = s(R.string.cloud_plan_declined)
     override fun confirmPlan(readback: String): String = context.getString(R.string.cloud_confirm_plan, readback)
     override fun planDone() = s(R.string.cloud_plan_done)
+    override fun planOnlyOpened() = s(R.string.cloud_plan_only_opened)
     override fun knownJob() = s(R.string.cloud_known_job)
     override fun planStopped() = s(R.string.cloud_plan_stopped)
     override fun planBudgetExceeded() = s(R.string.cloud_plan_budget)
@@ -28,5 +29,6 @@ class CloudResourceTexts(private val context: Context) : LlmPhrases {
     override fun pageHandedOver(after: String?) = s(R.string.cloud_page_handed_over)
     override fun connectionLost() = s(R.string.cloud_connection_lost)
     override fun offerInternet() = s(R.string.cloud_offer_internet)
+    override fun chooseYourself() = s(R.string.cloud_choose_yourself)
     override fun openingFix() = s(R.string.cloud_opening_fix)
 }

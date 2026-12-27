@@ -72,7 +72,10 @@ class DialogConfirmSafetyTest {
         assertEquals(listOf(Utterance.Template(Phrase.CANCELLED)), spoken(effects))
     }
 
-    // --- Ö-2: soft yes words only for Low risk ---
+    /** Neither yes nor no: the words are looked at (rules, cloud); nobody could tell. */
+    private fun nobodyKnows(): List<DialogEffect> = send(DialogEvent.AnswerRead(last<Decide>().requestId, null))
+
+    // --- Ö-2, widened 27.12.2026: every natural assent is a yes; the most serious steps ask again on the screen ---
 
     @Test
     fun softYesConfirmsLowRisk() {
@@ -81,25 +84,50 @@ class DialogConfirmSafetyTest {
     }
 
     @Test
-    fun softYesIsUnclearForMediumOrHighRisk() {
-        toAwaiting(lowRisk = false)
-        val effects = send(Heard("tamam"))
-        assertTrue(effects.none { it is Execute })
-        assertEquals(listOf(Utterance.Template(Phrase.CONFIRM_AGAIN)), spoken(effects))
-        send(SpeechFinished(last<Speak>().utteranceId))
-        assertTrue("explicit yes still works", send(Heard("evet")).any { it is Execute })
+    fun softYesAndTheQuestionsVerbConfirmOtherJobsToo() {
+        for (yes in listOf("tamam", "olur", "aynen", "aç", "hadi aç")) {
+            val id = toAwaiting(lowRisk = false)
+            assertTrue(yes, send(Heard(yes)).contains(Execute(id)))
+            send(StopPressed)
+        }
     }
 
     @Test
-    fun softYesDuringReadbackKeepsTheRiskRule() {
+    fun softYesFromAPartialTranscriptIsNoYes() {
         toReadingBack(lowRisk = false)
-        assertTrue(send(Heard("peki")).none { it is Execute })
+        assertTrue(send(Heard("peki", partialOnly = true)).none { it is Execute })
+    }
+
+    @Test
+    fun wordsThatAreNoAnswerAreUnderstoodBeforeAskingAgain() {
+        val id = toAwaiting()
+        send(Heard("e he anam bi bak hele"))
+        val asked = last<Decide>()
+        assertEquals("Google Haritalar uygulamasını açayım mı?", asked.question)
+        assertTrue(send(DialogEvent.AnswerRead(asked.requestId, true)).contains(Execute(id)))
+    }
+
+    @Test
+    fun aNewWishAfterANoIsDecided() {
+        toAwaiting()
+        val effects = send(Heard("hayır feneri aç"))
+        assertTrue(effects.none { it is Execute })
+        val id = last<Decide>().requestId
+        assertTrue(send(DialogEvent.Proceeding(id, "Feneri yakıyorum.")).contains(Execute(id)))
+    }
+
+    @Test
+    fun aNoWithOtherWordsIsStillANo() {
+        toAwaiting()
+        send(Heard("hayır yarın bakarım ona"))
+        assertEquals(listOf(Utterance.Template(Phrase.CANCELLED)), spoken(nobodyKnows()))
     }
 
     @Test
     fun lowRiskSurvivesTheSecondQuestion() {
         val id = toAwaiting(lowRisk = true)
         send(Heard("bilmiyorum"))
+        nobodyKnows()
         send(SpeechFinished(last<Speak>().utteranceId))
         assertTrue(send(Heard("tamam")).contains(Execute(id)))
     }
@@ -141,6 +169,7 @@ class DialogConfirmSafetyTest {
         toAwaiting()
         send(TypingStarted)
         send(TextEntered("bilmiyorum"))
+        nobodyKnows()
         val after = send(SpeechFinished(last<Speak>().utteranceId))
         assertTrue(after.any { it is ScheduleTimer })
         assertTrue(after.contains(StartListening))

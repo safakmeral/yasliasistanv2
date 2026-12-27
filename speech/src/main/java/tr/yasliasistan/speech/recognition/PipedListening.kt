@@ -17,6 +17,9 @@ import android.system.Os
 import android.system.OsConstants
 import tr.yasliasistan.core.dialog.UtteranceEnd
 import tr.yasliasistan.core.log.SafeLog
+import tr.yasliasistan.speech.ears.Ears
+import tr.yasliasistan.speech.ears.SmallEar
+import tr.yasliasistan.speech.whisper.CallTail
 import tr.yasliasistan.speech.whisper.EnergyVad
 import tr.yasliasistan.speech.whisper.MicRecorder
 import tr.yasliasistan.speech.whisper.WakeListener
@@ -31,6 +34,8 @@ import tr.yasliasistan.speech.whisper.WhisperTranscriber
  * - a stuck recognizer is replaced by a new one that hears the same words again.
  *
  * The pipe goes only to the on-device recognizer; the sound stays in memory and is wiped (NFG-16/48/49).
+ * Since 27.12.2026 two more recognizers hear the same sound ([Ears]): a small one inside the app and, only with
+ * the user's separate consent, a large one on the internet.
  * Main thread only.
  */
 @TargetApi(Build.VERSION_CODES.TIRAMISU)
@@ -54,12 +59,13 @@ internal class PipedListening(
     val running: Boolean get() = session != null
 
     fun start(listener: SpeechListener, config: ListenConfig) {
-        session?.turn?.cancelRequested()
+        cancel()
         session = Session(listener, config).also { it.begin() }
     }
 
     fun speechOver(): Boolean {
         val turn = session?.turn ?: return false
+        session?.ordinary()
         turn.speechOver()
         return !turn.isFinished
     }
@@ -69,7 +75,7 @@ internal class PipedListening(
     }
 
     fun cancel() {
-        session?.turn?.cancelRequested()
+        session?.cancel()
     }
 
     private inner class Session(private val listener: SpeechListener, private val config: ListenConfig) : MicRecorder.Callbacks {
@@ -77,6 +83,12 @@ internal class PipedListening(
         private val feed = AudioFeed(maxSamples = (((if (config.duringSpeech) 2 else 1) * config.maxMs + 5_000) * MicRecorder.RATE / 1000).toInt())
         private val recorder = MicRecorder(this, echoCancel = config.duringSpeech)
         private val vad = EnergyVad(if (config.duringSpeech) EnergyVad.Config.DURING_SPEECH else EnergyVad.Config())
+        private val ears = Ears(handler, feed)
+        private var speaking = false
+        private var quietFrames = 0
+
+        /** Nothing of ours is in the air: the other recognizers may help. */
+        private var ordinary = !config.duringSpeech
         private var attempt: Attempt? = null
         private var replays = 0
         private var lastVoicePost = 0L
@@ -98,7 +110,7 @@ internal class PipedListening(
                     recorder.requestStop()
                     attempt?.close()
                     attempt = null
-                    feed.wipe()
+                    feed.end()
                 }
             },
             listener = object : SpeechListener by listener {
@@ -108,8 +120,15 @@ internal class PipedListening(
                 }
 
                 override fun onOutcome(outcome: SpeechOutcome) {
-                    if (session === this@Session) session = null
                     if (outcome is SpeechOutcome.Heard && !outcome.partialOnly) deafTurns = 0
+                    val heard = outcome as? SpeechOutcome.Heard
+                    val askOthers = ordinary && (heard != null || (outcome == SpeechOutcome.NothingHeard && voiceFrames >= MIN_VOICE_FRAMES))
+                    if (askOthers) ears.decide(heard, ::deliver) else deliver(outcome)
+                }
+
+                private fun deliver(outcome: SpeechOutcome) {
+                    if (session === this@Session) session = null
+                    ears.close()
                     SafeLog.event(TAG, "turn over: ${outcome.kind()} after ${elapsed()} ms")
                     if (outcome is SpeechOutcome.Heard) SafeLog.content(TAG) { "heard: ${outcome.text}" }
                     listener.onOutcome(outcome)
@@ -117,7 +136,32 @@ internal class PipedListening(
             },
         )
 
+        /** Our own sentence is over, or there was none. */
+        fun ordinary() {
+            ordinary = true
+            if (!turn.hasText) ears.allowLarge()
+        }
+
+        fun cancel() {
+            if (!turn.isFinished) return turn.cancelRequested()
+            // Over already, only the other recognizers were still being asked.
+            session = null
+            ears.close()
+            listener.onOutcome(SpeechOutcome.Cancelled)
+        }
+
         fun begin() {
+            SmallEar.warmUp()
+            if (ordinary) ears.allowLarge()
+            // "Liva feneri aç" in one breath: what was said right after the call goes ahead of the new sound.
+            if (!config.duringSpeech) CallTail.take(SystemClock.elapsedRealtime())?.let {
+                feed.append(it, it.size)
+                voiceFrames = MIN_VOICE_FRAMES
+                speaking = true
+                ears.voice(0)
+                SafeLog.event(TAG, "goes on after the call with ${it.size / (MicRecorder.RATE / 1000)} ms")
+                it.fill(0)
+            }
             recorder.start()
             // Device finding: a recognizer opened right after the last one was closed can get stuck.
             val rest = lastClosedAt + REST_MS - SystemClock.elapsedRealtime()
@@ -139,7 +183,15 @@ internal class PipedListening(
 
         override fun onFrame(frame: ShortArray, length: Int) {
             feed.append(frame, length)
-            if (!vad.process(frame, length)) return
+            val voice = vad.process(frame, length)
+            // Of a sentence begun in one breath with the call, the detector only sees the end.
+            if (speaking && !voice && quietFrames++ < QUIET_FRAMES) return
+            if (voice) quietFrames = 0
+            if (voice != speaking) {
+                speaking = voice
+                if (voice) ears.voice(feed.size - ONSET_SAMPLES) else ears.quiet(feed.size)
+            }
+            if (!voice) return
             voiceFrames++
             val now = SystemClock.elapsedRealtime()
             if (now - lastVoicePost < VOICE_POST_MS) return
@@ -191,6 +243,7 @@ internal class PipedListening(
         }
 
         private fun askSmallModel() {
+            if (SmallEar.available) return turn.nothingHeard() // it is asked anyway
             val model = WhisperModelStore.forContext(context).find(WakeListener.MODEL.fileName)
             if (model == null) {
                 turn.nothingHeard()
@@ -298,7 +351,8 @@ internal class PipedListening(
             if (!closed) owner.attemptOver(this, stuck, error)
         }
 
-        private fun words(bundle: Bundle?) = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+        private fun guesses(bundle: Bundle?) = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+        private fun words(bundle: Bundle?) = guesses(bundle).firstOrNull()
 
         override fun onReadyForSpeech(params: Bundle?) {
             wasReady = true
@@ -314,7 +368,9 @@ internal class PipedListening(
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
-            if (!closed) words(partialResults)?.let(owner.turn::onPartial)
+            if (closed) return
+            val said = guesses(partialResults)
+            said.firstOrNull()?.let { owner.turn.onPartial(it, said.drop(1)) }
         }
 
         override fun onResults(results: Bundle?) {
@@ -347,6 +403,12 @@ internal class PipedListening(
         /** 300 ms of voice: less is a click, not a word. */
         const val MIN_VOICE_FRAMES = 10
         const val LEAD_SAMPLES = MicRecorder.RATE / 2
+
+        /** The detector notices a voice a few frames late, and soft first sounds not at all. */
+        const val ONSET_SAMPLES = MicRecorder.RATE * 4 / 10
+
+        /** On top of the detector's own 300 ms: a gap between two words is no pause yet. */
+        const val QUIET_FRAMES = 3
         const val SMALL_MODEL_SAMPLES = MicRecorder.RATE * 9
     }
 }

@@ -23,6 +23,17 @@
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- U-5 device check: a typed command handed to the assistant, started with adb. -->
+        <receiver
+            android:name=".device.ScreenProbeReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <activity
+            android:name=".wake.FileProbeActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".wake.HearProbeActivity"
             android:exported="true"

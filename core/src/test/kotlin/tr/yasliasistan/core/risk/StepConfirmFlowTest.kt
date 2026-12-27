@@ -53,8 +53,9 @@ class StepConfirmFlowTest {
     }
 
     @Test
-    fun softAssentIsNotAYesForMediumOrHigh() {
-        val f = flow(Risk.MEDIUM)
+    fun softAssentIsAYesForMediumButNeverForHigh() {
+        assertEquals(Confirmed, flow(Risk.MEDIUM).on(Heard("tamam")))
+        val f = flow(Risk.HIGH)
         assertEquals(Asking(AGAIN), f.on(Heard("tamam")))
         assertEquals(Declined, f.on(Heard("olur"))) // second unclear answer: no
     }
