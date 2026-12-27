@@ -3,12 +3,15 @@ package tr.yasliasistan.core.context
 import tr.yasliasistan.core.clarify.CommandWords
 import tr.yasliasistan.core.clarify.Daily
 import tr.yasliasistan.core.clarify.DailyTexts
+import tr.yasliasistan.core.clarify.RestoreIntents
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.MediaKey
+import tr.yasliasistan.core.decision.Restorable
 import tr.yasliasistan.core.decision.SoundTarget
+import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.core.decision.VolumeChange
 
 /**
@@ -83,6 +86,13 @@ internal object Relations {
         else -> null
     }
 
+    /** "Eski haline getir" without saying what: whatever was changed last goes back to where it was before. */
+    fun restored(last: Action?): Decision.Act? = when {
+        last is Action.OpenSystemScreen && !last.guide -> RestoreIntents.act(if (last.screen == SystemScreen.BRIGHTNESS) Restorable.BRIGHTNESS else Restorable.TEXT_SIZE)
+        last is Action.AdjustVolume && last.target == SoundTarget.MEDIA || last is DailyAction.SetVolumeLevel && last.target == SoundTarget.MEDIA -> RestoreIntents.act(Restorable.SOUND)
+        else -> null
+    }
+
     fun cancelAlarm(a: DailyAction.SetAlarm) = DailyAction.CancelAlarm(a.hour, a.minute).let { act(it, DailyTexts.cancelAlarm(it), DailyTexts.confirmCancelAlarm(it)) }
     fun cancelTimer() = act(DailyAction.CancelTimer, DailyTexts.cancelTimer(), DailyTexts.confirmCancelTimer())
     fun media(key: MediaKey) = act(DailyAction.PressMedia(key), DailyTexts.media(key), DailyTexts.confirmMedia(key))
@@ -115,7 +125,7 @@ internal object Relations {
  */
 internal object FollowUpCommands {
 
-    /** "A little", in the many ways people say it. Others are learned ([PhraseBook]) or taken from their place ([oddAmount]). */
+    /** "A little", in the many ways people say it. Others are learned ([PhraseBook]) or taken from their place ([SpokenAmounts]). */
     val amounts = setOf(
         "tik", "tikcik", "azicik", "azcik", "birazcik", "biraz", "kademe", "nebze", "gidim", "gidimcik", "tutam", "parmak", "parca", "miktar", "ufak", "ufacik", "minik", "hafif", "hafifce",
         "zirnik", "damla", "milim", "santim", "dirhem", "kirinti", "cimdik", "nefes", "adim", "basamak", "cizgi",
@@ -144,7 +154,7 @@ internal object FollowUpCommands {
 
     /** What is left after the words known here; the cloud's answer teaches these ([PhraseBook.learn]). */
     fun strangers(tokens: List<String>, soft: Set<String> = emptySet()) =
-        content(tokens).filterNot { it in little || it in soft || isUp(it) || isDown(it) || isOff(it) || isBack(it) || it in notEnough || it in tooMuch || it in goOn }
+        content(tokens).filterNot { it in little || SpokenAmounts.isCount(it) || it in soft || isUp(it) || isDown(it) || isOff(it) || isBack(it) || it in notEnough || it in tooMuch || it in goOn }
 
     fun hasDirectionOrMore(tokens: List<String>) = tokens.any { isUp(it) || isDown(it) || it == "daha" || it == "tik" }
 
@@ -152,11 +162,7 @@ internal object FollowUpCommands {
      * "Bi zerre daha büyüt": a word standing between "bir" and "daha" next to a verb of size can only be an amount.
      * Not with "aç" ("bir şarkı daha aç").
      */
-    private fun oddAmount(t: List<String>): String? {
-        val i = t.indexOf("daha")
-        if (i < 2 || t[i - 2] !in setOf("bir", "bi")) return null
-        return t[i - 1].takeIf { t.any { w -> (isUp(w) || isDown(w)) && !CommandWords.isVerbOf(w, "ac") } }
-    }
+    private fun oddAmounts(t: List<String>): List<String> = SpokenAmounts.oddWords(t) { (isUp(it) || isDown(it)) && !CommandWords.isVerbOf(it, "ac") }
 
     /** One of the words is an order of its own. */
     fun namesAnAct(tokens: List<String>) = tokens.any { CommandWords.isVerbOf(it, "ara", "yaz", "gonder", "at", "cal", "oku", "goster", "bul", "kur", "sil", "gec", "git", "gir", "cik", "ver", "al", "koy", "soyle", "anlat", "kapat", "durdur", "oynat", "cek", "yolla") }
@@ -166,7 +172,7 @@ internal object FollowUpCommands {
     fun of(command: Command, last: Action?, soft: Set<String> = emptySet()): Decision.Act? {
         last ?: return null
         AmountShift.of(command, last, soft)?.let { return it }
-        return ordinary(command, last, soft + listOfNotNull(oddAmount(command.tokens)))
+        return ordinary(command, last, soft + oddAmounts(command.tokens))
     }
 
     private fun ordinary(command: Command, last: Action, soft: Set<String>): Decision.Act? {
@@ -184,6 +190,7 @@ internal object FollowUpCommands {
         val undo = words.any { it in setOf("iptal", "vazgectim", "vazgec", "gerial") || CommandWords.isVerbOf(it, "sil") } ||
             (words.any { it == "geri" } && t.any { it == "al" }) || (words.any { it == "eski" || it == "eskisi" || it == "onceki" } && words.size > 1)
         return when {
+            words.any { it == "eski" || it == "eskisi" || it == "onceki" } -> Relations.restored(last) ?: Relations.apply(Relation.UNDO, last)
             undo -> Relations.apply(Relation.UNDO, last)
             up && down -> null
             // "Çok küçük", "hâlâ kısık", "fazla büyük oldu": how it is, not where it should go.

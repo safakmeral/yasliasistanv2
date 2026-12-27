@@ -45,6 +45,9 @@
     -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
+    <!-- "Candy Crush'ı sil": only opens the phone's own "kaldırılsın mı?" window; the user's touch there removes the app. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- "Telefonu titreşime al": an app may switch the ringer only with this access, which the user gives on the
          phone's own page (optional; without it the sound page is used). Notifications are never read. -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />

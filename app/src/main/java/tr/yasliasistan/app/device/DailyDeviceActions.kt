@@ -37,6 +37,10 @@ class AndroidPhoneFacts(context: Context) : PhoneFacts {
 
     override fun now(): LocalDateTime = LocalDateTime.now()
 
+    override fun district(): String? = DutyMemory.district(context)
+
+    override fun duty(): List<String> = DutyMemory.lately()
+
     override fun sound(): PhoneFacts.Sound? = sound.state()
 
     override fun battery(): PhoneFacts.Battery? {
@@ -128,7 +132,8 @@ internal class DailyDeviceActions(private val context: Context) {
         }
         // Several screen steps: AndroidDeviceActions.runAsync.
         is DailyAction.SetSwitch, is DailyAction.CallNumber, is DailyAction.Teach, is DailyAction.CancelAlarm, DailyAction.CancelTimer,
-        is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage, is DailyAction.WriteComment -> DeviceResult.Failed(null)
+        is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage, is DailyAction.WriteComment,
+        is DailyAction.StoreJob, is DailyAction.RemoveApp, is DailyAction.FindPharmacy, is DailyAction.Restore -> DeviceResult.Failed(null)
     }
 
     private fun alarm(a: DailyAction.SetAlarm): DeviceResult {
@@ -177,6 +182,7 @@ internal class DailyDeviceActions(private val context: Context) {
         val noBrowser = "Bunu açacak bir uygulama bulamadım."
         return when (s.place) {
             SearchPlace.WEB -> start("Sonuçlar ekranda.", view("https://www.google.com/search?q=$q"), failed = noBrowser)
+            SearchPlace.IMAGES -> start("Resimler ekranda.", view("https://www.google.com/search?udm=2&q=$q"), failed = noBrowser)
             SearchPlace.YOUTUBE -> start(
                 "Videolar ekranda.",
                 view("https://www.youtube.com/results?search_query=$q", "com.google.android.youtube"),

@@ -168,7 +168,8 @@ class PhraseBook(private val store: NoteStore, private val clock: () -> Long = S
     )
 
     private companion object {
-        const val VERSION = 1L
+        /** Raised when what earlier versions learned must not be used any more (2: "Subway Surf indir" as "Play Store'u aç"). */
+        const val VERSION = 2L
         const val MAX_ENTRIES = 80
         const val MAX_SOFT_WORDS = 40
         const val MAX_SOFT = 2

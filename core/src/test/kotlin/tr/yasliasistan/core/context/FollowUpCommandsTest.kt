@@ -73,7 +73,8 @@ class FollowUpCommandsTest {
         assertEquals(DailyAction.Torch(true), after(DailyAction.Torch(false), "tekrar aç"))
         assertEquals(DailyAction.PressMedia(MediaKey.PAUSE), after(DailyAction.Play("neşet ertaş"), "kapat"))
         assertEquals(DailyAction.SetSwitch(PhoneToggle.LOCATION, false), after(DailyAction.SetSwitch(PhoneToggle.LOCATION, true), "geri al"))
-        assertEquals(smaller, after(bigger, "eski haline getir"))
+        assertEquals(DailyAction.Restore(tr.yasliasistan.core.decision.Restorable.TEXT_SIZE), after(bigger, "eski haline getir"))
+        assertEquals(smaller, after(bigger, "geri al"))
     }
 
     @Test

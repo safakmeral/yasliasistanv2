@@ -297,7 +297,7 @@ class LanguageModelLayer(
             if (touched != null && prepared.sentScreen?.elements.isNullOrEmpty() && prepared.outsidePage) {
                 return Called.Ended(phrases.pageHandedOver(touched))
             }
-            val extras = PromptExtras(prepared.apps, followUp = mode == Mode.ANSWER, stepsOnly = mode == Mode.STEPS, question = prepared.question, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart)
+            val extras = PromptExtras(prepared.apps, now = java.time.LocalDateTime.now(), followUp = mode == Mode.ANSWER, stepsOnly = mode == Mode.STEPS, question = prepared.question, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart)
             fun read(answer: kotlinx.serialization.json.JsonObject): DecodedReply? = when (val parsed = ModelReplyParser.parse(answer)) {
                 is ParseResult.Rejected -> null.also { rejected(parsed.error) }
                 is ParseResult.Ok -> ReplyDecoder(masking, prepared.snapshot, prepared.sentScreen, prepared.apps).decode(parsed.reply)

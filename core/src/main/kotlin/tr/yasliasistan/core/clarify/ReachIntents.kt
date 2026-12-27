@@ -226,6 +226,7 @@ internal object ReachIntents {
     private fun search(command: Command): Decision? {
         val t = command.tokens
         val words = SpokenWords.of(command.raw).words
+        images(t, words)?.let { return it }
         if (t.any(::isYouTube)) {
             if (t.none(::isPlayVerb)) return null
             val q = query(words) { isYouTube(it) || isPlayVerb(it) || it == "videosu" && false }
@@ -252,6 +253,22 @@ internal object ReachIntents {
             return if (q.isEmpty()) ask(SearchPlace.WEB) else act(SearchPlace.WEB, q)
         }
         return null
+    }
+
+    private fun isPicture(w: String) = Regex("^(resim|resmi|resimler\\w*|resimleri\\w*|resmini|fotograf\\w*|foto|fotosu\\w*|gorsel\\w*)$").matches(w)
+
+    /** "Google'dan gül resmi göster", "kedi resimleri bul": pictures of a thing, from the internet. Own photos were read before. */
+    private fun images(t: List<String>, words: List<SpokenWords.Word>): Decision? {
+        if (t.none(::isPicture) || t.any(::isYouTube)) return null
+        val web = t.any(::isWeb)
+        val show = t.any { isSearchVerb(it) || CommandWords.isVerbOf(it, "ac", "cikar") || it == "gormek" || it == "goreyim" }
+        if (!show || t.size > 10 || t.any { it.startsWith("galeri") || it.startsWith("cek") || it.startsWith("telefon") || it.startsWith("album") || it.startsWith("whatsap") || it == "son" }) return null
+        val left = words.filterNot { w -> w.norm.split(' ').any { isPicture(it) || isWeb(it) || isSearchVerb(it) || CommandWords.isVerbOf(it, "ac", "cikar") || it == "gormek" || it == "goreyim" } }
+            .dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
+        // "Ayşe'nin resmini göster": a person's picture is on this phone, not on the internet.
+        if (left.isEmpty()) return if (web) ask(SearchPlace.IMAGES) else null
+        if (!web && left.any { it.ending in setOf("in", "un", "nin", "nun", "im", "um") }) return null
+        return act(SearchPlace.IMAGES, left.joinToString(" ") { it.raw }.take(MAX_QUERY))
     }
 
     private val routeTail = Regex("\\b(yol tarif\\w*( (ver|al|goster|ac)\\w*)?|yolu(nu)? (tarif et|goster|bul|ac)\\w*|nasil (giderim|gidebilirim|gidilir|gidecegim|gideriz|gidiyoruz|varirim)|gitmek istiyorum|yolu goster\\w*|navigasyon\\w* (ac|baslat)\\w*|beni gotur\\w*|gotur beni)\\b")

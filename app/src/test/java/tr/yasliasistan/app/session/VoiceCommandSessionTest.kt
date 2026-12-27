@@ -38,7 +38,7 @@ class VoiceCommandSessionTest {
     private val background = HeldBackground()
     private val session = AssistantSession(
         scheduler = timers,
-        decisions = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(OpenAppRule { listOf(settings, maps) }))), Phrases),
+        decisions = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(OpenAppRule { listOf(settings, maps) }))), Phrases, risk = ASKS_FOR_MAPS),
         background = background,
         speaker = speaker,
         texts = Texts,

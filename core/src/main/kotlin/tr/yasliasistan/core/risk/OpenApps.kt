@@ -22,6 +22,7 @@ object OpenApps {
     /** Apps whose texts are published for everybody (video titles, singers). */
     private val PUBLIC = setOf(
         "com.google.android.youtube", "com.google.android.apps.youtube.music", "com.google.android.youtube.tv", "com.spotify.music", "com.netflix.mediaclient",
+        "com.android.vending",
     )
 
     fun isPublic(packageName: String?): Boolean = packageName in PUBLIC

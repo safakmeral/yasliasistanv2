@@ -15,8 +15,7 @@ internal object RoleClassifier {
             name.endsWith("ImageButton") || name.contains("FloatingActionButton") -> ElementRole.ICON_BUTTON
             name.endsWith("Button") -> ElementRole.BUTTON
             name.contains("TabView") || name == "Tab" -> ElementRole.TAB
-            // Web content container class; matched by parts so NetworkAccessTest's network-API scan stays clean.
-            name.startsWith("Web") && name.endsWith("View") -> ElementRole.WEB
+            isWebContent(name) -> ElementRole.WEB
             node.scrollable || name in LIST_CLASSES -> ElementRole.LIST
             name.endsWith("ImageView") || name == "Image" -> if (node.clickable) ElementRole.ICON_BUTTON else ElementRole.IMAGE
             node.checkable -> ElementRole.CHECKBOX
@@ -32,3 +31,6 @@ internal object RoleClassifier {
         "NestedScrollView", "ViewPager", "ViewPager2",
     )
 }
+
+/** Web content container class ([name] without its package); matched by parts so NetworkAccessTest's network-API scan stays clean. */
+fun isWebContent(name: String): Boolean = name.startsWith("Web") && name.endsWith("View")

@@ -230,9 +230,9 @@ class ClarificationTest {
     }
 
     @Test
-    fun partialTranscriptIsReadBackEvenForLowRisk() {
+    fun aHarmlessJobIsDoneAtOnceAlsoFromAPartialTranscript() {
         val c = Harness().coordinator
-        assertEquals(DialogEvent.Understood(1, "VOLUME?true", lowRisk = true), c.decide(1, "sesi aç", partialOnly = true))
+        assertEquals(DialogEvent.Proceeding(1, "VOLUME:true"), c.decide(1, "sesi aç", partialOnly = true))
     }
 
     @Test

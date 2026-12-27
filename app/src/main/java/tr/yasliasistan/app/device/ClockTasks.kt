@@ -20,7 +20,9 @@ import tr.yasliasistan.core.action.TaskStep
 import tr.yasliasistan.core.clarify.DailyTexts
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.guide.AlarmOff
-import tr.yasliasistan.core.guide.LabelTap
+import tr.yasliasistan.core.guide.CancelTimer
+import tr.yasliasistan.core.guide.SeenOnPage
+import tr.yasliasistan.core.guide.TimerFace
 import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import java.time.Instant
@@ -35,6 +37,15 @@ internal object RunningTimer {
         endsAt = SystemClock.elapsedRealtime() + t.seconds * 1000L
         label = t.label
     }
+
+    /** Found running on the clock's own page. */
+    fun set(leftSeconds: Int) {
+        endsAt = SystemClock.elapsedRealtime() + leftSeconds * 1000L
+        label = null
+    }
+
+    /** Seconds to go; null = none is known to run. */
+    fun left(): Int? = if (endsAt == 0L) null else ((endsAt - SystemClock.elapsedRealtime()) / 1000).toInt().takeIf { it > 0 }
 }
 
 /**
@@ -114,40 +125,92 @@ internal class ClockTasks(private val context: Context) {
     fun cancelTimer(done: (DeviceResult) -> Unit) {
         val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
         if (!open(AlarmClock.ACTION_SHOW_TIMERS)) return done(DeviceResult.Failed("Saat uygulamasını açamadım."))
-        val names = listOf("İptal et", "İptal", "Sıfırla", "Sil", "Kapat", "Cancel", "Reset", "Dismiss", "Delete")
+        val ours = RunningTimer.left()
         main.postDelayed({
-            runner.runTask(listOf(TaskStep(LabelTap(names), explore = null, name = "İptal et", verify = false, approved = true, told = false, patienceMs = 2_500))) { outcome ->
-                SafeLog.event(TAG, "timer off: $outcome")
-                done(
-                    when (outcome) {
-                        is TaskOutcome.Completed -> DeviceResult.Done("Zamanlayıcıyı kapattım.", back = true).also { RunningTimer.endsAt = 0 }
-                        is TaskOutcome.Stopped -> DeviceResult.Failed("Durdum.", final = true)
-                        is TaskOutcome.NeedsUser -> DeviceResult.Done("Çalışan bir zamanlayıcı yok.", back = true)
-                        else -> DeviceResult.Failed(outcome.message)
-                    },
-                )
+            press(runner, { RunningTimer.left() }) { found ->
+                when (found) {
+                    true -> done(DeviceResult.Done("Zamanlayıcıyı kapattım.", back = true)).also { RunningTimer.endsAt = 0 }
+                    // Ours is not there (the user changed it by hand): the one that is shown.
+                    false -> if (ours == null) done(DeviceResult.Done("Çalışan bir zamanlayıcı yok.", back = true)) else press(runner, { null }) { any ->
+                        RunningTimer.endsAt = 0
+                        done(DeviceResult.Done(if (any == true) "Zamanlayıcıyı kapattım." else "Çalışan bir zamanlayıcı yok.", back = true))
+                    }
+                    null -> done(DeviceResult.Failed("Durdum.", final = true))
+                }
             }
         }, OPEN_MS)
     }
 
-    /** The clock app cannot change a running timer from outside: it is ended and started again with what is left. */
+    /** Presses "İptal et" of that timer and waits until the page shows it gone. true = gone, false = not found, null = stopped. */
+    private fun press(runner: ScreenActionRunner, left: () -> Int?, done: (Boolean?) -> Unit) {
+        val cancel = TaskStep(CancelTimer(left), explore = ScrollDirection.LEFT, name = "İptal et", verify = false, approved = true, told = false, patienceMs = 2_000)
+        var before = 0
+        val seen = TaskStep(SeenOnPage { s -> before = CancelTimer.buttons(s).size; true }, explore = null, verify = false, told = false)
+        val gone = TaskStep(
+            SeenOnPage(steadyMs = STEADY_MS) { s -> left()?.let { TimerFace.find(s, it) == null } ?: (CancelTimer.buttons(s).size < before || before == 0) },
+            explore = null, verify = false, told = false, patienceMs = 3_000,
+        )
+        runner.runTask(listOf(seen, cancel, gone)) { outcome ->
+            SafeLog.event(TAG, "timer off: $outcome")
+            done(if (outcome is TaskOutcome.Completed) true else if (outcome is TaskOutcome.Stopped) null else false)
+        }
+    }
+
+    /**
+     * The clock app cannot change a running timer from outside: it is ended and started again with what is left. What is
+     * said comes from the page: the old time has to be gone before the new one is asked for (One UI swallows both when
+     * they follow each other at once), and the new time has to be there before "ekledim" is said.
+     */
     fun extendTimer(a: DailyAction.ExtendTimer, run: (DailyAction) -> DeviceResult, done: (DeviceResult) -> Unit) {
-        val label = RunningTimer.label
-        fun left() = ((RunningTimer.endsAt - SystemClock.elapsedRealtime()) / 1000).toInt()
-        fun start(seconds: Int, said: (Int) -> String) {
-            val result = run(DailyAction.StartTimer(seconds, label))
-            done(if (result is DeviceResult.Done) DeviceResult.Done(said(seconds), back = true) else result)
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        val known = RunningTimer.left()
+        if (known != null && known + a.by !in MIN_LEFT_S..DailyAction.StartTimer.MAX_SECONDS) {
+            return done(DeviceResult.Failed("O kadar kısaltamam, zaten ${DailyTexts.length(known)} kaldı.", final = true))
         }
-        if (RunningTimer.endsAt == 0L || left() <= 0) {
-            if (a.by < 0) return done(DeviceResult.Failed("Çalışan bir zamanlayıcı yok.", final = true))
-            return start(a.by) { "Süre dolmuştu. ${DailyTexts.length(it)} yeniden başladı." }
-        }
-        if (left() + a.by !in MIN_LEFT_S..DailyAction.StartTimer.MAX_SECONDS) return done(DeviceResult.Failed("O kadar kısaltamam, zaten ${DailyTexts.length(left())} kaldı.", final = true))
+        if (!open(AlarmClock.ACTION_SHOW_TIMERS)) return done(DeviceResult.Failed("Saat uygulamasını açamadım."))
+        main.postDelayed({
+            if (known != null) replace(a, runner, run, done) else {
+                // Started by hand, or before the assistant was last closed: the page tells how much is left.
+                var left: Int? = null
+                val look = TaskStep(SeenOnPage { s -> TimerFace.only(s)?.also { left = it } != null }, explore = null, verify = false, told = false, patienceMs = 1_500)
+                runner.runTask(listOf(look)) {
+                    val now = left
+                    when {
+                        now != null -> { RunningTimer.set(now); replace(a, runner, run, done) }
+                        a.by < 0 -> done(DeviceResult.Failed("Çalışan bir zamanlayıcı yok.", final = true))
+                        else -> begin(a.by, runner, run, done) { "Süre dolmuştu. ${DailyTexts.length(it)} yeniden başladı." }
+                    }
+                }
+            }
+        }, OPEN_MS)
+    }
+
+    private fun replace(a: DailyAction.ExtendTimer, runner: ScreenActionRunner, run: (DailyAction) -> DeviceResult, done: (DeviceResult) -> Unit) {
         val end = RunningTimer.endsAt + a.by * 1000L
-        cancelTimer { off ->
-            if (off is DeviceResult.Failed) return@cancelTimer done(off)
-            start(((end - SystemClock.elapsedRealtime()) / 1000).toInt().coerceAtLeast(1)) { DailyTexts.extended(a, it) }
+        press(runner, { RunningTimer.left() }) { gone ->
+            if (gone == null) return@press done(DeviceResult.Failed("Durdum.", final = true))
+            if (!gone) return@press done(DeviceResult.Failed("Süreyi değiştiremedim, zamanlayıcınız eski süresiyle ekranda.", final = true))
+            begin(((end - SystemClock.elapsedRealtime()) / 1000).toInt().coerceAtLeast(1), runner, run, done) { DailyTexts.extended(a, it) }
         }
+    }
+
+    /** Starts a timer and looks at the page whether it really counts; once more when it does not. */
+    private fun begin(seconds: Int, runner: ScreenActionRunner, run: (DailyAction) -> DeviceResult, done: (DeviceResult) -> Unit, again: Boolean = true, said: (Int) -> String) {
+        val result = run(DailyAction.StartTimer(seconds, RunningTimer.label))
+        if (result !is DeviceResult.Done) return done(result)
+        main.postDelayed({
+            open(AlarmClock.ACTION_SHOW_TIMERS)
+            val counts = TaskStep(SeenOnPage { s -> RunningTimer.left()?.let { TimerFace.find(s, it) } != null }, explore = null, verify = false, told = false, patienceMs = 3_000)
+            runner.runTask(listOf(counts)) { outcome ->
+                SafeLog.event(TAG, "timer counts: $outcome")
+                when {
+                    outcome is TaskOutcome.Completed -> done(DeviceResult.Done(said(seconds)))
+                    outcome is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
+                    again && RunningTimer.left() != null -> begin(RunningTimer.left()!!, runner, run, done, again = false, said = said)
+                    else -> done(DeviceResult.Failed("Zamanlayıcıyı yeniden başlattım ama ekranda göremedim. Bir bakar mısınız?", final = true))
+                }
+            }
+        }, REACT_MS)
     }
 
     /** The new alarm first, so that in no case none is left. */
@@ -179,6 +242,7 @@ internal class ClockTasks(private val context: Context) {
         const val OPEN_MS = 900L
         const val REACT_MS = 500L
         const val MIN_LEFT_S = 3
+        const val STEADY_MS = 600L
         const val MAX_ROUNDS = 6
         const val MAX_ALARMS = 30
     }

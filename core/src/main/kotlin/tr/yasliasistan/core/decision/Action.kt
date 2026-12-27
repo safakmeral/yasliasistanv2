@@ -84,7 +84,7 @@ sealed interface Action {
     }
 
     /** One step louder or quieter, or only the volume bar ([target] tells which sound). */
-    data class AdjustVolume(val change: VolumeChange, val target: SoundTarget = SoundTarget.MEDIA) : Action {
+    data class AdjustVolume(val change: VolumeChange, val target: SoundTarget = SoundTarget.MEDIA, val steps: Int = 1) : Action {
         override val spokenName get() = change.name
     }
 
@@ -99,6 +99,8 @@ sealed interface Action {
         val guide: Boolean = false,
         /** An exact level ("yüzde elli"); null = one step in the direction of [raise]. */
         val percent: Int? = null,
+        /** "İki kademe": that many steps at once. */
+        val steps: Int = 1,
     ) : Action {
         override val spokenName get() = screen.name
     }

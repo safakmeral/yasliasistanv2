@@ -38,32 +38,32 @@ class DecisionCoordinatorTest {
     }
 
     @Test
-    fun uncertainMatchAsksForConfirmation() {
+    fun anUncertainButHarmlessMatchIsOpenedAtOnce() {
         val c = coordinator()
         assertEquals(
-            DialogEvent.Understood(3, "Google Haritalar uygulamasını açayım mı?", lowRisk = true),
+            DialogEvent.Proceeding(3, "Google Haritalar uygulamasını açıyorum."),
             c.decide(3, "haritaları aç"),
         )
         assertEquals(Action.OpenApp(maps), c.takeAction(3))
     }
 
-    /** UD-1 Ö-1, NFG-18: a partial-only transcript never acts without reading back what was heard. */
+    /** 28.12.2026: what can be put right with one more sentence is not asked about, whatever the transcript. */
     @Test
-    fun partialOnlyTranscriptAlwaysAsks() {
+    fun partialOnlyTranscriptDoesHarmlessJobsAtOnce() {
         val c = coordinator()
         assertEquals(
-            DialogEvent.Understood(4, "Ayarlar uygulamasını açayım mı?", lowRisk = true),
+            DialogEvent.Proceeding(4, "Ayarlar uygulamasını açıyorum."),
             c.decide(4, "ayarları aç", partialOnly = true),
         )
         assertEquals(Action.OpenApp(settings), c.takeAction(4))
     }
 
     @Test
-    fun partialOnlyChoiceAnswerAlsoAsks() {
+    fun partialOnlyChoiceAnswerIsTaken() {
         val c = coordinator()
         c.decide(1, "whatsapp aç")
         assertEquals(
-            DialogEvent.Understood(2, "WhatsApp Web uygulamasını açayım mı?", lowRisk = true),
+            DialogEvent.Proceeding(2, "WhatsApp Web uygulamasını açıyorum."),
             c.decide(2, "web olanı", partialOnly = true),
         )
     }

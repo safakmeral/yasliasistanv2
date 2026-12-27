@@ -67,10 +67,17 @@ internal class SoundControl(private val context: Context) {
         }
         val up = action.change == VolumeChange.UP
         return change(a, action.target, up) { now, max ->
-            val notch = (max * STEP).roundToInt().coerceAtLeast(1)
+            val notch = (max * STEP).roundToInt().coerceAtLeast(1) * action.steps
             // From nothing one small step is still nearly silent.
             if (up && now == 0) (max * FROM_ZERO).roundToInt().coerceAtLeast(1) else if (up) now + notch else now - notch
         }
+    }
+
+    /** Back to how loud it was before the assistant changed it. */
+    fun restore(): DeviceResult {
+        val a = audio ?: return DeviceResult.Failed(null)
+        val share = BeforeChange.take(tr.yasliasistan.core.decision.Restorable.SOUND) ?: return DeviceResult.Failed("Sesin eski halini bilmiyorum. Yüzde kaç olsun?", final = true)
+        return change(a, SoundTarget.MEDIA, null) { _, max -> (max * share).roundToInt() }.also { BeforeChange.take(tr.yasliasistan.core.decision.Restorable.SOUND) }
     }
 
     fun level(action: DailyAction.SetVolumeLevel): DeviceResult {
@@ -83,6 +90,7 @@ internal class SoundControl(private val context: Context) {
         val max = a.getStreamMaxVolume(stream)
         val min = a.getStreamMinVolume(stream)
         val before = a.getStreamVolume(stream)
+        if (target == SoundTarget.MEDIA) BeforeChange.note(tr.yasliasistan.core.decision.Restorable.SOUND, before.toFloat() / max)
         a.setStreamVolume(stream, to(before, max).coerceIn(min, max), AudioManager.FLAG_SHOW_UI)
         val after = a.getStreamVolume(stream)
         SafeLog.event(TAG, "volume $target $before -> $after of $max")

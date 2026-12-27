@@ -198,8 +198,8 @@ class AppPolicyTest {
     fun bankAppIsDroppedFromAChoice() {
         val c = coordinator(ziraat, ziraatTakvim)
         val event = c.decide(2, "ziraat aç")
-        // Only the calendar is left: asked first, the bank app is never offered.
-        assertEquals(DialogEvent.Understood(2, "Ziraat Takvim açayım mı?", lowRisk = true), event)
+        // Only the calendar is left: it is opened, the bank app is never offered.
+        assertTrue(event is DialogEvent.Proceeding)
         assertEquals(Action.OpenApp(ziraatTakvim), c.takeAction(2))
     }
 

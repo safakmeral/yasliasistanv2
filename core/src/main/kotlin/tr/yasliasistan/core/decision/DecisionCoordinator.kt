@@ -20,6 +20,15 @@ private object ReachWords {
     fun asksToPlay(w: String) = ASKS.matches(w)
 }
 
+/** Words with which somebody is asked or told something. */
+private object AddressedWords {
+    private val QUESTION = Regex("^(kac\\w*|ne|nedir|neden|niye|nicin|nasil\\w*|nerede\\w*|nerde\\w*|nereye|kim\\w*|hangi\\w*|mi|mu|midir|mudur)$")
+    fun isDeed(w: String) = tr.yasliasistan.core.clarify.CommandWords.isVerbOf(
+        w, "indir", "yukle", "kur", "guncelle", "sil", "kaldir", "ara", "bul", "gonder", "paylas", "yaz", "oynat", "cal", "izle", "dinle", "degistir", "ayarla", "kapat", "goster", "oku", "ekle", "cikar", "tasi", "kaydet", "begen", "cevir", "hesapla",
+    )
+    fun any(t: List<String>) = t.any { QUESTION.matches(it) || isDeed(it) || tr.yasliasistan.core.clarify.CommandWords.isVerbOf(it, "ac", "soyle", "anlat", "yap", "git", "gec") }
+}
+
 /**
  * Connects the [DecisionEngine] to the dialog machine (PLAN G-10).
  *
@@ -27,8 +36,8 @@ private object ReachWords {
  * on `DialogEffect.Execute` run [takeAction]; on `DialogEffect.SessionStarted` call [reset].
  *
  * Confirmation follows the risk level (student's Table 3): a certain, Low-risk action is announced
- * and done at once (FG-71, [DialogEvent.Proceeding]); Medium/High risk or an uncertain (partial)
- * match gets the one-sentence readback question first (FG-07, FG-72, FG-73, [DialogEvent.Understood]).
+ * and done at once (FG-71, [DialogEvent.Proceeding]), also an uncertain one unless it is hard to undo (28.12.2026);
+ * Medium/High risk gets the one-sentence readback question first (FG-07, FG-72, FG-73, [DialogEvent.Understood]).
  */
 class DecisionCoordinator(
     private val engine: DecisionEngine,
@@ -121,7 +130,7 @@ class DecisionCoordinator(
                 ChoiceResolver.Result.NotAnAnswer -> newCommand() // A new command instead.
             }
         }
-        val decision = bankGuarded(settled(command, sourced.decision)).let {
+        val decision = bankGuarded(counted(command, settled(command, sourced.decision))).let {
             // While a song plays, words nobody understands are most likely the song's.
             if (it == Decision.CannotDo && context?.playing() == true) Decision.Means(null, Meant.NOT_FOR_ME, learnable = false) else it
         }
@@ -190,7 +199,10 @@ class DecisionCoordinator(
     /** Turns "it means ..." into what the phone does; a job the phone does not know after all gets steps from the cloud. */
     private fun settled(command: Command, decision: Decision): Decision {
         if (decision !is Decision.Means) return decision
-        if (decision.meant == Meant.NOT_FOR_ME) return decision
+        if (decision.meant == Meant.NOT_FOR_ME) {
+            // With nothing playing, a question or an order was said to us: it is never passed over in silence.
+            return if (context?.playing() != true && AddressedWords.any(command.tokens)) Decision.CannotDo else decision
+        }
         decision.meant?.relation?.let { r ->
             val act = context?.related(r)
             if (act != null) {
@@ -216,7 +228,9 @@ class DecisionCoordinator(
     /** "Klavye ayarlarının olduğu sayfayı aç" is not "ayarları aç": the front page of the settings is never what was asked for. */
     private fun losesThePage(command: Command, known: Decision): Boolean {
         val app = ((known as? Decision.Act)?.action as? Action.OpenApp)?.app ?: return false
-        return app.packageName == SETTINGS_APP && tr.yasliasistan.core.llm.PlanNotes.opensOnly(command.raw, app.label)
+        if (!tr.yasliasistan.core.llm.PlanNotes.opensOnly(command.raw, app.label)) return false
+        // "Subway Surf indir" is not "Play Store'u aç" either; only "hesap makinesi lazım" is the app itself.
+        return app.packageName == SETTINGS_APP || command.tokens.any(AddressedWords::isDeed)
     }
 
     /** "İptal et", "kapat" right after an alarm, a song or a switch: it belongs to that job, not to the assistant. */
@@ -268,6 +282,12 @@ class DecisionCoordinator(
         if (tr.yasliasistan.core.context.ContextWords.isTryAgain(command.tokens)) cloud?.unanswered()?.let {
             SafeLog.event(TAG, "the unanswered command is asked again")
             return engine.resolve(it) to Reason.Direct
+        }
+        context?.corrected(command.raw)?.let { text ->
+            SafeLog.event(TAG, "put right by the user")
+            val wanted = Command(text)
+            context.forgetLearned()
+            return understood(wanted, emptyList()) ?: (engine.resolve(wanted) to Reason.Direct)
         }
         understood(command, others)?.let { return it }
         val ctx = context ?: return engine.resolve(command) to Reason.Direct
@@ -417,7 +437,7 @@ class DecisionCoordinator(
             decidedId = requestId
             decidedAction = decision.action
             val level = risk.assess(decision.action)
-            val askFirst = !decision.certain || partialOnly || level.needsConfirmation
+            val askFirst = level.needsConfirmation || (!decision.certain || partialOnly) && isHardToUndo(decision.action)
             if (askFirst) {
                 DialogEvent.Understood(requestId, decision.readback ?: readback(decision.action), lowRisk = level == Risk.LOW)
             } else {
@@ -440,6 +460,18 @@ class DecisionCoordinator(
         is Decision.Say -> DialogEvent.Replied(requestId, decision.text, expectsAnswer = false).also { context?.talk?.done(decision.text) }
         is Decision.Means -> if (decision.meant == Meant.NOT_FOR_ME) DialogEvent.NotForMe(requestId, phrases.cannotDoYet()) else notUnderstood(requestId)
         Decision.CannotDo -> notUnderstood(requestId)
+    }
+
+    /**
+     * Harmless jobs are done at once, also when the words were not quite sure: "hayır, şunu aç" puts them right faster
+     * than a question every time. A wrong alarm is noticed only when it is too late, so an unsure one is still read back.
+     */
+    private fun isHardToUndo(a: Action) = a is DailyAction.SetAlarm || a is DailyAction.MoveAlarm || a is DailyAction.CancelAlarm || a is Action.SendPhoto
+
+    private fun counted(command: Command, d: Decision): Decision {
+        val act = d as? Decision.Act ?: return d
+        val action = tr.yasliasistan.core.context.SpokenAmounts.counted(command, act.action)
+        return if (action == act.action) d else Decision.Act(action, act.certain, act.readback, act.announcement)
     }
 
     /** The user is never left alone after one sentence that was not understood: the next one is waited for. */

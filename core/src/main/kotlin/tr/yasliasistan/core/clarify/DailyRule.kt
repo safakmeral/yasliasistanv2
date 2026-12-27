@@ -34,9 +34,13 @@ class DailyRule(
         if (MessageWords.isToPerson(command.raw)) return null
         MathAnswer.of(command.raw)?.let { return Decision.Say(it) }
         return MediaIntents.decide(t)
+            ?: RestoreIntents.decide(t)
             ?: SoundIntents.decide(t, facts.sound())
             ?: TimeIntents.decide(Daily.joined(command), facts)
             ?: InfoIntents.decide(t, facts)
+            ?: DateMath.answer(t, facts.now())?.let(Decision::Say)
+            ?: PharmacyIntents.decide(command, facts)
+            ?: StoreIntents.decide(command, apps)
             ?: PhoneIntents.decide(t)
             ?: ReachIntents.decide(command, apps)
             ?: complaint(t)
@@ -173,6 +177,8 @@ internal object TimeIntents {
         val alarm = t.any(::isAlarm)
         val timer = t.any { it.startsWith("zamanlayici") || it.startsWith("sayac") } ||
             (t.any { it == "geri" } && t.any { it.startsWith("say") }) ||
+            // "10 dakika say", "5 dakika tut": counting with a length is a timer.
+            (t.any { it in counting } && TurkishTime.parse(t)?.seconds != null) ||
             // A stopwatch counts up; only with a length is a timer meant.
             (t.any { it.startsWith("kronometre") } && TurkishTime.parse(t)?.seconds != null)
         val remind = t.any(::isRemind)
@@ -267,6 +273,8 @@ internal object TimeIntents {
         "ilac", "hap", "tansiyon", "seker", "insulin", "igne", "damla", "doktor", "hastane", "randevu", "tahlil", "yemek", "yemeg", "ocak", "ocag", "firin", "cay", "corba", "su ", "camasir", "bulasik", "namaz", "dua",
         "yuruyus", "spor", "toplanti", "ders", "fatura", "aramay", "almay", "icmey", "cop", "cicek", "cicegi", "kedi", "kopek", "mac", "dizi", "market", "pazar", "kek", "borek", "uyan", "kalk", "sulama", "kapatma", "odeme", "yikama", "krem", "vitamin", "torun", "okul",
     )
+
+    private val counting = setOf("say", "sayar", "sayarmisin", "saysana", "sayin", "sayiver", "sayabilir", "tut", "tutar", "tutsana")
 
     private val keptInLabel = setOf("etmek", "ver", "ekle", "koy", "ac", "yap", "say", "tut", "telefon", "telefonu")
 
@@ -387,7 +395,38 @@ internal object InfoIntents {
 
     fun decide(t: List<String>, facts: PhoneFacts): Decision? {
         val rest = Daily.rest(t)
-        return clock(t, rest, facts) ?: date(t, rest, facts) ?: battery(t, rest, facts) ?: abilities(t, rest)
+        return one(t, facts) ?: several(t, facts) ?: abilities(t, rest)
+    }
+
+    private fun one(t: List<String>, facts: PhoneFacts): Decision.Say? {
+        val rest = Daily.rest(t)
+        return (clock(t, rest, facts) ?: date(t, rest, facts) ?: battery(t, rest, facts)) as? Decision.Say
+    }
+
+    private val joiners = setOf("ve", "ile", "hem", "ayrica", "sonra")
+
+    /** "Saat kaç ve bugün günlerden ne", "günü ve saati söyle": each question is answered, in the order it was asked. */
+    private fun several(t: List<String>, facts: PhoneFacts): Decision.Say? {
+        if (t.size !in 3..16) return null
+        val said = LinkedHashSet<String>()
+        var from = 0
+        while (from < t.size) {
+            // The longest stretch that is one question; "ve" may stand before it.
+            val start = (from until t.size).firstOrNull { t[it] !in joiners } ?: break
+            val end = (t.size downTo start + 1).firstOrNull { one(t.subList(start, it), facts) != null } ?: return bothNamed(t, facts)
+            said += one(t.subList(start, end), facts)!!.text
+            from = end
+        }
+        return if (said.size < 2) bothNamed(t, facts) else Decision.Say(said.joinToString(" "))
+    }
+
+    /** "Günü ve saati söyler misin": one verb for both. */
+    private fun bothNamed(t: List<String>, facts: PhoneFacts): Decision.Say? {
+        val day = t.any { it.startsWith("gun") || it.startsWith("tarih") }
+        val asks = t.any { it.startsWith("kac") || it.startsWith("soyle") || it.startsWith("ne") || it.startsWith("ogren") }
+        if (!day || !asks || t.none { it.startsWith("saat") } || Daily.rest(t).any { it !in clockWords && it !in dateWords && it !in joiners && it != "saatini" && it != "tarihini" }) return null
+        val now = facts.now()
+        return Decision.Say(DailyTexts.date(now.toLocalDate()) + " " + DailyTexts.clock(now.toLocalTime()))
     }
 
     private val abilityWords = setOf("neler", "nelere", "baska", "soyle", "soyler", "soylesene", "anlat", "anlatir", "say", "sayar", "seyler", "seyleri", "ozelliklerin", "ozelliklerini", "becerilerin", "yaptigin", "yaptiklarin", "yaptiklarini", "var", "yapiyorsun", "yaparsin", "yaparsiniz", "isler", "isleri", "is", "ise", "isi", "hangi", "yarar", "yararsin", "yariyorsun", "senin", "sana", "size", "konuda", "konularda", "yardim", "komutlar", "komut")

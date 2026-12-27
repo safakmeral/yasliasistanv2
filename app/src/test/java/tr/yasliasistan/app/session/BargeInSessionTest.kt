@@ -40,7 +40,7 @@ class BargeInSessionTest {
     private val ports = Ports()
     private val session = AssistantSession(
         scheduler = NoTimers,
-        decisions = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(OpenAppRule { listOf(settings, maps) }))), Phrases),
+        decisions = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(OpenAppRule { listOf(settings, maps) }))), Phrases, risk = ASKS_FOR_MAPS),
         background = Direct,
         speaker = speaker,
         texts = Texts,

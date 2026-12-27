@@ -133,9 +133,9 @@ class UnderstandingTest {
 
     @Test
     fun anAnswerNobodyExpectedIsReadByTheCloud() {
-        val asks = c.decideTraced(++id, "kurtlar vadisi aç").event as DialogEvent.Understood
+        assertTrue(c.decideTraced(++id, "kurtlar vadisi aç").event is DialogEvent.Proceeding)
         answers = Decision.Means(null, Meant.YES, false)
-        assertEquals(DialogEvent.AnswerRead(7, true), c.decideAnswer(7, "ha gayret gari", asks.readback).event)
+        assertEquals(DialogEvent.AnswerRead(7, true), c.decideAnswer(7, "ha gayret gari", "YouTube'da kurtlar vadisi açayım mı?").event)
         assertEquals(DailyAction.Play("kurtlar vadisi"), c.takeAction(id))
         // Reaching a person needs the user's own yes: the cloud's is not enough.
         c.decideTraced(++id, "0532 111 22 33 numarasını ara")

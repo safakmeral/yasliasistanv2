@@ -230,6 +230,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             .also { ScreenActions.runner = it }
         ScreenActions.global = ::performGlobalAction
         ScreenActions.floating = { pkg -> windows.any { it.isInPictureInPictureMode && it.root?.packageName?.toString() == pkg } }
+        ScreenActions.pageTexts = ::pageTexts
+        ScreenActions.pageHost = ::pageHost
         TypedCommands.register(this)
         val wakes = tr.yasliasistan.app.wake.WakeController(this, ::stopLesson, ::onBubbleTapped).also { wake = it }
         bubbleJob = MainScope().launch {
@@ -586,6 +588,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.runner = null
         ScreenActions.global = null
         ScreenActions.floating = null
+        ScreenActions.pageTexts = null
+        ScreenActions.pageHost = null
         ScreenActions.guide = null
         ScreenActions.reader = null
         tr.yasliasistan.app.device.PhotoGuideTask.stop()
@@ -624,4 +628,33 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         const val ANNOUNCE_AFTER_MS = 1_500L
         const val CAPTION_SWITCH_WAIT_MS = 300L
     }
+
+    /** Texts of the page in front, in reading order; fields the user types into are left out. */
+    private fun pageTexts(): List<String> {
+        val out = ArrayList<String>()
+        var left = MAX_PAGE_NODES
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo, depth: Int) {
+            if (left-- <= 0 || depth > MAX_PAGE_DEPTH || n.isPassword || n.isEditable) return
+            (n.text ?: n.contentDescription)?.toString()?.takeIf { it.isNotBlank() }?.let(out::add)
+            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        rootInActiveWindow?.let { walk(it, 0) }
+        return out
+    }
+
+    /** The address bar lies outside the page itself; whichever browser it is, it shows the name of the site. */
+    private fun pageHost(): String? {
+        var left = MAX_BAR_NODES
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo): String? {
+            if (left-- <= 0 || tr.yasliasistan.core.screen.isWebContent(n.className?.toString().orEmpty().substringAfterLast('.'))) return null
+            n.text?.toString()?.let(tr.yasliasistan.core.guide.DutyPharmacies::hostOf)?.let { return it }
+            for (i in 0 until n.childCount) n.getChild(i)?.let { c -> walk(c)?.let { return it } }
+            return null
+        }
+        return rootInActiveWindow?.let(::walk)
+    }
 }
+
+private const val MAX_PAGE_NODES = 4_000
+private const val MAX_PAGE_DEPTH = 60
+private const val MAX_BAR_NODES = 200

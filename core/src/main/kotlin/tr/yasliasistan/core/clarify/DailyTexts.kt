@@ -5,8 +5,10 @@ import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.MediaKey
 import tr.yasliasistan.core.decision.PhoneMove
 import tr.yasliasistan.core.decision.PhoneToggle
+import tr.yasliasistan.core.decision.Restorable
 import tr.yasliasistan.core.decision.SearchPlace
 import tr.yasliasistan.core.decision.SoundTarget
+import tr.yasliasistan.core.decision.StoreDeed
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.core.decision.VolumeChange
 import java.time.LocalDate
@@ -145,7 +147,7 @@ object DailyTexts {
         else -> "Şarj yüzde $percent."
     }
 
-    fun abilities() = "Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açarım. " +
+    fun abilities() = "Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açar, uygulama indiririm. Sorularınızı yanıtlarım. " +
         "Sesi, ekranı, yazıları ve internet ayarlarını değiştiririm. Bilmediğim bir işi de söyleyin, yolunu bulmaya çalışırım. Hangisini yapayım?"
 
     fun getWell() = "Geçmiş olsun. İsterseniz bir yakınınızı ya da doktorunuzu arayayım. Kimi arayacağımı söylemeniz yeter."
@@ -326,6 +328,7 @@ object DailyTexts {
 
     fun search(s: DailyAction.Search) = when (s.place) {
         SearchPlace.WEB -> "İnternette arıyorum: ${s.query}."
+        SearchPlace.IMAGES -> "Resimlerini arıyorum: ${s.query}."
         SearchPlace.MAP -> "Haritada arıyorum: ${s.query}."
         SearchPlace.ROUTE -> "Yol tarifini açıyorum: ${s.query}."
         SearchPlace.YOUTUBE -> "YouTube'da arıyorum: ${s.query}."
@@ -361,10 +364,36 @@ object DailyTexts {
 
     fun confirmSearch(s: DailyAction.Search) = search(s).removeSuffix(".") + ". Doğru mu?"
     fun askQuery(place: SearchPlace) = when (place) {
-        SearchPlace.WEB, SearchPlace.YOUTUBE -> "Ne arayayım?"
+        SearchPlace.WEB, SearchPlace.IMAGES, SearchPlace.YOUTUBE -> "Ne arayayım?"
         SearchPlace.MAP -> "Nereyi arayayım?"
         SearchPlace.ROUTE -> "Nereye gitmek istiyorsunuz?"
     }
+
+    // --- Apps, pharmacy, back to how it was ---------------------------------------------------------
+
+    fun askApp() = "Hangi uygulamayı indireyim?"
+    fun store(s: DailyAction.StoreJob) = if (s.deed == StoreDeed.INSTALL) "${s.name} uygulamasını indiriyorum." else "${s.name} uygulamasını güncelliyorum."
+    fun confirmStore(s: DailyAction.StoreJob) = if (s.deed == StoreDeed.INSTALL) "${s.name} uygulamasını indireyim mi?" else "${s.name} uygulamasını güncelleyeyim mi?"
+    fun removing(r: DailyAction.RemoveApp) = "${r.app.label} uygulamasını kaldırıyorum."
+    fun confirmRemoving(r: DailyAction.RemoveApp) = "${r.app.label} uygulamasını telefondan sileyim mi?"
+
+    fun askDistrict() = "Hangi ilçedesiniz?"
+    fun pharmacy(p: DailyAction.FindPharmacy) = "${p.place} için bugünün nöbetçi eczanesine bakıyorum."
+    fun confirmPharmacy(p: DailyAction.FindPharmacy) = "${p.place} için nöbetçi eczaneye bakayım mı?"
+
+    fun restoring(w: Restorable) = when (w) {
+        Restorable.BRIGHTNESS -> "Parlaklığı eski haline getiriyorum."
+        Restorable.TEXT_SIZE -> "Yazıları eski boyuna getiriyorum."
+        Restorable.SOUND -> "Sesi eski haline getiriyorum."
+    }
+    fun confirmRestoring(w: Restorable) = when (w) {
+        Restorable.BRIGHTNESS -> "Parlaklığı eski haline getireyim mi?"
+        Restorable.TEXT_SIZE -> "Yazıları eski boyuna getireyim mi?"
+        Restorable.SOUND -> "Sesi eski haline getireyim mi?"
+    }
+
+    /** "23 Nisan 2027 cuma". */
+    fun dayName(d: LocalDate) = "${d.dayOfMonth} ${months[d.monthValue - 1]} ${d.year} ${days[d.dayOfWeek.value - 1]}"
 
     fun emergency() = "Acil yardım sayfasını açıyorum. Aramak için kırmızı düğmeye basın."
     fun confirmEmergency() = "Acil yardım sayfasını açayım mı?"

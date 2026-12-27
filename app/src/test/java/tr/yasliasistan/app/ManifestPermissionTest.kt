@@ -37,6 +37,8 @@ class ManifestPermissionTest {
         "android.permission.ACCESS_NOTIFICATION_POLICY",
         // The one-tap battery window of the first setup: a voice assistant the phone puts to sleep cannot be called.
         "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+        // "X uygulamasını kaldır" (28.12.2026): opens the phone's own removal window; the user presses "Tamam" there.
+        "android.permission.REQUEST_DELETE_PACKAGES",
     )
 
     /** Must never appear, whatever later tasks add. */

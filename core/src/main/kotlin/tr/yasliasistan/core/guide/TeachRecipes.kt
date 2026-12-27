@@ -127,12 +127,16 @@ class TeachRecipes(private val apps: HelperApps) {
         is DailyAction.ShowPhotos -> open(HelperApp.GALLERY, "Büyütmek istediğiniz fotoğrafa dokunun.")
         is DailyAction.Search -> topic(
             when (a.place) {
-                SearchPlace.WEB -> TeachTopic.WEB_SEARCH
+                SearchPlace.WEB, SearchPlace.IMAGES -> TeachTopic.WEB_SEARCH
                 SearchPlace.YOUTUBE -> TeachTopic.YOUTUBE_SEARCH
                 SearchPlace.MAP, SearchPlace.ROUTE -> TeachTopic.MAP_SEARCH
             },
         )
         is DailyAction.Play -> topic(TeachTopic.YOUTUBE_SEARCH)
+        is DailyAction.StoreJob -> Lesson.Tell("Play Store'u açın, üstteki arama kutusuna uygulamanın adını yazın. Çıkan uygulamanın yanındaki Yükle düğmesine dokunun.")
+        is DailyAction.RemoveApp -> Lesson.Tell("Uygulamanın simgesine parmağınızı basılı tutun, çıkan listede Kaldır yazısına dokunun.")
+        is DailyAction.FindPharmacy -> topic(TeachTopic.WEB_SEARCH)
+        is DailyAction.Restore -> Lesson.Tell("Ekranın üstünden parmağınızı aşağı çekin. Parlaklık çubuğu orada durur; sesi yandaki düğmelerle, yazıları Ayarlar'da Ekran bölümünden değiştirirsiniz.")
         is DailyAction.PressMedia -> Lesson.Tell("Ekranın üstünden parmağınızı aşağı çekin. Çalanın yanındaki durdurma ve ileri düğmeleri orada durur.")
         DailyAction.ShowDownloads -> open(HelperApp.FILES, "İndirdiğiniz dosyalar bu ekranda.", tap("İndirilenler", "İndirmeler", "Downloads", "Download"))
         DailyAction.ShowCalls -> open(

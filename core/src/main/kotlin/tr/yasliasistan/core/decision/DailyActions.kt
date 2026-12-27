@@ -16,7 +16,13 @@ enum class MediaKey { PAUSE, PLAY, NEXT, PREVIOUS }
 enum class TeachTopic { CALL, MESSAGE, WHATSAPP, WHATSAPP_CALL, WEB_SEARCH, YOUTUBE_SEARCH, MAP_SEARCH }
 
 /** Where a search or a way description is opened. */
-enum class SearchPlace { WEB, MAP, ROUTE, YOUTUBE }
+enum class SearchPlace { WEB, IMAGES, MAP, ROUTE, YOUTUBE }
+
+/** What is wanted from the app store. */
+enum class StoreDeed { INSTALL, UPDATE }
+
+/** What can be put back to how it was before the assistant changed it. */
+enum class Restorable { BRIGHTNESS, TEXT_SIZE, SOUND }
 
 /**
  * Everyday jobs done on the phone without the internet (final plan, B2). They are [Action]s like the
@@ -173,6 +179,32 @@ sealed interface DailyAction : Action {
     /** "Şarkıyı durdur", "sıradakine geç": pressed like the key of a headset, whatever app is playing. */
     data class PressMedia(val key: MediaKey) : DailyAction {
         override val spokenName get() = "oynatma"
+    }
+
+    /** An app is fetched or renewed from the phone's own store; only free ones, nothing is ever bought. */
+    data class StoreJob(val deed: StoreDeed, val name: String) : DailyAction {
+        init {
+            require(name.isNotBlank()) { "no app named" }
+        }
+
+        override val spokenName get() = name
+        override fun toString() = "StoreJob($deed)"
+    }
+
+    /** An app is taken off the phone, with what it kept: always asked first. */
+    data class RemoveApp(val app: InstalledApp) : DailyAction {
+        override val spokenName get() = app.label
+    }
+
+    /** Today's pharmacy on duty in [place] (a district). [remember]: the user has just said that they live there. */
+    data class FindPharmacy(val place: String, val remember: Boolean = false) : DailyAction {
+        override val spokenName get() = "eczane"
+        override fun toString() = "FindPharmacy(remember=$remember)"
+    }
+
+    /** Back to the level it had before the last change. */
+    data class Restore(val what: Restorable) : DailyAction {
+        override val spokenName get() = what.name
     }
 
     /** The phone's "İndirilenler" folder. */

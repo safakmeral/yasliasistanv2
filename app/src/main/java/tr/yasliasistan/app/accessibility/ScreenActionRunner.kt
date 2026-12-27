@@ -257,6 +257,16 @@ object ScreenActions {
     var floating: ((String) -> Boolean)? = null
         internal set
 
+    /** Everything the page in front says, also below its visible part; used only for a public page the assistant itself opened. */
+    @Volatile
+    var pageTexts: (() -> List<String>)? = null
+        internal set
+
+    /** The site the browser in front shows, as its own address bar tells it ("eczaneler.gen.tr"); null = not known. */
+    @Volatile
+    var pageHost: (() -> String?)? = null
+        internal set
+
     /** Screen reader of the running service, for the "Ben yapayım" guide (reads only while a task or guide runs). */
     @Volatile
     var reader: ScreenReader? = null

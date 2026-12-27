@@ -27,6 +27,16 @@ import tr.yasliasistan.core.dialog.Phrase
 import tr.yasliasistan.core.dialog.Scheduler
 import tr.yasliasistan.speech.tts.Speaker
 
+/**
+ * Harmless jobs are done at once (28.12.2026), so opening an app no longer asks. The question itself, its buttons and
+ * the talking over it still have to work: here the maps app stands for a job that needs a "yes".
+ */
+internal val ASKS_FOR_MAPS = tr.yasliasistan.core.risk.RiskAssessor { action ->
+    val app = (action as? tr.yasliasistan.core.decision.Action.OpenApp)?.app
+    if (app?.packageName == "com.google.android.apps.maps") tr.yasliasistan.core.risk.Risk.MEDIUM
+    else tr.yasliasistan.core.decision.DefaultRiskAssessor.assess(action)
+}
+
 /** End-to-end wiring of G-11 with fakes for Android parts (KT-1: "Ayarları aç"). */
 class AssistantSessionTest {
 
@@ -41,7 +51,7 @@ class AssistantSessionTest {
     private val background = DeferrableBackground()
     private val session = AssistantSession(
         scheduler = scheduler,
-        decisions = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(OpenAppRule { apps }))), Phrases),
+        decisions = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(OpenAppRule { apps }))), Phrases, risk = ASKS_FOR_MAPS),
         background = background,
         speaker = speaker,
         texts = Texts,
@@ -291,11 +301,10 @@ class AssistantSessionTest {
     // --- UD-1 fixes ---
 
     @Test
-    fun partialOnlyCommandIsReadBackInsteadOfRun() { // Ö-1, NFG-18
+    fun aHalfHeardHarmlessCommandIsDoneAtOnce() { // changed on purpose (28.12.2026): "hayır" puts it right
         session.onBubbleTapped()
         mic.hear("Ayarları aç", partialOnly = true)
-        assertTrue(ports.launched.isEmpty())
-        assertEquals(listOf("Ayarlar uygulamasını açayım mı?"), speaker.texts())
+        assertEquals(listOf(settings), ports.launched)
     }
 
     @Test

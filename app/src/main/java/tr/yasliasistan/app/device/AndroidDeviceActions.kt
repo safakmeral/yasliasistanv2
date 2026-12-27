@@ -58,6 +58,7 @@ class AndroidDeviceActions(
     private val switches = SwitchTask(this.context)
     private val sliders = SliderTask(this.context)
     private val press = ApprovedPressTask(this.context)
+    private val store = StoreTask(this.context)
     private val lessons = TeachTask(this.context) { CloudRouteAsker(AppCloud.client, masking) }
 
     override fun run(action: Action): DeviceResult = when (action) {
@@ -98,11 +99,11 @@ class AndroidDeviceActions(
                 action.screen == SystemScreen.TEXT_SIZE -> {
                     val raise = action.raise
                     if (raise == null || GuideTask.active) textSizeForUser(action, done)
-                    else sliders.textSize(raise, SettingsRoutes.goalStep(RouteGoal.TEXT_SIZE).planner as SliderAdjust, NOTCH, textLine(raise), done, onMissing = { textSizeForUser(action, done) })
+                    else sliders.textSize(raise, SettingsRoutes.goalStep(RouteGoal.TEXT_SIZE).planner as SliderAdjust, NOTCH, textLine(raise, action.steps), done, onMissing = { textSizeForUser(action, done) }, notches = action.steps)
                 }
                 // B2: a direction or a level was said: the bar is moved; else the page is shown as before.
                 action.raise != null || action.percent != null ->
-                    sliders.brightness(action.percent, action.raise ?: true, done, onMissing = { done(run(action)) })
+                    sliders.brightness(action.percent, action.raise ?: true, done, onMissing = { done(run(action)) }, steps = action.steps)
                 else -> done(run(action))
             }
             is DailyAction.Silence -> sound.silence(action)?.let(done) ?: SoundModeTask(context, sound).run(action, done)
@@ -114,6 +115,10 @@ class AndroidDeviceActions(
             is DailyAction.PressMedia -> if (action.key == tr.yasliasistan.core.decision.MediaKey.PAUSE) sound.pause(done) else done(run(action))
             is DailyAction.WriteComment -> CommentTask(context, findWay).run(action, done)
             is DailyAction.Play -> PlayTask(context).run(action, done, onMissing = { done(daily.run(action)) })
+            is DailyAction.StoreJob -> store.run(action, done)
+            is DailyAction.RemoveApp -> done(store.remove(action))
+            is DailyAction.FindPharmacy -> PharmacyTask(context, daily::run).run(action, done)
+            is DailyAction.Restore -> restore(action.what, done)
             is DailyAction.Teach -> lessons.run(action, done)
             is DailyAction.SetSwitch -> switches.run(action, done)
             is DailyAction.CallNumber -> press.call(action.number, done)
@@ -248,7 +253,7 @@ class AndroidDeviceActions(
                         if (raise == null) {
                             atPage()
                         } else {
-                            sliders.move(runner, goal, to = null, by = if (raise) NOTCH else -NOTCH, line = textLine(raise), done = done, onMissing = atPage)
+                            sliders.move(runner, goal, to = null, by = if (raise) NOTCH else -NOTCH, line = textLine(raise, action.steps), done = done, onMissing = atPage, times = action.steps, keep = tr.yasliasistan.core.decision.Restorable.TEXT_SIZE)
                         }
                     }
                     outcome is TaskOutcome.Stopped || outcome is TaskOutcome.Declined || outcome is TaskOutcome.Refused ||
@@ -260,7 +265,20 @@ class AndroidDeviceActions(
         }, "assistant-route").start()
     }
 
-    private fun textLine(raise: Boolean) = if (raise) "Yazıları bir boy büyüttüm." else "Yazıları bir boy küçülttüm."
+    private fun textLine(raise: Boolean, steps: Int): String {
+        val many = listOf("bir", "iki", "üç", "dört", "beş").getOrElse(steps - 1) { "$steps" }
+        return if (raise) "Yazıları $many boy büyüttüm." else "Yazıları $many boy küçülttüm."
+    }
+
+    private fun restore(what: tr.yasliasistan.core.decision.Restorable, done: (DeviceResult) -> Unit) {
+        if (what == tr.yasliasistan.core.decision.Restorable.SOUND) return done(sound.restore())
+        val bright = what == tr.yasliasistan.core.decision.Restorable.BRIGHTNESS
+        val level = BeforeChange.take(what)
+            ?: return done(DeviceResult.Failed(if (bright) "Parlaklığın eski halini bilmiyorum. Yüzde kaç olsun?" else "Yazıların eski boyunu bilmiyorum. Büyüteyim mi, küçülteyim mi?", final = true))
+        val missing = { done(DeviceResult.Failed(if (bright) "Parlaklığı eski haline getiremedim." else "Yazıları eski boyuna getiremedim.")) }
+        if (bright) sliders.brightness(null, true, done, missing, back = level)
+        else sliders.textSize(true, SettingsRoutes.goalStep(RouteGoal.TEXT_SIZE).planner as SliderAdjust, NOTCH, "Yazılar eski boyunda.", done, missing, back = level)
+    }
 
     private fun message(number: String, channel: MessageChannel): DeviceResult = when (channel) {
         MessageChannel.Sms -> open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)), R.string.device_message_opened)

@@ -16,6 +16,7 @@ import tr.yasliasistan.core.action.TaskOutcome
 import tr.yasliasistan.core.action.TaskStep
 import tr.yasliasistan.core.clarify.DailyTexts
 import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.Restorable
 import tr.yasliasistan.core.guide.GuideRecipes
 import tr.yasliasistan.core.guide.LabelTap
 import tr.yasliasistan.core.guide.SettingsPage
@@ -135,20 +136,21 @@ internal class SliderTask(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
 
     /** [percent] = exact level; else one step up or down ([raise]). [onMissing] when the bar is not on the page. */
-    fun brightness(percent: Int?, raise: Boolean, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
+    fun brightness(percent: Int?, raise: Boolean, done: (DeviceResult) -> Unit, onMissing: () -> Unit, steps: Int = 1, back: Float? = null) {
         val slider = GuideRecipes.settings(tr.yasliasistan.core.decision.SystemScreen.BRIGHTNESS).firstNotNullOf { it.planner as? SliderAdjust }
         val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
         if (!context.openSettingsPage(SettingsPage.DISPLAY)) return onMissing()
         val line = when {
+            back != null -> "Parlaklık eski halinde."
             percent != null -> "Parlaklık yüzde $percent."
             raise -> "Ekranı parlaklaştırdım."
             else -> "Ekranı kıstım."
         }
-        main.postDelayed({ move(runner, slider, percent?.div(100f), if (raise) STEP else -STEP, line, done, onMissing) }, START_MS)
+        main.postDelayed({ move(runner, slider, back ?: percent?.div(100f), (if (raise) STEP else -STEP) * steps, line, done, onMissing, keep = Restorable.BRIGHTNESS.takeIf { back == null }) }, START_MS)
     }
 
     /** The display page has an address of its own on every phone; from there one known name leads to the text-size bar. No internet. */
-    fun textSize(raise: Boolean, slider: SliderAdjust, notch: Float, line: String, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
+    fun textSize(raise: Boolean, slider: SliderAdjust, notch: Float, line: String, done: (DeviceResult) -> Unit, onMissing: () -> Unit, notches: Int = 1, back: Float? = null) {
         val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
         val row = GuideRecipes.settings(tr.yasliasistan.core.decision.SystemScreen.TEXT_SIZE).map { it.planner }.filterIsInstance<tr.yasliasistan.core.guide.LabelTap>().lastOrNull()
         if (row == null || !context.openSettingsPage(SettingsPage.DISPLAY)) return onMissing()
@@ -159,7 +161,7 @@ internal class SliderTask(private val context: Context) {
         main.postDelayed({
             runner.runTask(steps) { outcome ->
                 when (outcome) {
-                    is TaskOutcome.Completed -> move(runner, slider, to = null, by = if (raise) notch else -notch, line = line, done = done, onMissing = onMissing)
+                    is TaskOutcome.Completed -> move(runner, slider, to = back, by = if (raise) notch else -notch, line = line, done = done, onMissing = onMissing, times = notches, keep = Restorable.TEXT_SIZE.takeIf { back == null })
                     is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
                     else -> onMissing()
                 }
@@ -168,7 +170,11 @@ internal class SliderTask(private val context: Context) {
     }
 
     /** The bar is on the screen already (the text-size page). */
-    fun move(runner: ScreenActionRunner, slider: SliderAdjust, to: Float?, by: Float, line: String, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
+    fun move(
+        runner: ScreenActionRunner, slider: SliderAdjust, to: Float?, by: Float, line: String, done: (DeviceResult) -> Unit, onMissing: () -> Unit,
+        times: Int = 1, keep: Restorable? = null,
+    ) {
+        BeforeChange.lastBar = null
         val steps = listOf(
             TaskStep(StepPlanner.fixed(ScreenAction.Wait(OPEN_WAIT_MS)), explore = null),
             TaskStep(SliderSet(slider, to, by), explore = ScrollDirection.DOWN, verify = false, told = false),
@@ -176,7 +182,10 @@ internal class SliderTask(private val context: Context) {
         runner.runTask(steps) { outcome ->
             SafeLog.event("SliderTask", "slider $outcome")
             when (outcome) {
-                is TaskOutcome.Completed -> done(DeviceResult.Done(line, back = true))
+                is TaskOutcome.Completed -> {
+                    if (keep != null) BeforeChange.note(keep, BeforeChange.lastBar)
+                    if (times > 1) move(runner, slider, to, by, line, done, onMissing, times - 1, keep) else done(DeviceResult.Done(line, back = true))
+                }
                 is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
                 else -> onMissing()
             }

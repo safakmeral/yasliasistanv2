@@ -128,6 +128,9 @@ class ConversationContext(
         if (action is Action.RunPlan) memory.planExecuted() else memory.executed(action)
     }
 
+    /** "Hayır, Ezel'i aç": the sentence that was really wanted; null when [text] is no correction. */
+    internal fun corrected(text: String): String? = Corrections.of(text, memory.lastJob())
+
     /** What [relation] to the last job stands for; null when that job has nothing of the kind. */
     internal fun related(relation: Relation): Decision.Act? = Relations.apply(relation, memory.lastJob())
 

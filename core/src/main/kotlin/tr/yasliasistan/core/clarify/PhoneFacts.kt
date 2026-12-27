@@ -9,6 +9,12 @@ interface PhoneFacts {
     /** null = could not be read. */
     fun battery(): Battery?
 
+    /** The district the user said they live in; null = never asked. */
+    fun district(): String? = null
+
+    /** Pharmacies on duty found a moment ago ("Serap Eczanesi, adres"), to choose one of them. */
+    fun duty(): List<String> = emptyList()
+
     /** What sounds now; null = not known, then nothing is guessed from it. */
     fun sound(): Sound? = null
 

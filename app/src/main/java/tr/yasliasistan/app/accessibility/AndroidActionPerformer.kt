@@ -116,6 +116,7 @@ internal class AndroidActionPerformer(
             val range = node.rangeInfo ?: return false
             val span = range.max - range.min
             if (span <= 0f) return false
+            tr.yasliasistan.app.device.BeforeChange.lastBar = (range.current - range.min) / span
             var value = if (to != null) range.min + span * to else range.current + span * by
             // At least one notch: One UI's text size bar has only a few.
             if (to == null && kotlin.math.abs(value - range.current) < 1f && span >= 2f) value = range.current + if (by > 0) 1f else -1f

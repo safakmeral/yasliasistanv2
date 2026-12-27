@@ -131,6 +131,7 @@ class RiskClassifier : RiskAssessor {
      * switch that cuts the phone off (airplane mode on, mobile data off).
      */
     private fun daily(action: DailyAction): RiskAssessment = when (action) {
+        is DailyAction.RemoveApp -> high(RiskReason.BASELINE)
         is DailyAction.CallNumber, is DailyAction.WriteComment -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
         is DailyAction.SetSwitch -> when {
             action.toggle == PhoneToggle.AIRPLANE && action.on -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
@@ -142,7 +143,7 @@ class RiskClassifier : RiskAssessor {
         is DailyAction.SetAlarm, DailyAction.ShowAlarms, is DailyAction.CancelAlarm, DailyAction.CancelTimer, is DailyAction.StartTimer, is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage,
         is DailyAction.PressMedia, is DailyAction.Torch, is DailyAction.Silence,
         is DailyAction.SetVolumeLevel, is DailyAction.AddContact, is DailyAction.AddEvent, DailyAction.ShowCalls, is DailyAction.Move, is DailyAction.OpenCamera,
-        is DailyAction.ShowPhotos, is DailyAction.Search, is DailyAction.Play, DailyAction.ShowDownloads, DailyAction.Emergency,
+        is DailyAction.ShowPhotos, is DailyAction.Search, is DailyAction.Play, is DailyAction.StoreJob, is DailyAction.FindPharmacy, is DailyAction.Restore, DailyAction.ShowDownloads, DailyAction.Emergency,
         -> low()
     }
 

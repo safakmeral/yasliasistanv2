@@ -98,15 +98,18 @@ Bu yüzden medya sesi sonda 4'e değil, 0'da bırakılır ve kullanıcıya söyl
 ## 28.12.2026 gece turu (kullanıcı uyuyor; "devam et" gelince buradan sürdür)
 **İzinler:** push serbest (`git push origin final:main`), her sürümde commit + push. Soru sorma. 10:50-11:30 arası telefona dokunma (11:00 alarmı onun). WhatsApp'a girme, kimseyi arama, mesaj yazma. Ses çıkmayacak (medya 0, asistan 0, bilgisayar sessizde).
 **Telefon ilk değerleri:** stay_on_while_plugged_in 0, screen_off_timeout 600000, parlaklık 77/elle, medya 0, zil sessiz, bluetooth 0, mobil veri 0, wifi 1, döndürme 0. Nöbet betiği ekranı açık tutar; sonda stay_on 0 yapılır.
+**Ekran nöbeti (28.12, 02:13):** screen_off_timeout geçici olarak 86400000; telefonda `/data/local/tmp/levi_nobet.sh` (150 sn'de bir tuş 59, 10:50-11:30 susar, 12:45'te kendi biter); bilgisayarda `nobet.sh`. Sonda: timeout 600000, stay_on 0, iki nöbet durdurulur, `levi_nobet.*` silinir, zamanlanmış devam işi (CronDelete) kaldırılır.
 **Rıza durumu:** bulut, ses, hatırlama izinleri verilmiş; "Liva" açık.
 
 Bulgular
+- "5 dakika ekledim" deyip eklememe: One UI saati, iptalin hemen ardından gelen yeni sayacı ve iptali yutuyor; ayrıca birden çok sayaç tutuyor. Artık süre saatin kendi sayfasından okunuyor, eskisi gitmeden yenisi başlatılmıyor, yenisi görünmeden "ekledim" denmiyor.
+- Nöbetçi eczane: Google sonuç sayfasındaki "yakındaki eczaneler" nöbetçi sanılıyordu. Artık yalnız nöbet sitesinin kendi sayfası okunuyor.
 - "Liva" kaçırma nedeni: genel yazı modeli sözcüğü bilmiyor, 1,25 sn'lik parçalar boş yazı dönüyor; ayrıca -48 dBFS altındaki ses hiç bakılmadan atılıyor.
 
 Plan
 1. [ ] Uyandırma: ses birimi tabanlı anahtar sözcük modeli (sherpa-onnx KWS), bilgisayarda gürültü/uzaklık ölçümü, telefona ekleme.
-2. [ ] Anlama: bilgi soruları, "resmi göster", "X indir", nöbetçi eczane, gün+saat birlikte, "eski haline getir", süre ekleme.
-3. [ ] Gereksiz onayları kaldırma; YouTube/Play gibi yerlerde maskelemeyi hafifletme.
+2. [x] Anlama (1. versiyon, telefonda denendi): bilgi soruları, "resmi göster", "X indir / kaldır", nöbetçi eczane, gün+saat birlikte, "eski haline getir", süre ekleme, "bir iki fiske", "hayır, takvimi aç".
+3. [~] Gereksiz onaylar kalktı (1. versiyon); Play Store sayfası maskelenmiyor. Kalan: tarayıcıdaki herkese açık sayfalar.
 4. [ ] Bulut ajanı: yarıda bırakmama, hız.
 5. [ ] Uygulama içi işler (WhatsApp konum/kişi, galeri, YouTube beğen/paylaş ...) ve yetenek listesi belgesi.
 6. [ ] Akıcı sohbet: söz kesme, takip dinlemesi, hız.
