@@ -61,6 +61,7 @@ internal class ThingTask(private val context: Context) {
 
     fun run(a: DailyAction.OpenThing, done: (DeviceResult) -> Unit) {
         val x = a.thing
+        if (x == PhoneThing.SCREEN_RECORD) return screenRecord(done)
         val opened = intents(x).any(::open)
         if (!opened) return done(DeviceResult.Failed(null))
         val tab = when (x) {
@@ -93,6 +94,31 @@ internal class ThingTask(private val context: Context) {
         PhoneThing.TRAFFIC -> listOf(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/@?api=1&map_action=map&layer=traffic")))
         PhoneThing.MY_PLACE -> listOf(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0")), Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps")))
         PhoneThing.QR -> listOf(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+        PhoneThing.SCREEN_RECORD -> listOfNotNull(byLabel(recorderName))
+    }
+
+    private val recorderName = Regex("^ekran\\w* kay\\w*|^screen record")
+
+    /** Some phones have an app for it, the others a button in the quick panel; the recording itself is started by the user. */
+    private fun screenRecord(done: (DeviceResult) -> Unit) {
+        if (intents(PhoneThing.SCREEN_RECORD).any(::open)) return done(DeviceResult.Done(DailyTexts.thingOpen(PhoneThing.SCREEN_RECORD)))
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        ScreenActions.global?.invoke(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
+        val tile = StepPlanner { s -> s.elements.firstOrNull { it.clickable && recorderName.containsMatchIn(TurkishText.normalize(it.label.orEmpty())) }?.let { ScreenAction.Tap(tr.yasliasistan.core.action.ElementRef.of(it)) } }
+        fun step(p: StepPlanner, look: ScrollDirection?, ms: Long) = TaskStep(p, explore = look, name = "Ekran kaydı", verify = false, approved = true, told = false, patienceMs = ms)
+        val more = LabelTap(listOf("Genişlet", "Expand"))
+        fun finish(outcome: TaskOutcome) {
+            SafeLog.event("ThingTask", "screen record ${outcome::class.java.simpleName}")
+            if (outcome is TaskOutcome.Completed) return done(DeviceResult.Done(DailyTexts.thingOpen(PhoneThing.SCREEN_RECORD)))
+            ScreenActions.global?.invoke(AccessibilityService.GLOBAL_ACTION_BACK)
+            done(DeviceResult.Done("Bu telefonun hızlı ayarlarında ekran kaydı düğmesi yok. Oradaki Düzenle'den ekleyebilirsiniz."))
+        }
+        main.postDelayed({
+            runner.runTask(listOf(step(tile, null, 800))) { first ->
+                if (first is TaskOutcome.Completed) finish(first)
+                else runner.runTask(listOf(step(more, null, 300), step(tile, ScrollDirection.RIGHT, 800))) { finish(it) }
+            }
+        }, OPEN_MS)
     }
 
     private fun helper(app: HelperApp): Intent? = helpers.find(app)?.let { Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(it.packageName, it.activityName) }

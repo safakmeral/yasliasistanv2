@@ -1,8 +1,10 @@
 # Telefonda en sık yapılan işlemler
 
-Bu liste 276 yaygın işlemi birer cümleyle gösterir. **Telefon** = kuralla, internetsiz ve hemen yapılır; **Bulut** = kural yoktur, yapay zekâ ya cevabı söyler ya da ekranda adım adım yapar. Liste `CapabilityListTest` ile her testte yeniden denenir.
+Bu liste 284 yaygın işlemi birer cümleyle gösterir. **Telefon** = kuralla, internetsiz ve hemen yapılır; **Bulut** = kural yoktur, yapay zekâ ya cevabı söyler ya da ekranda adım adım yapar. Liste `CapabilityListTest` ile her testte yeniden denenir.
 
-Kuralla: 232 · Bulutla: 44
+Kuralla: 242 · Bulutla: 42
+
+Aynı işlerin günlük konuşmadaki 633 ayrı söylenişi de her testte denenir (431 tanesi telefonda, öbürleri bulutta çözülür): `core/src/test/resources/islemler/soyleyisler.txt`.
 
 ## Telefon: uygulama
 
@@ -31,6 +33,10 @@ Kuralla: 232 · Bulutla: 44
 | yarım saat sonra beni uyandır | Telefon |
 | alarmları kapat | Telefon, onay alır |
 | alarmlarımı göster | Telefon |
+| alarmım kaça kurulu | Telefon |
+| yarın kaçta kalkmam lazım | Telefon |
+| kurulu alarmım var mı | Telefon |
+| telefonum ne zamandır açık | Telefon |
 | on dakika say | Telefon |
 | sayacı kapat | Telefon |
 | kronometreyi başlat | Telefon |
@@ -104,7 +110,9 @@ Kuralla: 232 · Bulutla: 44
 | otomatik parlaklığı aç | Telefon |
 | yazıları büyüt | Telefon |
 | ekran görüntüsü al | Telefon |
-| ekranı kaydet video olarak | Bulut |
+| ekranı kaydet video olarak | Telefon |
+| telefonun ekranını kaydet | Telefon |
+| ekran videosu çek | Telefon |
 | ekran süresini uzat | Telefon |
 | ekranı döndür | Telefon |
 | karanlık modu aç | Telefon |
@@ -264,7 +272,9 @@ Kuralla: 232 · Bulutla: 44
 | ikinci videoyu aç | Telefon |
 | ilk haberi aç | Bulut |
 | altyazıyı aç | Telefon |
-| izleme geçmişimi aç | Bulut |
+| izleme geçmişimi aç | Telefon |
+| abone olduğum kanalları göster | Telefon |
+| beğendiğim videoları aç | Telefon |
 | daha sonra izle listeme ekle | Telefon |
 | radyo aç | Telefon |
 

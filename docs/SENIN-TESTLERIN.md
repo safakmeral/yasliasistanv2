@@ -35,6 +35,10 @@ Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denen
 | A13 | "trthaber.com'u aç", sonra "ilk haberi aç" | Haber açılır | Sessiz denendi | |
 | A14 | "Wikipedia'da Atatürk ara", sonra "bu sayfada cumhuriyet kelimesini bul" | Kelime sayfada işaretlenir | Sessiz denendi | |
 | A15 | "Yazı tipimi değiştir" | Listeyi açar, seçimi sana bırakır | Sessiz denendi | |
+| A16 | "Telefon sessizde mi", "wifi açık mı", "alarmım kaçta" | Yalnız cevap verir, bir şey değiştirmez | Sessiz denendi | |
+| A17 | "Mercimek köftesi nasıl yapılır", "ampulü kim icat etti" | Sayfa açmadan sesli cevaplar | Sessiz denendi | |
+| A18 | "Çok kısık, duyamıyorum" | Sesi bir kademe açar | Birim testi | |
+| A19 | "(Kişi)'ye geç kalacağımı söyle" | Mesajı okur, onay ister, "hayır" deyince göndermez | Birim testi | |
 
 ## 1. Duyma karşılaştırması (en önemli bölüm)
 Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.

@@ -145,6 +145,8 @@ class ActionExecutor(
         }
         val before = live ?: screen.snapshot() ?: return ExecutionResult.refused(RefusalReason.NO_ACTIVE_TASK)
         if (stopped) return ExecutionResult.of(ExecutionCode.STOPPED)
+        // A search that began by itself has already left the page with the box: there is nothing to press "go" for.
+        if (action is ScreenAction.Enter && before.elements.none { it.editable }) return waitFor(0)
         val step = prepare(action, before, expectedPackage)
         val run = when (step) {
             is Prepared.Blocked -> return step.result

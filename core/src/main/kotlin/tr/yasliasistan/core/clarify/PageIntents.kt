@@ -132,6 +132,8 @@ internal object PageIntents {
 
     fun deed(t: List<String>): Decision? {
         val text = t.filterNot { it in setOf("lutfen", "bana", "hemen", "simdi", "misin", "misiniz", "hadi", "sunu", "su") || (it == "bu" && t.size > 2) }.joinToString(" ")
+        // "Fotoğraflarımı sil" is not the one picture in front.
+        if (Regex("(lar|ler)(i|im|imi|in|ini)? sil").containsMatchIn(text)) return null
         val deed = deeds.firstOrNull { it.second.matches(text) }?.first ?: return null
         return Daily.act(DailyAction.Press(deed), DailyTexts.pressing(deed), DailyTexts.confirmPressing(deed))
     }
@@ -145,6 +147,8 @@ internal object PageIntents {
         if (Regex("\\b(bos|kalan|dolu) (yer|alan|hafiza|depolama)|\\b(yer|hafiza|depolama|bellek)\\w* (ne kadar |kac gb |az |dolu |doldu )?(kal(di|mis)\\w*|var|bos|dolu|doldu)|\\bhafiza\\w* (dolu|doldu)|\\bkac (gb|giga)\\w* (yer|bos|kaldi|kalmis)").containsMatchIn(text) && Regex("telefon|hafiza|depolama|bellek|yer|gb|giga").containsMatchIn(text) && t.none { it.startsWith("sarj") || it.startsWith("park") || it.startsWith("otopark") }) {
             facts.storage()?.let { return Decision.Say(DailyTexts.storage(it)) }
         }
+        if (Regex("^(zamanlayici\\w* |sayac\\w* |sure\\w* )?(bitmesine |calmasina )?(ne kadar|kac dakika|kac saniye|ne kadar sure) (kaldi|var|kalmis)$|^sure\\w* bitti mi$").containsMatchIn(text)) facts.timerLeft()?.let { return Decision.Say(DailyTexts.timerLeft(it)) }
+        if (Regex("\\btelefon\\w* (ne zamandir|ne zamandan beri|kac (saattir|gundur)|ne kadar(dir| zamandir)|kac saat(tir)? ?acik|kac gun(dur)? ?acik)( acik\\w*)?\\b|\\btelefon\\w* (en son )?ne zaman (kapandi|kapattim|acildi|actim|yeniden basla\\w*)").containsMatchIn(text)) facts.runningMinutes()?.let { return Decision.Say(DailyTexts.running(it)) }
         if (asks && Regex("\\btelefon\\w* (model|marka)\\w*|\\b(hangi|ne) telefon\\w* (kullan|var)\\w*|\\btelefon\\w* (ne|hangi) (model|marka)\\w*").containsMatchIn(text)) facts.model()?.let { return Decision.Say("Telefonunuz $it.") }
         if (asks && Regex("\\bandroid (surum|versiyon)\\w*|\\bhangi android\\w*").containsMatchIn(text)) facts.system()?.let { return Decision.Say("Telefonunuzda $it var.") }
         return null

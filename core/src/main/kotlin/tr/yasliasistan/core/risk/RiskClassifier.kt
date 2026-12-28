@@ -187,7 +187,8 @@ class RiskClassifier : RiskAssessor {
                     screenTexts = texts,
                 )
             }
-            is ScreenAction.Enter -> {
+            // No box on the page: the executor presses nothing.
+            is ScreenAction.Enter -> if (screen.elements.none { it.editable }) RiskInput(StepKind.NAVIGATE, packageName = screen.frontPackage(), screenTexts = texts) else {
                 val field = screen.elements.firstOrNull { it.editable && it.focused } ?: screen.elements.singleOrNull { it.editable }
                 RiskInput(
                     StepKind.TYPE, targetLabel = field?.label, targetSecret = field?.secret ?: false, targetUnknown = field == null, targetEditable = true,

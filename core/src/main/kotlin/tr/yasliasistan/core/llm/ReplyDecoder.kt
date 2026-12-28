@@ -47,22 +47,30 @@ class ReplyDecoder(
         val shut = all.indexOfFirst { it.action.kind == ActionKind.TYPE.wireName && snapshot.element(it.action.element ?: -1)?.let { e -> !e.editable && !e.secret && e.clickable } == true }
         // "Tap Ara, type into Ara": the first touch opens it already; on the new page the same number is another thing.
         val opened = shut > 0 && all[shut - 1].action.let { it.kind == ActionKind.TAP.wireName && it.element == all[shut].action.element }
-        val shown = if (shut < 0) all else if (opened) all.take(shut) else all.take(shut) + all[shut].let { it.copy(action = it.action.copy(kind = ActionKind.TAP.wireName, text = null)) }
+        // The box itself is on the next page: written there right after the touch.
+        val typed = all.getOrNull(shut)?.let { it.copy(action = it.action.copy(element = null)) }
+        val shown = when {
+            shut < 0 -> all
+            opened -> all.take(shut) + listOfNotNull(typed)
+            else -> all.take(shut) + all[shut].let { it.copy(action = it.action.copy(kind = ActionKind.TAP.wireName, text = null)) } + listOfNotNull(typed)
+        }
         // Touches by name need no page: they may follow one another, but nothing else follows them.
         // Scrolling there first is not needed: the name is looked for down the whole list.
         val steps = shown.filterIndexed { i, s -> s.action.kind !in WAITS || shown.drop(i).firstOrNull { it.action.kind !in WAITS }?.let(::isNamed) != true }
-        val leaves = steps.indexOfFirst { it.action.kind in LEAVES_PAGE || isNamed(it) }
+        val leaves = steps.indexOfFirst { it.action.kind in LEAVES_PAGE || isNamed(it) || isTyping(it) }
         if (leaves < 0) return steps
-        val seen = steps.take(if (isNamed(steps[leaves])) leaves else leaves + 1)
-        return seen + steps.drop(seen.size).takeWhile { isNamed(it) && usable(it) }
+        val seen = steps.take(if (isNamed(steps[leaves]) || isTyping(steps[leaves])) leaves else leaves + 1)
+        return seen + steps.drop(seen.size).takeWhile { isNamed(it) && usable(it) || isTyping(it) }
     }
 
     private fun isNamed(s: WireStep) = s.action.kind == ActionKind.TAP.wireName && s.action.element == null && !s.action.text.isNullOrBlank()
+    private fun isTyping(s: WireStep) = s.action.kind == ActionKind.TYPE.wireName && s.action.element == null && !s.action.text.isNullOrBlank()
     private fun usable(s: WireStep) = NamedTap.allows(unmask(s.action.text.orEmpty()))
 
     private fun step(step: WireStep): PlannedStep {
         val wire = step.action
         if (isNamed(step)) return PlannedStep(NamedTap.action(unmask(wire.text!!)), unmask(step.expected), named = wire.text)
+        if (isTyping(step)) return PlannedStep(NamedTap.typing(unmask(wire.text!!).take(MAX_TYPED)), unmask(step.expected), named = wire.text)
         val sentIds = sentScreen?.elements?.mapTo(HashSet()) { it.id }.orEmpty()
         if (wire.element != null && wire.element !in sentIds) throw Invalid(ReplyError.ELEMENT_NOT_SENT)
         val unmasked = wire.copy(text = wire.text?.let(::unmask))
@@ -79,6 +87,7 @@ class ReplyDecoder(
     }
 
     private companion object {
+        const val MAX_TYPED = 200
         val WAITS = setOf(ActionKind.SCROLL, ActionKind.WAIT).map { it.wireName }
         val LEAVES_PAGE = setOf(ActionKind.OPEN_APP, ActionKind.BACK, ActionKind.HOME, ActionKind.SCROLL).map { it.wireName }
     }

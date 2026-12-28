@@ -24,6 +24,10 @@ class CapabilityListTest {
         override fun storage() = PhoneFacts.Storage(40_000_000_000, 128_000_000_000)
         override fun model() = "Samsung Galaxy A15"
         override fun system() = "Android 16"
+        override fun nextAlarm() = LocalDateTime.of(2026, 12, 26, 7, 30)
+        override fun sound() = PhoneFacts.Sound(PhoneFacts.Ringer.NORMAL, mediaPlaying = false)
+        override fun isOn(toggle: tr.yasliasistan.core.decision.PhoneToggle) = toggle == tr.yasliasistan.core.decision.PhoneToggle.WIFI
+        override fun runningMinutes() = 3L * 1440 + 245
         override fun home() = "Yukarı Zaferiye Mahallesi, Keşan"
     }
     private val rules: List<Rule> = listOf(
@@ -31,6 +35,17 @@ class CapabilityListTest {
         ClarificationRule(ClarificationEngine(ContactFinder(FakeAccess(true, ContactBook.of(People.all))), { apps }, TestClarifyPhrases)),
         OpenAppRule { apps },
     )
+
+    /** Hundreds of ways to say things, gathered 28.12.2026; each line is a sentence and what must come of it. */
+    @Test
+    fun otherWords() {
+        val wrong = javaClass.getResource("/islemler/soyleyisler.txt")!!.readText().lines().filter { it.isNotBlank() }.mapNotNull { line ->
+            val (said, expected) = line.split('\t')
+            val got = Command(said).let { c -> rules.firstNotNullOfOrNull { it.apply(c) } }.let(::code)
+            if (got == expected.trim()) null else "\"$said\" -> $got, expected $expected"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
 
     @Test
     fun list() {

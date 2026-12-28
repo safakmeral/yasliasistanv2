@@ -79,6 +79,7 @@ class StepResourceTexts(private val context: Context) : StepTexts {
         ActionKind.TAP -> named(R.string.step_will_tap_named, R.string.step_will_tap, name)
         ActionKind.LONG_PRESS -> named(R.string.step_will_long_press_named, R.string.step_will_long_press, name)
         ActionKind.TYPE -> named(R.string.step_will_type_named, R.string.step_will_type, name)
+        ActionKind.ENTER -> text(R.string.step_will_enter)
         else -> text(R.string.step_will_other)
     }
 

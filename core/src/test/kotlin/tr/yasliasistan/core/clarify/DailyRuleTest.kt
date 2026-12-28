@@ -176,8 +176,18 @@ class DailyRuleTest {
     @Test
     fun alarmList() = group(
         "ALARMS",
-        "alarmlarımı göster", "alarmları göster", "kurulu alarmlar neler", "alarm var mı", "hangi alarmlar kurulu", "alarmlarıma bak", "alarmlarım", "alarmları göster lütfen",
+        "alarmlarımı göster", "alarmları göster", "kurulu alarmlar neler", "hangi alarmlar kurulu", "alarmlarıma bak", "alarmlarım", "alarmları göster lütfen", "bana alarmlarımı göster",
     )
+
+    @Test
+    fun theNextAlarmIsTold() = group("SAY Kurulu alarmınız yok.", "alarm var mı", "alarmım kaçta", "yarın kaçta uyanacağım", "alarm saat kaça kurulu", "alarmım ne zaman çalacak", "kurulu alarmım var mı", "yarın kaçta kalkmam lazım", "yarın için alarm kurulu mu")
+
+    @Test
+    fun anotherWishIsNoAnswerToTheAlarmQuestion() {
+        val ask = decide("alarm kur") as Decision.Ask
+        org.junit.Assert.assertNull(ask.pending.answer(Command("bana bir fıkra anlat")))
+        org.junit.Assert.assertNotNull(ask.pending.answer(Command("bir")))
+    }
 
     // --- Information -----------------------------------------------------------------------------
 

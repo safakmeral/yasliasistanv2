@@ -10,6 +10,7 @@ import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledAppsSource
 import tr.yasliasistan.core.decision.MessageChannel
+import tr.yasliasistan.core.decision.rules.AppNameMatcher
 import tr.yasliasistan.core.decision.rules.OpenAppRule
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.masking.ContactName
@@ -112,10 +113,12 @@ class ClarificationEngine(
     private fun dictated(command: Command): PersonIntent? {
         if (!contacts.hasPermission()) return null
         // "Ayşe'ye merhaba yaz": no messaging word, but a saved person and a text.
-        if (!MessageWords.isToPerson(command.raw) && !MessageWords.endsWithWrite(command.raw)) return null
+        if (!MessageWords.isToPerson(command.raw) && !MessageWords.endsWithWrite(command.raw) && !MessageWords.isWordToPass(command.tokens)) return null
         val parsed = PersonIntent.parse(command.tokens)
         if (parsed != null && parsed.kind == PersonIntent.Kind.PHOTO) return null
         val split = MessageWords.split(command.raw, ::known) ?: return null
+        // "Instagram'a hikaye at": the app is meant, not somebody of that name.
+        if (!known(split.person) && AppNameMatcher.match(split.person.joinToString(""), apps.launchableApps()).exact) return null
         val channel = PersonIntent.channelOf(command.tokens.take(split.person.size + 3) + command.tokens.takeLast(5))
         return PersonIntent(PersonIntent.Kind.MESSAGE, split.person, channel, text = split.text)
     }

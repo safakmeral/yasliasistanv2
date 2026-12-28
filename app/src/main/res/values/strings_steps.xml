@@ -55,6 +55,7 @@
     <string name="step_will_long_press">İşaretli yere basılı tutacağım.</string>
     <string name="step_will_type_named">“%1$s” alanına yazacağım.</string>
     <string name="step_will_type">İşaretli alana yazacağım.</string>
+    <string name="step_will_enter">Yazdığım metni klavyenin tamam tuşuyla göndereceğim.</string>
     <string name="step_will_other">Bir sonraki adımı yapacağım.</string>
     <string name="step_confirm_medium">%1$s Onaylıyor musunuz? Evet ya da hayır deyin.</string>
     <string name="step_confirm_high">Dikkat, bu önemli bir işlem. %1$s Emin misiniz? Evet ya da hayır deyin.</string>

@@ -18,6 +18,10 @@ sabah yediye alarm kur	ALARM 07:00
 yarım saat sonra beni uyandır	TIMER 1800
 alarmları kapat	?OFF ALL
 alarmlarımı göster	ALARMS
+alarmım kaça kurulu	SAY Sıradaki alarmınız yarın sabah 7:30.
+yarın kaçta kalkmam lazım	SAY Sıradaki alarmınız yarın sabah 7:30.
+kurulu alarmım var mı	SAY Sıradaki alarmınız yarın sabah 7:30.
+telefonum ne zamandır açık	SAY Telefonunuz 3 gün 4 saattir açık.
 on dakika say	TIMER 600
 sayacı kapat	TIMER OFF
 kronometreyi başlat	THING STOPWATCH
@@ -71,7 +75,9 @@ parlaklığı eski haline getir	RESTORE BRIGHTNESS
 otomatik parlaklığı aç	PAGE DISPLAY
 yazıları büyüt	TEXT_SIZE true null
 ekran görüntüsü al	SCREENSHOT
-ekranı kaydet video olarak
+ekranı kaydet video olarak	THING SCREEN_RECORD
+telefonun ekranını kaydet	THING SCREEN_RECORD
+ekran videosu çek	THING SCREEN_RECORD
 ekran süresini uzat	PAGE DISPLAY
 ekranı döndür	ROTATION true
 karanlık modu aç	DARK_MODE true
@@ -195,7 +201,9 @@ videonun kalitesini yükselt	PLAYER SHARP
 ikinci videoyu aç	NTH 1
 ilk haberi aç
 altyazıyı aç	PRESS CAPTIONS
-izleme geçmişimi aç
+izleme geçmişimi aç	SITE https://www.youtube.com/feed/history
+abone olduğum kanalları göster	SITE https://www.youtube.com/feed/subscriptions
+beğendiğim videoları aç	SITE https://www.youtube.com/playlist?list=LL
 daha sonra izle listeme ekle	PRESS WATCH_LATER
 radyo aç	OPEN Radyo
 # Internet
@@ -274,7 +282,7 @@ trt haber nokta com'u aç
 e-devleti aç	SITE https://www.turkiye.gov.tr
 çeviriyi aç	SITE https://translate.google.com/?hl=tr
 en yakın market nerede	MAP en yakın market
-bana en yakın atm'yi bul	MAP en yakın atm
+bana en yakın atm'yi bul	MAP en yakın ATM
 sayfanın en altına in	SCROLL DOWN END
 mesajım var mı	THING MESSAGES
 şifre koy

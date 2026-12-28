@@ -25,6 +25,14 @@ import kotlin.math.roundToInt
  * word by word (docs/SAPMALAR.md, final plan). Names are placed so that they need no case ending.
  */
 object DailyTexts {
+    fun ringer(r: PhoneFacts.Ringer) = when (r) {
+        PhoneFacts.Ringer.NORMAL -> "Telefonunuzun sesi açık, sessizde değil."
+        PhoneFacts.Ringer.VIBRATE -> "Telefonunuz titreşimde, çalmaz ama titrer."
+        PhoneFacts.Ringer.SILENT -> "Telefonunuz sessizde."
+    }
+
+    fun switchState(t: PhoneToggle, on: Boolean) = "${cap(plain(t))} ${if (on) "açık" else "kapalı"}."
+
     private val days = listOf("pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar")
     private val months = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 
@@ -287,6 +295,7 @@ object DailyTexts {
         PhoneMove.POWER_MENU -> "Kapatma menüsünü açıyorum."
         PhoneMove.ANSWER -> "Telefonu açıyorum."
         PhoneMove.HANG_UP -> "Telefonu kapatıyorum."
+        PhoneMove.QUICK_SETTINGS -> "Hızlı ayarları açıyorum."
         PhoneMove.CLEAR_NOTIFICATIONS -> "Bildirimleri temizliyorum."
     }
 
@@ -302,6 +311,7 @@ object DailyTexts {
         PhoneMove.POWER_MENU -> "Kapatma menüsünü açayım mı?"
         PhoneMove.ANSWER -> "Telefonu açayım mı?"
         PhoneMove.HANG_UP -> "Telefonu kapatayım mı?"
+        PhoneMove.QUICK_SETTINGS -> "Hızlı ayarları açayım mı?"
         PhoneMove.CLEAR_NOTIFICATIONS -> "Bildirimleri temizleyeyim mi?"
     }
 
@@ -318,6 +328,7 @@ object DailyTexts {
         PhoneThing.TRAFFIC -> "trafik durumu"
         PhoneThing.MY_PLACE -> "bulunduğunuz yer"
         PhoneThing.QR -> "kamera"
+        PhoneThing.SCREEN_RECORD -> "ekran kaydı"
     }
 
     fun openingThing(x: PhoneThing) = "${cap(thingName(x))} açılıyor."
@@ -328,6 +339,7 @@ object DailyTexts {
         PhoneThing.TRAFFIC -> "Trafik haritada. Kırmızı yollar kalabalık, yeşiller açık."
         PhoneThing.MY_PLACE -> "Haritadaki mavi nokta sizsiniz."
         PhoneThing.QR -> "Kamera açık. Kareli kodu ekranın ortasına getirin, çıkan bağlantıya dokunun."
+        PhoneThing.SCREEN_RECORD -> "Ekran kaydı hazır. Başlatmak için ekrandaki düğmeye dokunun."
         PhoneThing.MESSAGES -> "Mesajlarınız ekranda. En yenisi en üstte."
         PhoneThing.MAIL -> "E-postalarınız ekranda. En yenisi en üstte."
         else -> "${cap(thingName(x))} ekranda."
@@ -459,6 +471,29 @@ object DailyTexts {
         ScreenDeed.SHUTTER -> "Çektim."
         ScreenDeed.SPEAKER -> "Hoparlöre dokundum."
         ScreenDeed.FLIP_CAMERA -> "Kamerayı çevirdim."
+    }
+
+    fun nextAlarm(at: java.time.LocalDateTime?, now: java.time.LocalDateTime): String {
+        if (at == null) return "Kurulu alarmınız yok."
+        val day = when (java.time.temporal.ChronoUnit.DAYS.between(now.toLocalDate(), at.toLocalDate())) {
+            0L -> "bugün"
+            1L -> "yarın"
+            else -> days[at.dayOfWeek.value - 1] + " günü"
+        }
+        return "Sıradaki alarmınız $day ${time(at.hour, at.minute)}."
+    }
+
+    fun timerLeft(seconds: Int) = "Zamanlayıcının bitmesine ${length(seconds)} var."
+
+    fun running(minutes: Long): String {
+        val d = minutes / 1440
+        val h = minutes / 60 % 24
+        val m = minutes % 60
+        return "Telefonunuz " + when {
+            d > 0 -> "$d gün" + if (h > 0) " $h saattir" else "dür"
+            h > 0 -> "$h saat" + if (m > 0) " $m dakikadır" else "tir"
+            else -> "$m dakikadır"
+        } + " açık." + if (d >= 14) " Arada bir yeniden başlatmak iyi gelir." else ""
     }
 
     fun storage(s: PhoneFacts.Storage): String {

@@ -52,6 +52,29 @@ class AndroidPhoneFacts(context: Context) : PhoneFacts {
         PhoneFacts.Storage(s.availableBytes, s.totalBytes)
     }.getOrNull()
 
+    /** Read from the phone's own settings table; a value this phone hides stays unknown. */
+    override fun isOn(toggle: tr.yasliasistan.core.decision.PhoneToggle): Boolean? = runCatching {
+        val r = context.contentResolver
+        fun global(name: String) = Settings.Global.getInt(r, name)
+        when (toggle) {
+            tr.yasliasistan.core.decision.PhoneToggle.WIFI -> global(Settings.Global.WIFI_ON) != 0
+            tr.yasliasistan.core.decision.PhoneToggle.BLUETOOTH -> global(Settings.Global.BLUETOOTH_ON) != 0
+            tr.yasliasistan.core.decision.PhoneToggle.AIRPLANE -> global(Settings.Global.AIRPLANE_MODE_ON) != 0
+            tr.yasliasistan.core.decision.PhoneToggle.MOBILE_DATA -> global("mobile_data") != 0
+            tr.yasliasistan.core.decision.PhoneToggle.LOCATION -> context.getSystemService(android.location.LocationManager::class.java)!!.isLocationEnabled
+            tr.yasliasistan.core.decision.PhoneToggle.ROTATION -> Settings.System.getInt(r, Settings.System.ACCELEROMETER_ROTATION) != 0
+            tr.yasliasistan.core.decision.PhoneToggle.DO_NOT_DISTURB -> context.getSystemService(android.app.NotificationManager::class.java)!!.currentInterruptionFilter > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            tr.yasliasistan.core.decision.PhoneToggle.DARK_MODE -> context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        }
+    }.getOrNull()
+
+    override fun nextAlarm(): LocalDateTime? =
+        context.getSystemService(android.app.AlarmManager::class.java)?.nextAlarmClock?.let { java.time.Instant.ofEpochMilli(it.triggerTime).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime() }
+
+    override fun timerLeft(): Int? = RunningTimer.left()
+
+    override fun runningMinutes(): Long = android.os.SystemClock.elapsedRealtime() / 60_000
+
     /** The name on the box when the phone tells it ("Galaxy A15"), else the maker's code. */
     override fun model(): String? {
         val maker = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.titlecase() }
@@ -192,6 +215,7 @@ internal class DailyDeviceActions(private val context: Context) {
         val (code, done) = when (m) {
             PhoneMove.HOME -> AccessibilityService.GLOBAL_ACTION_HOME to "Ana ekrandasınız."
             PhoneMove.BACK -> AccessibilityService.GLOBAL_ACTION_BACK to "Geri döndüm."
+            PhoneMove.QUICK_SETTINGS -> AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS to "Hızlı ayarlar ekranda."
             PhoneMove.NOTIFICATIONS -> AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS to "Bildirimleriniz ekranda."
             PhoneMove.SCREENSHOT -> {
                 // The assistant's own panel should not cover the picture.

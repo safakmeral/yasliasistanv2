@@ -47,7 +47,10 @@ class PhraseBook(private val store: NoteStore, private val clock: () -> Long = S
     fun softWords(): Set<String> = read().soft.toSet()
 
     @Synchronized
-    fun find(command: Command): Meaning? = lookUp(command)?.takeUnless { it is Meaning.Same && losesThePage(command, it.command) }
+    fun find(command: Command): Meaning? = lookUp(command)?.takeUnless { it is Meaning.Same && (losesThePage(command, it.command) || tr.yasliasistan.core.llm.Asking.told(it.command, command.raw) != it.command || isLookedUp(it.command, command)) }
+
+    /** A question whose answer the model knows by itself must not go through the internet for good because it did once. */
+    private fun isLookedUp(meant: String, said: Command) = meant.startsWith("internetten bak") && tr.yasliasistan.core.llm.Asking.aboutTheWorld(said.raw)
 
     /** Learned by an earlier version: "klavye ayarlarının olduğu sayfayı aç" as "ayarları aç". */
     private fun losesThePage(said: Command, meant: String): Boolean =
@@ -91,6 +94,7 @@ class PhraseBook(private val store: NoteStore, private val clock: () -> Long = S
         val said = FollowUpCommands.content(command.tokens)
         if (said.isEmpty() || said.size > MAX_WORDS || command.tokens.any { it.any(Char::isDigit) || it in NEVER }) return false
         val book = read()
+        if (meaning is Meaning.Same && isLookedUp(meaning.command, command)) return false
         if (meaning is Meaning.Same && command.tokens.any { it in POINTING }) return false // true only today
         val unknown = FollowUpCommands.strangers(command.tokens, book.soft.toSet())
         if (meaning == Meaning.Related(Relation.AGAIN) && unknown.size in 1..MAX_SOFT && FollowUpCommands.hasDirectionOrMore(command.tokens)) {

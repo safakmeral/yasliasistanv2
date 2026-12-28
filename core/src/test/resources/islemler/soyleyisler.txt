@@ -1,0 +1,633 @@
+annem nasıl	-
+annemi arasana	ASK NOT_FOUND
+kızımı bir arayalım	CALL_PERSON 4
+oğlana mesaj yaz yoldayım de	ASK NOT_FOUND
+doktoru ara	ASK NOT_FOUND
+bankayı ara	MAP banka
+bana yemek tarifi ver	-
+mercimek çorbası nasıl yapılır	-
+bugün ne giysem	-
+dışarısı soğuk mu	LOOK_UP dışarısı soğuk mu
+şemsiye alayım mı	LOOK_UP bugün hava nasıl olacak
+yarın yağmur var mı	LOOK_UP yarın yağmur var mı
+hafta sonu hava nasıl	LOOK_UP hafta sonu hava nasıl
+saat beşte beni uyandır	ASK Saat 5. Sabah mı, akşam mı?
+beşe çeyrek kala uyandır	ASK Saat 4:45. Gece mi, öğleden sonra mı?
+yarım saat uyuyacağım uyandır beni	TIMER 1800
+on dakika sonra çayın altını kapatmamı hatırlat	TIMER 600 [çayın altını kapatmamı]
+her sabah dokuzda ilacımı hatırlat	ALARM 09:00 1234567 [ilacımı]
+pazartesi doktora gideceğimi hatırlat	ASK Saat kaç için kurayım?
+bu akşam maçı hatırlat	ASK Saat kaç için kurayım?
+alarmı sustur	-
+sesi kıs biraz	STEP DOWN
+sesi sonuna kadar aç	VOLUME 100
+çok kısık duyamıyorum	STEP UP
+bağırma	STEP DOWN
+ekran çok parlak gözüm acıyor	BRIGHTNESS false null
+ekran çok karanlık	BRIGHTNESS true null
+yazıları göremiyorum	TEXT_SIZE true null
+yazılar çok küçük	TEXT_SIZE true null
+yazıları normal yap	RESTORE TEXT_SIZE
+fotoğraflarıma bakmak istiyorum	PHOTOS
+dün çektiğim fotoğrafları göster	PHOTOS
+torunumun fotoğraflarını göster	PHOTOS
+fotoğraf çekelim	CAMERA
+beni çek	CAMERA
+selfie çek	CAMERA
+video çekmek istiyorum	VIDEO
+feneri yak	TORCH true
+ışığı söndür	TORCH false
+ışığı aç	TORCH true
+internetim yok	ASK Wi-Fi mı açılsın, mobil veri mi?
+internet neden yavaş	-
+wifi bağlanmıyor	PAGE WIFI_LIST
+interneti aç	ASK Wi-Fi mı açılsın, mobil veri mi?
+bluetooth kulaklığımı bağla	PAGE BLUETOOTH_LIST
+bluetooth'u aç	BLUETOOTH true
+kulaklık bağla	PAGE BLUETOOTH_LIST
+telefonum neden şarj olmuyor	-
+şarjım ne kadar gider	-
+şarjım bitiyor	SAY Şarj yüzde 64.
+pil tasarrufunu aç	PAGE BATTERY_SAVER
+telefon sessizde mi	SAY Telefonunuzun sesi açık, sessizde değil.
+telefonumu sessize al	SILENT true
+toplantıdayım sessize al	SILENT true
+gece on bire kadar rahatsız etme	-
+telefon çalmıyor	STEP UP RING
+arayan kimdi	CALLS
+en son kim aradı	CALLS
+beni kim aradı	CALLS
+cevapsız arama var mı	CALLS
+son aradığım numarayı ara	CALLS
+geri ara	CALLS
+ahmet'in numarası kaç	ASK NOT_FOUND
+ahmet'in numarasını söyle	ASK NOT_FOUND
+numaramı söyle	PAGE ABOUT
+benim numaram kaç	PAGE ABOUT
+mesajlarımı oku	THING MESSAGES
+kimden mesaj gelmiş	ReadScreen
+whatsapp'tan ne gelmiş	-
+bildirimlerimi oku	ReadScreen
+bir şey gelmiş mi	ReadScreen
+haberleri oku	LOOK_UP bugün gündemde neler var
+son dakika haberleri	LOOK_UP son dakika haberleri
+galatasaray maçı kaç kaç	LOOK_UP galatasaray maçı kaç kaç
+fenerbahçe maçı ne zaman	LOOK_UP fenerbahçe maçı ne zaman
+dolar ne kadar	LOOK_UP dolar ne kadar
+altın kaç para	LOOK_UP altın kaç para
+benzin fiyatı ne kadar	LOOK_UP benzin fiyatı ne kadar
+namaz vakitleri	LOOK_UP namaz vakitleri
+ezan kaçta okunuyor	LOOK_UP ezan kaçta okunuyor
+iftar saat kaçta	LOOK_UP iftar saat kaçta
+bugün hangi gün	SAY Bugün 25 Aralık 2026, cuma.
+bayrama kaç gün var	LOOK_UP bayrama kaç gün var
+kaç yaşındasın	-
+sen kimsin	SAY Adım Levi. Telefonda size yardım ederim. Bana “Liva” diye seslenin.
+adın ne	SAY Adım Levi. Telefonda size yardım ederim. Bana “Liva” diye seslenin.
+ne yapabiliyorsun	SAY Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açar, uygulama indiririm. Sorularınızı yanıtlarım. Sesi, ekranı, yazıları ve internet ayarlarını değiştiririm. Bilmediğim bir işi de söyleyin, yolunu bulmaya çalışırım. Hangisini yapayım?
+seni kim yaptı	-
+canım sıkılıyor	-
+çok yalnızım	-
+bana bir hikaye anlat	-
+bir şiir oku	-
+şarkı söyle	-
+türkü çal	ASK Ne dinlemek istersiniz?
+müzik aç	ASK Ne dinlemek istersiniz?
+neşeli bir şey çal	PLAY neşeli bir şey
+neşet ertaş çal	PLAY neşet ertaş
+kuran dinlemek istiyorum	PLAY kuran
+yasin suresini aç	PLAY yasin suresi
+radyo aç	OPEN Radyo
+trt radyo aç	YOUTUBE trt radyo canlı yayın
+televizyonu aç	-
+youtube'u aç	OPEN YouTube
+youtube'dan yemek videosu aç	PLAY yemek videosu
+bir film öner	-
+film izlemek istiyorum	PLAY film
+haber izlemek istiyorum	PLAY haber
+canlı yayın aç	PLAY canlı yayın
+trt 1 canlı izle	PLAY trt 1 canlı
+oyun indir	ASK Hangi uygulamayı indireyim?
+oyun aç	-
+okey oyna	-
+whatsapp'ı güncelle	STORE UPDATE WhatsApp
+whatsapp açılmıyor	-
+whatsapp'ta fotoğraf gönder ahmet'e	ASK NOT_FOUND
+ahmet'e fotoğrafımı yolla	ASK NOT_FOUND
+ahmet'e selam söyle	ASK NOT_FOUND
+ahmet'e geç kalacağımı söyle	ASK NOT_FOUND
+ahmet'e yarın gelip gelmeyeceğini sor	-
+herkese günaydın yaz	-
+eve nasıl giderim	HOME_WAY
+en yakın hastane nerede	MAP en yakın hastane
+en yakın eczane	MAP en yakın eczane
+nöbetçi eczane var mı	PHARMACY Keşan
+taksi çağır	MAP taksi durağı
+ambulans çağır	EMERGENCY
+düştüm yardım et	EMERGENCY
+imdat	EMERGENCY
+polisi ara	EMERGENCY
+itfaiyeyi ara	EMERGENCY
+göğsüm ağrıyor	EMERGENCY
+başım dönüyor	SAY Geçmiş olsun. İsterseniz bir yakınınızı ya da doktorunuzu arayayım. Kimi arayacağımı söylemeniz yeter.
+tansiyonum yüksek ne yapayım	-
+ilacımı içtim mi	-
+ilaç saatim ne zaman	-
+doktor randevusu al	SITE https://www.mhrs.gov.tr
+e-nabızı aç	SITE https://enabiz.gov.tr
+tahlil sonuçlarıma bak	SITE https://enabiz.gov.tr
+faturamı öde	-
+elektrik faturası ne kadar	-
+bankamı aç	-
+para gönder ahmet'e	-
+hesabımda ne kadar var	-
+şifremi unuttum	-
+şifremi değiştir	PAGE LOCK
+ekran kilidini kaldır	PAGE LOCK
+telefonu kapat	POWER_MENU
+telefonu yeniden başlat	POWER_MENU
+ekranı kapat	LOCK
+ekran görüntüsü al	SCREENSHOT
+ekran görüntüsünü ahmet'e gönder	-
+bunu paylaş	PRESS SHARE
+bunu ahmet'e gönder	-
+bunu sil	-
+vazgeç	-
+dur	-
+tamam teşekkürler	-
+sağ ol	-
+kapat	-
+kapan	-
+çık	HOME
+geri dön	BACK
+aşağı in	SCROLL DOWN
+biraz aşağı kaydır	SCROLL DOWN
+yukarı çık	SCROLL UP
+en alta in	SCROLL DOWN END
+sayfayı büyüt	-
+yakınlaştır	-
+şuna bas	-
+tamam'a bas	-
+onayla	-
+evet	-
+hayır	-
+devam et	-
+bekle	-
+ne dedin	-
+tekrar et	-
+anlamadım	-
+daha yavaş konuş	-
+daha yüksek sesle konuş	-
+sesini kıs	STEP DOWN
+ingilizce konuş	-
+beni duyuyor musun	-
+neredesin	-
+arkadaş olalım mı	-
+rehbere ahmet'i kaydet	CONTACT ahmet/null
+yeni kişi ekle	CONTACT null/null
+ahmet'i rehberden sil	-
+ahmet'i engelle	-
+bu numara kimin	-
+takvime doğum günü ekle	EVENT doğum günü null
+yarın saat üçte toplantı var takvime yaz	EVENT toplantı var 2026-12-26T15:00
+bugün ne işim var	-
+not al	ASK Ne not edeyim?
+alışveriş listeme süt ekle	NOTE ADD SHOPPING süt
+listemde ne var	NOTE READ SHOPPING
+sütü listeden çıkar	NOTE REMOVE SHOPPING sütü
+hesap makinesi	-
+yüzde yirmi kaç eder iki yüzün	-
+on beş kere on iki	SAY 15 çarpı 12, 180 eder.
+üç yüz bölü dört	SAY 300 bölü 4, 75 eder.
+bir dolar kaç tl	LOOK_UP bir dolar kaç tl
+çeviri yap	SITE https://translate.google.com/?hl=tr
+teşekkür ederim ingilizce ne demek	-
+duvar kağıdını değiştir	-
+zil sesimi değiştir	PAGE RINGTONE
+koyu temayı aç	DARK_MODE true
+karanlık modu kapat	DARK_MODE false
+yazı tipini değiştir	PAGE DISPLAY
+telefon dilini ingilizce yap	PAGE LANGUAGE
+saati değiştir	PAGE DATE_TIME
+otomatik döndürmeyi kapat	ROTATION false
+ekran yan dönmüyor	?ROTATION true
+konumu aç	LOCATION true
+uçak modunu aç	AIRPLANE true
+mobil veriyi kapat	MOBILE_DATA false
+hotspot aç	PAGE HOTSPOT
+nfc aç	PAGE NFC
+sim kartım çekmiyor	-
+hafıza dolmuş	SAY 128 gigabaytın 40 gigabaytı boş.
+gereksiz dosyaları sil	PAGE STORAGE
+uygulama sil	-
+instagram'ı sil	REMOVE Instagram
+play store'u aç	OPEN Play Store
+harita aç	-
+google'ı aç	OPEN Google
+chrome'u aç	OPEN Chrome
+ayarları aç	OPEN Ayarlar
+kamerayı aç	CAMERA
+galeriyi aç	PHOTOS
+rehberi aç	THING CONTACTS
+mesajları aç	THING MESSAGES
+facebook'a gir	ASK Facebook telefonunuzda yüklü değil. İndireyim mi?
+instagram'da gezinmek istiyorum	-
+instagram'a hikaye at	-
+e-postalarıma bak	THING MAIL
+ahmet'e mail at	THING MAIL
+google'da ara nasa nedir	WEB nasa nedir
+nasa nedir	-
+türkiye'nin en yüksek dağı	-
+osmanlı ne zaman kuruldu	-
+kaç kilo vermeliyim	-
+yüz kilometre kaç mil	SAY 100 kilometre, yaklaşık 62,14 mil eder.
+iki kilo kaç gram	SAY 2 kilo, 2000 gram eder.
+istanbul'da saat kaç	SAY İstanbul'da saat öğleden sonra 2:20.
+amerika'da saat kaç	SAY Amerika'da saat sabah 6:20.
+yarın güneş kaçta doğacak	-
+ay ne zaman dolunay	-
+bir taksi numarası bul	MAP taksi durağı
+pizza sipariş et	-
+yemek söyle	-
+trendyol'dan ayakkabı bak	SITE https://www.trendyol.com/sr?q=ayakkab%C4%B1
+kargom nerede	-
+otobüs kaçta geliyor	-
+uçak bileti bak	-
+otel bul	MAP otel
+yakınımdaki restoranlar	MAP restoran
+araba sesi geliyor	-
+televizyondaki dizi güzelmiş	-
+kapıyı aç	-
+kapı çalıyor	-
+yemek hazır	-
+geliyorum	-
+nerede kaldın	-
+wifi açık mı	SAY Wi-Fi açık.
+bluetooth kapalı mı	SAY Bluetooth kapalı.
+telefonu sessize alır mısın	SILENT true
+sessizde mi kaldı telefon	?SILENT false
+torunumun fotoğraflarını aç	PHOTOS
+listeme ekmek ekle	NOTE ADD SHOPPING ekmek
+listeden sütü çıkar	NOTE REMOVE SHOPPING sütü
+listemi temizle	NOTE CLEAR SHOPPING
+kerem radyo aç	YOUTUBE kerem radyo canlı yayın
+yağmur yağacak mı şemsiye alayım mı	LOOK_UP yağmur yağacak mı şemsiye alayım mı
+annemin numarasını söyle	ASK NOT_FOUND
+internet var mı	SAY Wi-Fi açık.
+ayşe'ye selam söyle	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşeye geç kalacağımı söyle	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye akşam geleceğimi söyler misin	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+netflix aç	ASK Netflix telefonunuzda yüklü değil. İndireyim mi?
+tiktok'a girelim	ASK TikTok telefonunuzda yüklü değil. İndireyim mi?
+konum açık mı	SAY Konum kapalı.
+karanlık mod açık mı	SAY Karanlık mod kapalı.
+rahatsız etme açık mı kapalı mı	SAY Rahatsız etme modu kapalı.
+annemin fotoğraflarını göster	PHOTOS
+yasemin resimleri göster	IMAGES yasemin
+bayram resimleri göster	IMAGES bayram
+atatürk'ün resmini göster	-
+gül resmi göster	IMAGES gül
+sesi biraz daha aç	STEP UP
+sesini alçalt	STEP DOWN
+müziği biraz kıs	STEP DOWN
+televizyonun sesini kıs	STEP DOWN
+telefonu titreşime al	VIBRATE
+telefon hiç çalmıyor	STEP UP RING
+zil sesim çok az	STEP UP RING
+bildirim sesini kapat	SILENT true
+alarm sesini yükselt	STEP UP ALARM
+ekran çok parlak gözüm ağrıyor	SAY Geçmiş olsun. İsterseniz bir yakınınızı ya da doktorunuzu arayayım. Kimi arayacağımı söylemeniz yeter.
+ışığı kıs	BRIGHTNESS false null
+telefonun ışığını yak	TORCH true
+el fenerini söndür	TORCH false
+gözlerim iyi görmüyor	TEXT_SIZE true null
+harfler çok ufak	TEXT_SIZE true null
+yazılar okunmuyor	TEXT_SIZE true null
+ekran yan döndü düzelt	-
+ekran dönmesin	ROTATION false
+ekran hemen kararıyor	PAGE DISPLAY
+yarın sabah altıda kaldır beni	ALARM 06:00
+yarım saat sonra bana haber ver	TIMER 1800
+her sabah sekizde ilacımı hatırlat	ALARM 08:00 1234567 [ilacımı]
+saat beşte fırını kapatmamı hatırlat	ASK Saat 5. Sabah mı, akşam mı?
+on dakika sonra çayı hatırlat	TIMER 600 [çayı]
+üç dakikalık yumurta için süre tut	-
+kronometre başlat	THING STOPWATCH
+kurduğum alarmları göster	ALARMS
+sabahki alarmı iptal et	-
+bütün alarmları kapat	?OFF ALL
+kaç dakika kaldı	-
+bugün ayın kaçı	SAY Bugün 25 Aralık 2026, cuma.
+yarın günlerden ne	SAY Yarın 26 Aralık 2026, cumartesi.
+haftaya salı ayın kaçı	-
+yılbaşına kaç gün kaldı	SAY 7 gün var. 1 Ocak 2027 cuma.
+hangi yıldayız	SAY Bugün 25 Aralık 2026, cuma.
+saat kaçı gösteriyor	SAY Saat öğleden sonra 2:20.
+hava kaç derece	LOOK_UP hava kaç derece
+izmir'de hava nasıl	LOOK_UP izmir'de hava nasıl
+nöbetçi eczane nerede	PHARMACY Keşan
+en yakın hastaneyi göster	MAP en yakın hastane
+en yakın benzinci	MAP en yakın benzin istasyonu
+yakında market var mı	MAP en yakın market
+kadıköy'e nasıl giderim	ROUTE kadıköy
+beni hastaneye götür	ROUTE en yakın hastane
+taksim'e otobüsle nasıl gidilir	ROUTE taksim
+haritada beşiktaşı göster	MAP beşiktaşı
+konumum neresi	THING MY_PLACE
+trafik nasıl	THING TRAFFIC
+ayşe'yi ara	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+kızımı ara	CALL_PERSON 4
+fatma ablayı görüntülü ara	-
+ayşe'yi whatsapp'tan ara	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye mesaj at	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye yoldayım yaz	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye whatsapp'tan iyi geceler yaz	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye konumumu gönder	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'nin numarası kaç	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye fatma'nın numarasını gönder	SAY STILL_NOT_FOUND
+ayşe'ye son çektiğim fotoğrafı gönder	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye sesli mesaj gönder	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'yle sohbetimizi aç	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'nin mesajını oku	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+0532 123 45 67 yi ara	CALL 05321234567
+444 0 333'ü ara	CALL 4440333
+112'yi ara	EMERGENCY
+kendimi kötü hissediyorum	SAY Geçmiş olsun. İsterseniz bir yakınınızı ya da doktorunuzu arayayım. Kimi arayacağımı söylemeniz yeter.
+bu numarayı kaydet	CONTACT null/null
+rehberimi aç	THING CONTACTS
+aramayı reddet	-
+telefonu aç	OPEN Telefon
+sesi hoparlöre ver	PRESS SPEAKER
+fotoğraf çek	CAMERA
+selfie çekelim	CAMERA
+video çek	VIDEO
+ön kamerayı aç	PRESS FLIP_CAMERA
+son çektiğim fotoğrafı göster	LAST_PHOTO
+sildiğim fotoğrafı geri getir	ALBUM TRASH
+ekran resmi çek	SCREENSHOT
+galeride köpek ara	-
+youtube'da kemal sunal aç	PLAY kemal sunal
+youtube'dan yemek tarifi aç	PLAY yemek tarifi
+barış manço çal	PLAY barış manço
+sezen aksu gülümse çal	PLAY sezen aksu gülümse
+türk sanat müziği aç	PLAY türk sanat müziği
+şarkıyı durdur	MEDIA PAUSE
+sonraki şarkı	MEDIA NEXT
+videoyu başa sar	MEDIA RESTART
+reklamı geç	PRESS SKIP_AD
+videoyu tam ekran yap	PRESS FULL_SCREEN
+bu videoyu beğen	PRESS LIKE
+kanala abone ol	PRESS SUBSCRIBE
+yorum yaz çok güzel	COMMENT Çok güzel
+yorumları göster	-
+altyazıyı aç	PRESS CAPTIONS
+google'da ayçiçeği yağı fiyatı ara	WEB ayçiçeği yağı fiyatı
+kedi resimleri göster	IMAGES kedi
+internetten börek tarifi bul	WEB börek tarifi
+trt haber'i aç	PLAY trt haber canlı yayın
+sahibinden.com'a gir	SITE https://sahibinden.com
+e-devleti aç	SITE https://www.turkiye.gov.tr
+e-nabıza gir	SITE https://enabiz.gov.tr
+hastaneden randevu al	SITE https://www.mhrs.gov.tr
+candy crush indir	STORE INSTALL candy crush
+facebook'u sil	-
+bu uygulamayı kapat	HOME
+bütün uygulamaları kapat	CLOSE_APPS
+ana ekrana dön	HOME
+geri git	BACK
+bir önceki uygulamaya dön	PREVIOUS_APP
+bildirimleri göster	NOTIFICATIONS
+bildirimleri kapat	PAGE NOTIFICATIONS
+hızlı ayarları aç	QUICK_SETTINGS
+aşağı kaydır	SCROLL DOWN
+biraz yukarı çık	SCROLL UP
+en üste çık	SCROLL UP END
+burada ne yazıyor	ReadScreen
+ekranı bana oku	ReadScreen
+okuduğunu tekrar et	-
+wifi'yi aç	WIFI true
+wifi şifresini göster	PAGE WIFI_LIST
+kulaklığı bağla	PAGE BLUETOOTH_LIST
+internet paylaşımını aç	PAGE HOTSPOT
+karanlık moda geç	DARK_MODE true
+rahatsız etme modunu aç	DO_NOT_DISTURB true
+şarjım kaç	SAY Şarj yüzde 64.
+şarjım neden çabuk bitiyor	PAGE BATTERY_USE
+ne kadar yer kaldı	SAY 128 gigabaytın 40 gigabaytı boş.
+telefonu güncelle	PAGE UPDATE
+telefonumun modeli ne	SAY Telefonunuz Samsung Galaxy A15.
+zil sesini değiştir	PAGE RINGTONE
+parmak izi ekle	PAGE FINGERPRINT
+klavyeyi değiştir	PAGE KEYBOARD
+dili değiştir	PAGE LANGUAGE
+not al yarın doktora gideceğim	NOTE ADD yarın doktora gideceğim
+notlarımı oku	NOTE READ
+alışveriş listesine domates ekle	NOTE ADD SHOPPING domates
+alışveriş listemi göster	NOTE READ SHOPPING
+takvime yarın saat üçte diş randevusu ekle	EVENT diş randevusu 2026-12-26T15:00
+bugün randevum var mı	THING CALENDAR
+elli iki artı kırk sekiz	SAY 52 artı 48, 100 eder.
+yüz lirayı dörde böl	SAY 100 bölü 4, 25 eder.
+bin iki yüzün yüzde onu	SAY 1200 sayısının yüzde 10 kadarı, 120 eder.
+dolar kaç lira	LOOK_UP dolar kaç lira
+altın ne kadar	LOOK_UP altın ne kadar
+bugün maç var mı	LOOK_UP bugün maç saat kaçta
+ezan kaçta okunacak	LOOK_UP ezan kaçta okunacak
+iftara ne kadar var	LOOK_UP iftara ne kadar var
+bana fıkra anlat	-
+bana masal anlat	-
+yaşın kaç	-
+nasılsın	-
+neler yapabiliyorsun	SAY Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açar, uygulama indiririm. Sorularınızı yanıtlarım. Sesi, ekranı, yazıları ve internet ayarlarını değiştiririm. Bilmediğim bir işi de söyleyin, yolunu bulmaya çalışırım. Hangisini yapayım?
+teşekkür ederim	-
+günaydın	-
+iyi geceler	-
+almanca merhaba nasıl denir	-
+su içmek kilo verdirir mi	-
+tansiyon kaç olmalı	-
+atatürk ne zaman doğdu	-
+en uzun nehir hangisi	-
+kaç tane il var	-
+bana yardım eder misin	-
+telefonla aram iyi değil	-
+kamerayı açar mısın	CAMERA
+hesap makinesini aç	OPEN Hesap Makinesi
+mesajlarımı aç	THING MESSAGES
+maillerimi göster	THING MAIL
+whatsapp'ı aç	OPEN WhatsApp
+whatsapp durumlarını göster	-
+dosyalarımı aç	THING FILES
+indirdiklerimi göster	DOWNLOADS
+google çeviri aç	SITE https://translate.google.com/?hl=tr
+saat uygulamasını aç	OPEN Saat
+ses kaydı al	THING RECORDER
+sesimi kaydet	THING RECORDER
+qr kod okut	THING QR
+ekranı televizyona yansıt	PAGE CAST
+yazdır bunu	-
+pusula aç	-
+metre aç	-
+büyüteç aç	-
+bunu büyüt	-
+ses kaydediciyi aç	THING RECORDER
+takvimi göster	THING CALENDAR
+bir saat kaç saniye	SAY 1 saat, 3600 saniye eder.
+bir kilo kaç para	-
+kırktan beş çıkar	SAY 40 eksi 5, 35 eder.
+hastaneye gitmem lazım	ROUTE en yakın hastane
+üç yüz elliden yüz çıkar	SAY 350 eksi 100, 250 eder.
+büyük oğlumu ara	-
+ablama söyle geliyorum	-
+kızıma sor ne zaman gelecek	-
+torunuma doğum günün kutlu olsun yaz	-
+doktorumu ara	ASK NOT_FOUND
+komşuyu ara	ASK NOT_FOUND
+sesin çok yüksek	STEP DOWN
+biraz yavaş konuş	-
+sus	-
+konuşma	-
+yeter	-
+iptal	-
+boşver	-
+yanlış anladın	-
+onu demedim	-
+hayır youtube'u aç	-
+gmail aç	OPEN Gmail
+drive'ı aç	-
+fotoğraflarımı sil	-
+bütün mesajları sil	-
+whatsapp mesajlarımı oku	-
+son mesajımı oku	THING MESSAGES
+gelen mesajı oku	THING MESSAGES
+bana gelen son mesaj ne	-
+okunmamış mesajım var mı	THING MESSAGES
+fatura yatır	-
+iban'ımı söyle	-
+kart şifremi değiştir	-
+borç yatır	-
+eft yap	-
+bim'in kampanyaları neler	LOOK_UP bim'in kampanyaları neler
+bim aktüel	LOOK_UP bim aktüel
+a101 kataloğu	LOOK_UP a101 kataloğu
+migros kaçta kapanıyor	LOOK_UP migros kaçta kapanıyor
+postane açık mı	LOOK_UP postane açık mı
+eczane kaça kadar açık	LOOK_UP eczane kaça kadar açık
+banka saat kaçta açılıyor	LOOK_UP banka saat kaçta açılıyor
+yemek tarifi ver	-
+karnıyarık nasıl yapılır	-
+çorbaya ne koyayım	-
+kek tarifi videosu aç	PLAY kek tarifi videosu
+örgü modelleri göster	IMAGES örgü modelleri
+bebek hırkası modelleri	IMAGES bebek hırkası modelleri
+dantel örnekleri göster	IMAGES dantel örnekleri
+çiçek nasıl sulanır	-
+güller ne zaman budanır	-
+deprem oldu mu	LOOK_UP deprem oldu mu
+son depremler	LOOK_UP son depremler
+nüfus cüzdanı nasıl yenilenir	-
+emekli maaşı ne zaman yatacak	LOOK_UP emekli maaşı ne zaman yatacak
+emekli maaşım ne kadar	LOOK_UP emekli maaşım ne kadar
+ehliyet sınavı ne zaman	LOOK_UP ehliyet sınavı ne zaman
+burçlar	-
+koç burcu bugün	LOOK_UP koç burcu bugün
+rüyada yılan görmek ne demek	-
+bugün kandil mi	LOOK_UP bugün kandil mi
+cuma namazı kaçta	LOOK_UP cuma namazı kaçta
+kıble ne tarafta	-
+ilahi aç	ASK Ne dinlemek istersiniz?
+haber dinlemek istiyorum	PLAY haber
+maçı izlemek istiyorum	PLAY maçı
+dizi izlemek istiyorum	PLAY dizi
+eski türk filmleri aç	PLAY eski türk filmleri
+kemal sunal filmi aç	PLAY kemal sunal filmi
+çizgi film aç	PLAY çizgi film
+torunuma çizgi film aç	PLAY çizgi film
+bebek için ninni aç	PLAY ninni
+rahatlatıcı müzik çal	PLAY rahatlatıcı müzik
+yağmur sesi aç	YOUTUBE yağmur sesi
+uyku müziği aç	PLAY uyku müziği
+spor yapmak istiyorum	-
+nefes egzersizi	-
+kan şekerim 180 normal mi	-
+ilaç prospektüsü	-
+aspirin ne işe yarar	-
+başım ağrıyor hangi ilacı alayım	-
+gözüm kaşınıyor	SAY Geçmiş olsun. İsterseniz bir yakınınızı ya da doktorunuzu arayayım. Kimi arayacağımı söylemeniz yeter.
+düştüm kalkamıyorum	EMERGENCY
+nefes alamıyorum	EMERGENCY
+evde gaz kokusu var	EMERGENCY
+yangın çıktı	EMERGENCY
+kayboldum	THING MY_PLACE
+evimin yolunu bulamıyorum	HOME_WAY
+cüzdanımı kaybettim	-
+telefonumu bulamıyorum	-
+telefonum ısındı	-
+telefonum yavaşladı	-
+telefonum dondu	-
+ekranım kırıldı	-
+sesim gitmiyor karşıya	-
+kimse beni duymuyor	-
+kulaklığım çalışmıyor	-
+mikrofon çalışmıyor	-
+kamera açılmıyor	-
+youtube açılmıyor	-
+reklamlar çıkıyor	-
+virüs var mı	-
+virüs taraması yap	-
+telefonumu temizle	PAGE STORAGE
+uygulamaları güncelle	THING STORE_UPDATES
+yeni uygulama yükle	ASK Hangi uygulamayı indireyim?
+okey oyunu indir	STORE INSTALL okey
+hangi uygulamalar var	PAGE APPS
+son kullandığım uygulamalar	RECENTS
+ekranı ikiye böl	-
+ekranı kilitle	LOCK
+ekranı karart	LOCK
+siyah ekran yap	DARK_MODE true
+yazıları kalınlaştır	-
+sesli okumayı aç	-
+büyük yazı yap	TEXT_SIZE true null
+klavye büyük olsun	-
+türkçe klavye	-
+emoji ekle	-
+kopyala	-
+yapıştır	-
+hepsini seç	-
+bunu kaydet	-
+linki kopyala	-
+bu sayfayı paylaş	PRESS SHARE
+sayfayı yenile	PRESS REFRESH
+yeni sekme aç	PRESS NEW_TAB
+sekmeleri kapat	-
+geçmişi temizle	-
+çerezleri kabul et	-
+şu pencereyi kapat	-
+tamam de	-
+kabul et	-
+izin ver	-
+atla	-
+ileri	-
+geri	BACK
+sonraki	-
+devam	-
+oynat	ASK Ne izlemek istersiniz?
+durdur	-
+baştan başlat	MEDIA RESTART
+on saniye geri al	MEDIA BACK
+bir dakika ileri sar	MEDIA FORWARD
+sesi kapat	SILENT true
+sesi yüzde elli yap	VOLUME 50
+parlaklığı yarıya indir	BRIGHTNESS null 50
+parlaklığı sonuna kadar aç	BRIGHTNESS null 100
+otomatik parlaklığı kapat	PAGE DISPLAY
+ekran süresini uzat	PAGE DISPLAY
+ayşe'ye söyle geliyorum	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+söyle bana hava nasıl	LOOK_UP söyle bana hava nasıl
+anneme söyle yarın geliyorum	-
+bana söyle saat kaç	SAY Saat öğleden sonra 2:20.
+kanal d'yi aç	PLAY kanal d canlı yayın
+trt 1'i aç	PLAY trt 1 canlı yayın
+ATV aç	PLAY ATV canlı yayın
+show tv izle	PLAY show tv canlı yayın
+now tv'yi izlemek istiyorum	PLAY now tv canlı yayın
+yarın hırka alayım mı	LOOK_UP yarın hava nasıl olacak

@@ -103,6 +103,8 @@ internal object PhoneIntents {
         val t = text.split(' ')
         // "Sessizden titreşime al": the last one said is where the phone should go.
         val m = quiet.findAll(text).lastOrNull()
+        // "Telefon sessizde mi" asks; it must not silence the phone.
+        if (m != null && t.last() in setOf("mi", "mu")) return null
         if (m != null) {
             val vibrate = m.value.startsWith("titresim")
             val rest = quiet.replace(text, " ").split(' ').filter(String::isNotEmpty)
@@ -189,6 +191,25 @@ internal object PhoneIntents {
         PhoneToggle.LOCATION to Regex("\\b(konum|gps|lokasyon|ci pi es)(u|umu|un|umun|unu|a|i|um)?( (servis|bilgi|hizmet)\\w*)?\\b"),
         PhoneToggle.DO_NOT_DISTURB to Regex("\\brahatsiz (etme|edilme|olma|etmeyin)\\w*"),
     )
+    /** "Wifi açık mı", "telefon sessizde mi": a question is answered; nothing is switched by it. */
+    fun state(t: List<String>, facts: PhoneFacts): Decision? {
+        val words = t.filterNot { it in setOf("lutfen", "acaba", "su", "an", "anda", "simdi", "benim", "bak", "bakar", "misin") }
+        if (words == listOf("internet", "var", "mi")) return state(listOf("internet", "acik", "mi"), facts)
+        if (words.size !in 2..7 || words.none { it == "mi" || it == "mu" }) return null
+        val text = words.joinToString(" ")
+        Regex("^(telefon\\w* )?(ses\\w* )?(sessiz(de|e alinmis)?|titresim(de)?|sesi? (acik|kapali)|sesli)( mod(da|unda|u)?)?( acik)? (mi|mu)( kalmis| kaldi| acaba)?$").matchEntire(text)?.let {
+            val ringer = facts.sound()?.ringer ?: return null
+            return Decision.Say(DailyTexts.ringer(ringer))
+        }
+        val asks = Regex("^(.+?)(?: baglantisi| servisi| ozelligi)? (?:acik|kapali|calisiyor|aktif|devrede) (?:mi|mu)(?: (?:acik|kapali) (?:mi|mu))?$").matchEntire(text)?.groupValues?.get(1) ?: return null
+        val toggle = when {
+            asks == "internet" || asks == "internetim" -> return if (facts.isOn(PhoneToggle.WIFI) == true || facts.isOn(PhoneToggle.MOBILE_DATA) == true) Decision.Say(DailyTexts.switchState(if (facts.isOn(PhoneToggle.WIFI) == true) PhoneToggle.WIFI else PhoneToggle.MOBILE_DATA, true)) else null
+            dark.matches(asks) -> PhoneToggle.DARK_MODE
+            else -> names.firstOrNull { (_, r) -> r.find(asks)?.let { m -> asks.removeRange(m.range).split(' ').all { it.isEmpty() || it.startsWith("telefon") } } == true }?.first
+        } ?: return null
+        return facts.isOn(toggle)?.let { Decision.Say(DailyTexts.switchState(toggle, it)) }
+    }
+
     private val dark = Regex("\\b(karanlik|koyu|gece|siyah) (mod|tema|ekran|gorunum)\\w*")
     private val bright = Regex("\\b(aydinlik|acik|beyaz|gunduz) (mod|tema|ekran|gorunum)\\w*")
     private val rotation = Regex("\\b(ekran\\w* )?(otomatik )?(kendi kendine |surekli |yan )?(dondur\\w*|donme\\w*|donus\\w*|donsun|donuyor|donmuyor)\\b")

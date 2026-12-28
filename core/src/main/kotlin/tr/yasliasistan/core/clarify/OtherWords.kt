@@ -1,0 +1,84 @@
+package tr.yasliasistan.core.clarify
+
+import tr.yasliasistan.core.decision.Command
+
+/**
+ * The same wish in other words (28.12.2026): what people say from need ("toplantıdayım", "çok kısık", "bir şey gelmiş
+ * mi") turned into the plain sentence the rules already know. Each pattern covers the whole sentence, so nothing said
+ * besides it is lost; the plain sentence is then decided, asked and spoken like any other.
+ */
+internal object OtherWords {
+    private const val SHOW = "(ac|goster|bak|bul|getir|gormek istiyorum)\\w*"
+    private val soft = setOf("lutfen", "bana", "hemen", "simdi", "misin", "misiniz", "musun", "musunuz", "hadi", "haydi", "bir", "acaba", "ya", "canim", "liva", "levi")
+
+    private val said: List<Pair<Regex, String>> = listOf(
+        // Sound.
+        Regex("^((cok|biraz) )?(kisik|az geliyor|ses gelmiyor)( (geliyor|cikiyor))?( (hic )?(duyamiyorum|duyulmuyor|duymuyorum))?$") to "sesi aç",
+        Regex("^(senin |telefonun |bu )?ses(i|in|iniz)? (cok|fazla|asiri) (yuksek|fazla|acik|cikiyor|geliyor)$") to "sesi kıs",
+        Regex("^(yazilari |ekrani )?buyuk (yazi|harf)\\w* (yap|olsun|istiyorum|goster)\\w*$") to "yazıları büyüt",
+        Regex("^(evimin|evin) yolunu (bulamiyorum|kaybettim|unuttum|goster)$|^eve donemiyorum$|^evimi bulamiyorum$") to "eve götür",
+        Regex("^(kayboldum|yolumu kaybettim|yolumu sasirdim)$") to "neredeyim",
+        Regex("^(telefonumda |telefonda |bende )?hangi uygulamalar (var|yuklu)$") to "yüklü uygulamaları göster",
+        Regex("^(cok bagiriyor(sun)?|(cok )?bagirma|kulagim agridi( kis)?|(cok )?gurultulu)$") to "sesi kıs",
+        Regex("^(toplantidayim|camideyim|dersteyim|sinemadayim|hastanedeyim|bebek uyuyor|uyuyacagim|namazdayim|namaz kilacagim)( (telefonu |telefonumu )?(sessize al|sustur|sessiz yap)\\w*)$") to "telefonu sessize al",
+        Regex("^(zil|zilin|telefon|telefonun) ses(i|im|imiz) (cok |biraz )?(az|kisik|dusuk|alcak|cikmiyor)$") to "zil sesini aç",
+        Regex("^(ekran\\w* )?(cok |fazla )?parlak (goz\\w* (agriyor|agridi|yaniyor|yoruluyor|kamasiyor))$|^(ekranin )?isigi(ni)? (biraz )?(kis|azalt|dusur)\\w*$") to "parlaklığı azalt",
+        Regex("^(ekranin )?isigi(ni)? (biraz )?(artir|arttir|yukselt)\\w*$") to "parlaklığı artır",
+        Regex("^gozler(im|imiz) (iyi |pek |cok )?(gormuyor|az goruyor|secemiyor|bozuk)$") to "yazıları büyüt",
+        Regex("^(kurdugum|kurulu|acik|butun|tum) (olan )?alarmlar\\w* $SHOW$") to "alarmlarımı göster",
+        Regex("^(butun )?bildirim(ler|leri|lerimi) (kapat|sustur|gelmesin|istemiyorum)\\w*$") to "bildirim ayarlarını aç",
+        // Pictures of one's own.
+        Regex("^(kendi |bizim |benim )?(\\w+(umun|imin|mizin|muzun)|(anne|baba|dede|nine|anneanne|babaanne|hala|teyze|abla|yenge|aile)min) (fotograf|foto|resim|resm)(lar|ler)?\\w* $SHOW$") to "fotoğraflarımı göster",
+        Regex("^(dun|bugun|gecen hafta|gecen gun|gecen yil|gecen ay|gecen yaz|bu sabah|az once|demin) (cektigim|cektigimiz|cekilen) (fotograf|foto|resim|resm|video)\\w* $SHOW$") to "fotoğraflarımı göster",
+        Regex("^(beni|bizi|kendimi) (cek|cekiver|cekmek istiyorum)$") to "selfie çek",
+        // Calls and what came in.
+        Regex("^(en )?son kim (aradi|aramis)$|^(son |en son )?(aradigim|arayan) (numara|kisi)\\w* (tekrar |yeniden |geri )?(ara|arar)$|^(tekrar|geri|yeniden) ara$|^(kacirdigim|cevapsiz) (cagri|arama)\\w* (var mi|geri ara)$") to "son aramaları göster",
+        Regex("^(kimden|kim) (mesaj|bir sey) (gelmis|geldi|atmis|yazmis|var)$|^(yeni )?(bir )?(sey|mesaj) (gelmis|geldi|var) (mi|mu)$|^(telefona |telefonuma )?(ne|neler) (gelmis|geldi)$|^bana (kim|ne) (yazmis|gelmis)$|^kim (yazmis|yazdi|mesaj atti|mesaj atmis)$") to "bildirimlerimi oku",
+        Regex("^(benim |kendi |telefon )+(numaram|numarami)( (kac|ne|nedir|neydi|soyle|goster|kacti))$|^numarami (soyle|goster)$") to "telefon numaram ne",
+        // The phone.
+        Regex("^(wi ?fi|internet|kablosuz)\\w* (baglanmiyor|baglanamiyorum|cekmiyor|gitti|koptu|kopuyor)$|^(wi ?fi|internet)\\w* (bir turlu )?bagla(n|na|nmak istiyorum)?$") to "wifi ayarlarını aç",
+        Regex("^(yeni )?(kulaklik|kulakligimi|kulakligi|hoparloru|akilli saati|akilli saatimi) (bagla|esle|eslestir|baglar)\\w*$|^kulaklik baglanmiyor$") to "bluetooth ayarlarını aç",
+        Regex("^(telefonun |telefonumun )?(hafizam?|hafizasi|depolama|bellek)\\w* (dolmus|doldu|dolu|yetmiyor|bitti|bitmis)$|^yer kalma(di|mis)$") to "telefonda ne kadar yer var",
+        Regex("^(yazi|yazilar|yazilari|yazi boyutunu) (normal|normale|normal boyuta|eski boyuta)( (yap|olsun|dondur|getir|cevir))\\w*$") to "yazıları eski haline getir",
+        Regex("^(telefonun )?yazi (tipi|stili|font)\\w* (degistir|ayarla)\\w*$") to "ekran ayarlarını aç",
+        Regex("^(telefonun )?saat(i|ini) (degistir|duzelt|ayarla)\\w*$|^(telefonun )?saat(i)? (yanlis|geri kalmis|ileri gitmis)$") to "saat ayarlarını aç",
+        Regex("^(telefon|sistem)\\w* dil\\w* \\w+ (yap|cevir)\\w*$") to "telefonun dilini değiştir",
+        Regex("^dil(i|ini) (degistir|ayarla)\\w*$") to "telefonun dilini değiştir",
+        Regex("^takvim(i|im|imi)? $SHOW$") to "takvimimi göster",
+        Regex("^(bugun |bu aksam |yarin )?(mac var mi|kimin maci var|hangi mac(lar)? var)( (bugun|bu aksam))?$") to "bugün maç saat kaçta",
+        Regex("^ekran kilidi(ni)? (kaldir|istemiyorum|iptal et|kapat)\\w*$") to "ekran kilidi ayarlarını aç",
+        Regex("^(ceviri|tercume) (yap|yapmak istiyorum|yapar)$") to "google çeviri aç",
+        // Around the house and the day.
+        Regex("^yarin (semsiye|mont|kaban|hirka|ceket)\\w* (alayim mi|almali miyim|lazim mi|gerekir mi|alsam mi|giyeyim mi|giysem mi)$") to "yarın hava nasıl olacak",
+        Regex("^(yanima )?(semsiye|mont|kaban|hirka)\\w* (alayim mi|almali miyim|lazim mi|gerekir mi|alsam mi|giyeyim mi)( bugun)?$|^(bugun )(semsiye|mont|kaban)\\w* (alayim mi|lazim mi|gerekir mi)$") to "bugün hava nasıl olacak",
+        Regex("^(bugunku |son |gunun )?haber(ler|leri) (oku|okur|soyle|anlat|ozetle|ne)$|^gundemde ne(ler)? var$") to "bugün gündemde neler var",
+        Regex("^(\\w+ )?taksi(ci)?(nin)? (duragi\\w* )?(numara|telefon)\\w* (bul|ver|soyle|goster|ne|lazim)$") to "taksi çağır",
+        Regex("^(beni )?(en yakin )?hastaneye (gotur|gitmem lazim|gitmek istiyorum)( beni)?$") to "en yakın hastaneye yol tarifi",
+    )
+
+    private val surah = Regex("^((?:\\S+ ){1,2}(?:suresi|duası|ilahisi)|ezan|kuran|kur'an)(?:ni|sini|yi|i|ı|'ı)? (?:aç|oku|okut|çal|dinlet|açar mısın|okur musun)$", RegexOption.IGNORE_CASE)
+    private val filling = Regex("^(en yakin|yakinda|yakinlarda|buralarda|yakinimda) (bir )?(benzinci|petrol|tuvalet|manav|kasap|pastane|market|bakkal|eczane|cami|kafe|lokanta|firin|atm|otopark|park)\\w{0,2}( (var mi|nerede|neresi|bul|goster|ara))?$")
+    private val nature = Regex("^((?:yağmur|deniz|dalga|kuş|rüzgar|orman|şömine|su|doğa|şelale) ses)(?:i|leri|ini|lerini) (?:aç|çal|dinlet|koy|açar mısın|dinlemek istiyorum)$", RegexOption.IGNORE_CASE)
+    private val channel = Regex("^(trt ?(?:1|bir|haber|spor|çocuk|belgesel|müzik|türk)|atv|kanal d|kanal 7|show tv|star tv|tv ?8|now tv|fox tv|ntv|habertürk|cnn türk|halk tv|sözcü tv|tgrt haber|a haber|beyaz tv|teve 2)(?:'?[yn]?[iıuü])? (?:kanalını )?(?:aç|izle|izlet|göster|koy|açar mısın|izlemek istiyorum)$", RegexOption.IGNORE_CASE)
+    private val forChild = Regex("^(?:bebe|torun|çocu|yavru|kız|oğl)\\S* (?:için )?(?:bir )?(ninni|çizgi film|masal|çocuk şarkısı) (?:aç|çal|izlet|koy|dinlet|açar mısın)$", RegexOption.IGNORE_CASE)
+    private val patterns = Regex("^(\\S+(?: \\S+){0,3} (?:model|örne|desen)(?:leri|kleri|i|ği)?)(?: (?:göster|bul|bak|ara|gösterir misin))?$", RegexOption.IGNORE_CASE)
+    private val radio = Regex("^((?:\\S+ ){1,3}(?:radyo|fm))(?:su|sunu|yu|'yu|'yi)? (?:aç|çal|dinle|dinlet|açar mısın|dinlemek istiyorum)$", RegexOption.IGNORE_CASE)
+
+    private val NAMES = mapOf("benzinci" to "benzin istasyonu", "petrol" to "benzin istasyonu", "firin" to "fırın", "atm" to "ATM")
+
+    /** The plain sentence for [command]; null = it is said plainly already, or is not known here. */
+    fun plain(command: Command): Command? {
+        if (command.tokens.size > 8) return null
+        val text = command.tokens.filterNot { it in soft }.joinToString(" ")
+        said.firstOrNull { it.first.matches(text) }?.let { return Command(it.second) }
+        filling.matchEntire(text)?.let { m -> return Command("haritada en yakın ${NAMES[m.groupValues[3]] ?: m.groupValues[3]} ara") }
+        val raw = command.raw.trim().trimEnd('.', '!', '?')
+        nature.matchEntire(raw)?.let { return Command("youtube'dan ${it.groupValues[1]}i çal") }
+        channel.matchEntire(raw)?.let { return Command("youtube'dan ${it.groupValues[1]} canlı yayın izlet") }
+        forChild.matchEntire(raw)?.let { return Command("youtube'dan ${it.groupValues[1]} aç") }
+        patterns.matchEntire(raw)?.takeIf { command.tokens.none { t -> t.startsWith("telefon") } }?.let { return Command("${it.groupValues[1]} resimlerini göster") }
+        surah.matchEntire(raw)?.let { return Command("${it.groupValues[1]} dinlemek istiyorum") }
+        radio.matchEntire(raw)?.let { return Command("youtube'dan ${it.groupValues[1]} canlı yayın çal") }
+        return null
+    }
+}

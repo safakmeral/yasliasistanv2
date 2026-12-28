@@ -9,7 +9,7 @@ import tr.yasliasistan.core.decision.Rule
  * engine goes on to the next rule, then recipes, then the language model (FG-100, NFG-24).
  */
 class ClarificationRule(private val engine: ClarificationEngine) : Rule {
-    override fun apply(command: Command): Decision? = when (val result = engine.clarify(command)) {
+    override fun apply(command: Command): Decision? = when (val result = engine.clarify(OtherWords.plain(command) ?: command)) {
         is ClarificationEngine.Result.Resolved -> result.decision
         ClarificationEngine.Result.Unresolved -> null
     }

@@ -4,6 +4,7 @@ import tr.yasliasistan.core.action.ActionKind
 import tr.yasliasistan.core.action.ElementRef
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.action.StepPlanner
+import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.clarify.CommandWords
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.screen.ScreenElement
@@ -37,6 +38,10 @@ object InAppSearch {
         val skip = said.takeWhile { TurkishText.normalize(it) in POLITE }.size
         val words = said.drop(skip)
         val open = apps.filterNot(::callsPeople).associateBy { key(it.label) }.filterKeys { it.length >= 2 }
+        // "Fotoğraflarımda kedi ara": the thing is said instead of the app that holds it.
+        words.firstOrNull()?.let(TurkishText::normalize)?.takeIf { PHOTOS.matches(it) && words.size > 2 }?.let {
+            apps.firstOrNull { a -> "gallery" in a.packageName || "photos" in a.packageName || TurkishText.normalize(a.label) in setOf("galeri", "fotograflar") }?.let { return it to skip + 1 }
+        }
         for (n in minOf(MAX_APP_WORDS, words.size - 2) downTo 1) {
             val text = words.take(n).joinToString(" ")
             val name = text.replace(IN_APP, "")
@@ -65,7 +70,8 @@ object InAppSearch {
     /** Touches the app's search: the box itself, else what opens it. */
     internal class Opener(private val pkg: String?) : StepPlanner {
         override fun plan(screen: ScreenSnapshot): ScreenAction? {
-            val all = screen.elements.filter { it.enabled && !it.secret && it.packageName == pkg }
+            val app = pkg ?: screen.frontPackage() ?: return null
+            val all = screen.elements.filter { it.enabled && !it.secret && it.packageName == app }
             val e = all.firstOrNull { SearchField.isField(it, screen) } ?: all.filter { it.clickable && !it.selected && saysSearch(it) }.maxByOrNull { it.bounds.width } ?: return null
             return ScreenAction.Tap(ElementRef.of(e))
         }
@@ -77,6 +83,7 @@ object InAppSearch {
         }
     }
 
+    private val PHOTOS = Regex("^(fotograflar|resimler|galeri)(im|imiz|in)?(da|de|den|dan|in icinde)$")
     internal const val SEARCH = "search"
     private const val MAX_QUERY = 80
     private const val MAX_APP_WORDS = 5

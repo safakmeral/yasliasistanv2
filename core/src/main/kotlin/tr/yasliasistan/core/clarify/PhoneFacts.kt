@@ -30,6 +30,18 @@ interface PhoneFacts {
     /** "Android 16"; null = not known. */
     fun system(): String? = null
 
+    /** The next time an alarm rings; null = none is set. */
+    fun nextAlarm(): LocalDateTime? = null
+
+    /** Seconds until the timer we started rings; null = none is known to run. */
+    fun timerLeft(): Int? = null
+
+    /** Since when the phone runs; null = not known. */
+    fun runningMinutes(): Long? = null
+
+    /** Is this switch on now? null = the phone does not tell. */
+    fun isOn(toggle: tr.yasliasistan.core.decision.PhoneToggle): Boolean? = null
+
     data class Storage(val freeBytes: Long, val totalBytes: Long)
 
     enum class Ringer { NORMAL, VIBRATE, SILENT }

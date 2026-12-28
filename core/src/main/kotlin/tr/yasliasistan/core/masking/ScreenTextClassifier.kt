@@ -83,6 +83,12 @@ internal object PersonalApps {
         "edevlet", "turkiye.gov", "launcher", "systemui", "dating", "tinder", "family", "life360",
     )
 
+    /** Personal, but nothing written or touched there reaches another person. */
+    private val OWN_THINGS = listOf("gallery", "photos", "calendar", "note", "keep", "reminder", "health")
+
+    /** Something written or touched there may go to somebody. */
+    fun reachesPeople(packageName: String?): Boolean = packageName == null || holdsPeople(packageName) && OWN_THINGS.none { it in packageName.lowercase() }
+
     /** An unknown app counts as personal. */
     fun holdsPeople(packageName: String?): Boolean {
         val p = packageName?.lowercase() ?: return true

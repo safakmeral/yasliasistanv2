@@ -312,7 +312,9 @@ class LanguageModelLayerTest {
         for (r in listOf(reply(step("tap", null), step("type", "klavye")), reply(step("type", "klavye")))) {
             plans.clear()
             layer(result(r)).decide(Command("klavye ayarlarını bul"))
-            assertTrue(plans.single().steps.single().action is ScreenAction.Tap)
+            // The words follow into whatever box the touch opened, not to the old number.
+            assertEquals(listOf(true, false), plans.single().steps.map { it.action is ScreenAction.Tap })
+            assertEquals(0, (plans.single().steps.last().action as ScreenAction.TypeText).target.id)
         }
     }
 }

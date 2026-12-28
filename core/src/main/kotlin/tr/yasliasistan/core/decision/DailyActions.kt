@@ -7,7 +7,7 @@ enum class PhoneToggle { WIFI, BLUETOOTH, DARK_MODE, AIRPLANE, LOCATION, MOBILE_
 enum class SoundTarget { MEDIA, RING, ALARM, CALL, ASSISTANT }
 
 /** Accessibility global actions a user can ask for. */
-enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT, RECENTS, CLOSE_APPS, PREVIOUS_APP, LOCK, POWER_MENU, ANSWER, HANG_UP, CLEAR_NOTIFICATIONS }
+enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT, RECENTS, CLOSE_APPS, PREVIOUS_APP, LOCK, POWER_MENU, ANSWER, HANG_UP, CLEAR_NOTIFICATIONS, QUICK_SETTINGS }
 
 /** Pages every Android phone opens by itself when asked; nothing on them is changed by the assistant. */
 enum class PhonePage {
@@ -28,7 +28,7 @@ enum class PhotoAlbum(val spoken: String, val way: List<String>, val names: List
 private val ALBUMS get() = listOf("Albümler", "Albums", "Koleksiyonlar", "Collections", "Kitaplık", "Library")
 
 /** Things every phone has under some name: an app of that kind or a page of the map. */
-enum class PhoneThing { RECORDER, STOPWATCH, WORLD_CLOCK, CONTACTS, MESSAGES, MAIL, FILES, CALENDAR, STORE_UPDATES, TRAFFIC, MY_PLACE, QR }
+enum class PhoneThing { RECORDER, STOPWATCH, WORLD_CLOCK, CONTACTS, MESSAGES, MAIL, FILES, CALENDAR, STORE_UPDATES, TRAFFIC, MY_PLACE, QR, SCREEN_RECORD }
 
 /** What is done with a saved person besides calling and writing. */
 enum class PersonDeed { OPEN_CHAT, VOICE_MESSAGE, SAY_NUMBER, SHOW_CARD, SEND_LOCATION, SEND_LIVE_LOCATION, SEND_CONTACT }

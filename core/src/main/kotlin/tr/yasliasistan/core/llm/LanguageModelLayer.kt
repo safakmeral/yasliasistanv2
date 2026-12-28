@@ -111,6 +111,8 @@ interface LlmPhrases {
     /** The page of a matter of taste is open (wallpaper, ringtone): the user chooses. */
     fun chooseYourself(): String = planDone()
 
+    fun nothingFound(): String = "Aradım ama sonuç çıkmadı."
+
     /** The answer is on the page, in a text that is not sent anywhere: the user reads it. */
     fun answerOnScreen(): String = "Aradığınız bilgi ekranda, buradan bakabilirsiniz."
 
@@ -312,12 +314,12 @@ class LanguageModelLayer(
         client.precheck()?.let { return Called.Ended(sentence(it), it) }
         val masking = newMasking()
         try {
-            val prepared = prepare(masking, text, question, meanwhile, opening = mode == Mode.REPLAN) ?: return Called.Ended(phrases.privateData())
+            val prepared = prepare(masking, text, question, meanwhile, opening = mode == Mode.REPLAN, withPage = mode != Mode.FIRST || !Asking.aboutTheWorld(text)) ?: return Called.Ended(phrases.privateData())
             // Asked with an empty page the model starts over and leaves the page the user wanted.
             if (touched != null && prepared.sentScreen?.elements.isNullOrEmpty() && prepared.outsidePage) {
                 return Called.Ended(phrases.pageHandedOver(touched))
             }
-            val extras = PromptExtras(prepared.apps, now = java.time.LocalDateTime.now(), followUp = mode == Mode.ANSWER, stepsOnly = mode == Mode.STEPS, question = prepared.question, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart, device = device)
+            val extras = PromptExtras(prepared.apps, now = java.time.LocalDateTime.now(), followUp = mode == Mode.ANSWER, stepsOnly = mode == Mode.STEPS, knowledge = mode == Mode.FIRST && Asking.aboutTheWorld(text), question = prepared.question, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart, device = device)
             fun read(answer: kotlinx.serialization.json.JsonObject): DecodedReply? = when (val parsed = ModelReplyParser.parse(answer)) {
                 is ParseResult.Rejected -> null.also { rejected(parsed.error) }
                 is ParseResult.Ok -> ReplyDecoder(masking, prepared.snapshot, prepared.sentScreen, prepared.apps).decode(parsed.reply)
@@ -385,7 +387,7 @@ class LanguageModelLayer(
     )
 
     /** Masks and audits; null when anything must not leave the phone (nothing is sent then). */
-    private fun prepare(masking: MaskingSession, text: String, question: String?, meanwhile: String?, opening: Boolean): Prepared? {
+    private fun prepare(masking: MaskingSession, text: String, question: String?, meanwhile: String?, opening: Boolean, withPage: Boolean = true): Prepared? {
         val currentScope = scope()
         val apps = installedApps().filter { it.packageName in currentScope.allowedPackages }
         fun line(raw: String): MaskedText? = (masking.maskCommand(raw, InputSource.SPEECH, apps.map { it.label }) as? CommandMaskResult.Masked)?.text
@@ -405,7 +407,7 @@ class LanguageModelLayer(
                 snapshot = screen()
             }
         }
-        val masked = snapshot?.let { now ->
+        val masked = snapshot?.takeIf { withPage }?.let { now ->
             when (val s = masking.maskScreen(now, currentScope)) {
                 is ScreenMaskResult.Blocked -> return null
                 is ScreenMaskResult.Masked -> s.screen
@@ -424,10 +426,11 @@ class LanguageModelLayer(
 
     private fun toDecision(reply: DecodedReply, text: String, mode: Mode, learnable: Boolean): Decision = when (reply) {
         // A question ("en çok neyi kullanıyor") is not answered by opening the page it could be read from.
-        is DecodedReply.Means -> if (mode == Mode.FIRST && reply.otherwise != null && executor != null && isLookUp(text) && reply.command?.startsWith("internetten") != true) planned(reply.otherwise.task, text)
-        else if (mode == Mode.STEPS) Decision.Say(phrases.notUnderstood()) else Decision.Means(reply.command, reply.meant, learnable, reply.otherwise?.let { planned(it.task, text) as? Decision.Act })
+        is DecodedReply.Means -> if (mode == Mode.FIRST && reply.command != null && Asking.aboutTheWorld(text)) Decision.Means(Asking.told(reply.command, text), reply.meant, false)
+        else if (mode == Mode.FIRST && reply.otherwise != null && executor != null && isLookUp(text) && reply.command?.startsWith("internetten") != true) planned(reply.otherwise.task, text)
+        else if (mode == Mode.STEPS) Decision.Say(phrases.notUnderstood()) else Decision.Means(Asking.told(reply.command, text), reply.meant, learnable, reply.otherwise?.let { planned(it.task, text) as? Decision.Act })
         is DecodedReply.Answer -> Decision.Say(reply.text)
-        is DecodedReply.Plan -> planned(reply.task, text)
+        is DecodedReply.Plan -> if (mode == Mode.FIRST && Asking.aboutTheWorld(text)) Decision.Means(Asking.lookUp(text), null, false) else planned(reply.task, text)
         is DecodedReply.CannotDo -> Decision.Say(reply.reason)
         is DecodedReply.Rejected -> Decision.Say(rejected(reply.error))
         is DecodedReply.Question ->
@@ -490,7 +493,7 @@ class LanguageModelLayer(
                 is TaskOutcome.Completed -> {
                     notes?.used(found.note)
                     returnsAfterRun = found.note.goesBack
-                    return phrases.planDone()
+                    return if (nothingFound()) phrases.nothingFound() else phrases.planDone()
                 }
                 is TaskOutcome.Stopped -> return phrases.planStopped()
                 is TaskOutcome.Declined, is TaskOutcome.Refused, is TaskOutcome.HandedOver -> return outcome.message ?: phrases.planStopped()
@@ -596,6 +599,9 @@ class LanguageModelLayer(
         return task.copy(steps = task.steps.map { s -> (s.action as? ScreenAction.Tap)?.takeIf { s.named == null && onWebPage(on.screen, it) }?.let { s.copy(action = it.copy(touch = true)) } ?: s })
     }
 
+    /** A search that ended with an empty page is not "istediğiniz oldu". */
+    private fun nothingFound(): Boolean = screen()?.elements.orEmpty().any { e -> !e.editable && e.label?.let { it.length < 80 && NO_RESULT.containsMatchIn(TurkishText.normalize(it)) } == true }
+
     /** A link on a web page takes a few seconds; asked too early, the model would only press it again. */
     private fun awaitWebPage(done: PlannedTask?, before: ScreenSnapshot?) {
         val tap = done?.let(::counted)?.lastOrNull() as? ScreenAction.Tap ?: return
@@ -639,7 +645,7 @@ class LanguageModelLayer(
         }
         returnsAfterRun = job.goesBack
         // "Duvar kâğıdımı değiştir" ends at the page where one is chosen: that is not "istediğiniz oldu".
-        return if (!job.goesBack && leavesChoice(plan.command)) phrases.chooseYourself() else phrases.planDone()
+        return if (!job.goesBack && leavesChoice(plan.command)) phrases.chooseYourself() else if (nothingFound()) phrases.nothingFound() else phrases.planDone()
     }
 
     /**
@@ -826,7 +832,11 @@ class LanguageModelLayer(
      * Element ids come from the screen the plan was made on; no blind search scrolls. The step's
      * result page is derived from the action (G-22); the model's free-text expectation is not trusted.
      */
-    private fun toTaskStep(step: PlannedStep) = if (step.named != null) {
+    private fun toTaskStep(step: PlannedStep) = if (step.named != null && step.action is ScreenAction.TypeText) {
+        TaskStep(NamedTap.Typing(step.action.text), explore = null, name = "yazı alanı", verify = false, patienceMs = 2_500)
+    } else if (step.named != null && NamedTap.isSearch((step.action as ScreenAction.Tap).target.label.orEmpty())) {
+        TaskStep(InAppSearch.Opener(null), explore = null, name = "arama", verify = false, patienceMs = 2_500)
+    } else if (step.named != null) {
         TaskStep(NamedTap((step.action as ScreenAction.Tap).target.label.orEmpty()), explore = tr.yasliasistan.core.action.ScrollDirection.DOWN, name = step.action.target.label, verify = false)
     } else TaskStep(
         StepPlanner.fixed(step.action), explore = null,
@@ -895,6 +905,7 @@ class LanguageModelLayer(
         const val MAX_LOOKS = 4
         const val LOOK_MS = 600L
 
+        val NO_RESULT = Regex("\\b(sonuc|oge|esleseme?n?) (bulunamadi|yok)\\b|\\bhicbir (sonuc|sey) bulunamadi|^no results")
         val OPEN_CHOICE = listOf("degis", "sec", "baska", "farkli", "yenile")
         const val MIN_CHOICES = 3
 

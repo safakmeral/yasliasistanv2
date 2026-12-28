@@ -127,6 +127,7 @@ class TeachRecipes(private val apps: HelperApps) {
                 PhoneMove.POWER_MENU -> "Yandaki açma düğmesi ile ses kısma düğmesine birlikte basılı tutun. Çıkan ekrandan Gücü kapat ya da Yeniden başlat'ı seçin."
                 PhoneMove.ANSWER -> "Yeşil telefon düğmesini kaydırın."
                 PhoneMove.HANG_UP -> "Kırmızı telefon düğmesine dokunun."
+                PhoneMove.QUICK_SETTINGS -> "İki parmağınızı ekranın üstünden aşağı çekin."
                 PhoneMove.CLEAR_NOTIFICATIONS -> "Parmağınızı ekranın üstünden aşağı çekin, sonra Temizle yazısına dokunun."
             },
         )

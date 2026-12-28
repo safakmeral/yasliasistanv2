@@ -23,7 +23,7 @@ internal object ReachIntents {
     )
     private val rescuers = Regex("^(ambulans|cankurtaran|polis|polisi|itfaiye|itfaiyeyi|jandarma|jandarmayi|ambulansi|zabita)$")
     private val danger = Regex(
-        "\\bkalp krizi gecir\\w*|\\bnefes al(amiyorum|amiyom)\\b|\\b(dustum|yere dustum)\\b.*\\bkalkami\\w*|\\bbayil(iyorum|acagim)\\b|\\bfelc gecir\\w*|\\bevde yangin\\b|\\byangin (var|cikti)\\b|\\b(eve|evime|iceri) hirsiz girdi\\b|\\bgogsum (cok )?(agriyor|sikisiyor)\\b",
+        "\\bkalp krizi gecir\\w*|\\bdustum\\b.*\\byardim\\w*|\\byardim\\w*\\b.*\\bdustum\\b|\\bbayildi\\b.*\\b(yardim|nefes)\\w*|\\bnefes al(amiyorum|amiyom)\\b|\\b(dustum|yere dustum)\\b.*\\bkalkami\\w*|\\bbayil(iyorum|acagim)\\b|\\bfelc gecir\\w*|\\bgaz (koku\\w*|kaca\\w*|sizi\\w*)( var)?\\b|\\bevde yangin\\b|\\byangin (var|cikti)\\b|\\b(eve|evime|iceri) hirsiz girdi\\b|\\bgogsum (cok )?(agriyor|sikisiyor)\\b",
     )
 
     /** A help call opens the emergency page at once; it never dials by itself. */
@@ -94,6 +94,8 @@ internal object ReachIntents {
         val noun = t.any(::isNumberWord)
         if (!save || !(book || (number != null) || (noun && t.any { CommandWords.isVerbOf(it, "kaydet") }))) return null
         if (t.any { CommandWords.isVerbOf(it, "yaz") } && !book) return null
+        // "Telefonun ekranını kaydet" is about a picture or a film of it.
+        if (!book && t.any { Regex("^(ekran|video|sayfa|resim|resm|foto|ses|dosya|belge|sifre|konum|adres|bunu)\\w*$").matches(it) }) return null
         val name = SpokenWords.of(found?.second ?: command.raw).words.filterNot { w ->
             w.norm.split(' ').any {
                 CommandWords.isVerbOf(it, "kaydet", "ekle", "yaz") || it.startsWith("rehber") || it.startsWith("kisi") || isNumberWord(it) || Daily.isPolite(it) ||
@@ -138,6 +140,7 @@ internal object ReachIntents {
      */
     private fun listen(command: Command, apps: InstalledAppsSource): Decision? {
         val t = command.tokens
+        if (t.first() == "hayir") return null // a correction, not a title
         val tube = t.any(::isYouTube)
         val hear = t.any(::isHear)
         val watch = t.any(::isWatch)
@@ -170,20 +173,24 @@ internal object ReachIntents {
             if (!sure && !open) return null
             return play(known, watch = false, certain = sure)
         }
-        if (!open || name.size !in 2..4 || name.any { it.length < 3 || it.any(Char::isDigit) || aboutPhone.containsMatchIn(it) }) return null
+        if (!open || "hayir" in t || name.size !in 2..4 || name.any { it.length < 3 || it in HOUSEHOLD || it.any(Char::isDigit) || aboutPhone.containsMatchIn(it) }) return null
         // "İlk haberi aç", "ikinci sonucu aç" mean something on the screen.
         if (name.first() in PLACED) return null
         // "Çalışma masasını aç" names a thing; a title is said without that ending.
         if (name.last().length > 4 && accusative.containsMatchIn(name.last())) return null
         if (tr.yasliasistan.core.decision.rules.AppNameMatcher.match(name.joinToString(""), apps.launchableApps()).apps.isNotEmpty()) return null
         val q = playQuery(SpokenWords.of(command.raw).words)
-        return if (q.isEmpty()) null else play(q, watch = false, certain = false)
+        // "Eski türk filmleri", "uyku müziği": the words themselves say what it is.
+        val plain = t.any { Regex("^(film|muzig|muzik|dizi|turku|ninni|ilahi|konser|belgesel|masal|klib|klip|roman|marsi|marslari)\\w*$").matches(it) } || "canli yayin" in t.joinToString(" ")
+        return if (q.isEmpty()) null else play(q, watch = false, certain = plain)
     }
 
     private val PLACED = setOf("ilk", "birinci", "ikinci", "ucuncu", "dorduncu", "besinci", "son", "sonraki", "siradaki", "onceki", "alttaki", "ustteki", "ortadaki", "sagdaki", "soldaki", "diger", "obur", "oteki", "bastaki", "ekrandaki", "listedeki")
+    /** Said to somebody in the room, not a title. */
+    private val HOUSEHOLD = setOf("cay", "cayi", "kahve", "kahveyi", "yemek", "yemegi", "sofra", "sofrayi", "su", "suyu", "corba", "corbayi", "tuz", "ekmek", "ekmegi", "hanim", "bey", "anne", "baba")
     private val accusative = Regex("[yn][iu]$")
     private val aboutPhone = Regex(
-        "^(ayar|menu|ekran|klavye|depolama|hafiza|bellek|pil|sarj|guncelle|yazilim|bilgi|uygulama|numara|rehber|kisi|arama|mesaj|bildirim|parola|sifre|kilit|parmak|yuz|dil|tarih|saat|" +
+        "^(sohbet|konusma|ayar|menu|ekran|klavye|depolama|hafiza|bellek|pil|sarj|guncelle|yazilim|bilgi|uygulama|numara|rehber|kisi|arama|mesaj|bildirim|parola|sifre|kilit|parmak|yuz|dil|tarih|saat|" +
             "hesap|tasarruf|sayfa|klasor|dosya|belge|sekme|site|kapi|pencere|televizyon|radyo|lamba|isik|klima|musluk|ocak|firin|perde|mod|modu|sim|hat|hiz|nokta|erisim|baglanti|paylas|" +
             "ses|zil|titres|alarm|gecmis|foto|resim|galeri|kamera|harita|konum|internet|veri|wifi|bluetooth|yazi|punto|tema|arka|duvar|widget|simge|asistan|yardim|not|takvim|hava|telefon)\\w*$",
     )
@@ -231,7 +238,7 @@ internal object ReachIntents {
         val words = SpokenWords.of(command.raw).words
         images(t, words)?.let { return it }
         if (t.any(::isYouTube)) {
-            if (t.none(::isPlayVerb)) return null
+            if (t.none(::isPlayVerb) || t.first() == "hayir") return null
             val q = query(words) { isYouTube(it) || isPlayVerb(it) || it == "videosu" && false }
             // "YouTube'u aç" is an app; "YouTube'da ara" lacks the subject.
             if (q.isEmpty()) return if (t.any { CommandWords.isVerbOf(it, "ara", "bul") }) ask(SearchPlace.YOUTUBE) else null
@@ -265,7 +272,7 @@ internal object ReachIntents {
         if (t.none(::isPicture) || t.any(::isYouTube)) return null
         val web = t.any(::isWeb)
         val show = t.any { isSearchVerb(it) || CommandWords.isVerbOf(it, "ac", "cikar") || it == "gormek" || it == "goreyim" }
-        if (!show || t.size > 10 || t.any { it.startsWith("galeri") || it.startsWith("cek") || it.startsWith("telefon") || it.startsWith("album") || it.startsWith("whatsap") || it == "son" || it.startsWith("silinen") || it.startsWith("sildig") || Regex("^(foto\\w*|resim\\w*)(lar|ler)(im|imi|imda|da|de|imde|imin)$").matches(it) }) return null
+        if (!show || t.size > 10 || t.any { it.startsWith("galeri") || it.startsWith("cek") || it.startsWith("telefon") || it.startsWith("album") || it.startsWith("whatsap") || it == "son" || it.startsWith("silinen") || it.startsWith("sildig") || it.endsWith("umun") || it.endsWith("imin") || Regex("^(foto\\w*|resim\\w*)(lar|ler)(im|imi|imda|da|de|imde|imin)$").matches(it) }) return null
         val left = words.filterNot { w -> w.norm.split(' ').any { isPicture(it) || isWeb(it) || isSearchVerb(it) || CommandWords.isVerbOf(it, "ac", "cikar") || it == "gormek" || it == "goreyim" } }
             .dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
         // "Ayşe'nin resmini göster": a person's picture is on this phone, not on the internet.
@@ -279,7 +286,7 @@ internal object ReachIntents {
     private fun route(command: Command, words: List<SpokenWords.Word>): Decision? {
         val m = routeTail.find(command.normalized) ?: return null
         val tail = m.value.split(' ').toSet()
-        val used = tail + setOf("giden", "nasil", "haritada", "haritadan", "ver", "goster", "al", "ac", "istiyorum", "oraya")
+        val used = tail + setOf("giden", "nasil", "haritada", "haritadan", "otobusle", "metroyla", "arabayla", "araba ile", "otobus", "ile", "taksiyle", "tramvayla", "trenle", "yuruyerek", "yaya", "vapurla", "minibusle", "ver", "goster", "al", "ac", "istiyorum", "oraya")
         val left = words.filterNot { w -> w.norm.split(' ').all { it in used || Daily.isPolite(it) || isMap(it) } }
         if (left.isEmpty()) return ask(SearchPlace.ROUTE)
         if (left.size > 6) return null

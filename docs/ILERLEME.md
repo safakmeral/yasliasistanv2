@@ -114,3 +114,4 @@ Plan
 5. [x] Uygulama içi işler ve yetenek listesi (2. versiyon, `docs/ISLEMLER.md`). WhatsApp konum/kişi gönderme yazıldı ama telefonda denenmedi.
 6. [~] Akıcı sohbet (3. versiyon): tam ve zararsız bir komut duyulunca cümlenin bittiği ~0,5 sn'de anlaşılır (önce ~1,7); uzak ve kısık ses yükseltilir; "Liva" ile komut arasında söz kaybolmaz. Video sarma gerçekten çalışır. Kalan: iki konuşma sırası arasındaki kısa boşlukta söylenen söz.
 7. [~] Arayüz: dinlerken/çalışırken ekranın kenarında ince ışık (3. versiyon).
+8. [x] Söyleyiş taraması (5. versiyon): 633 günlük cümle kurallardan geçirildi, yanlış çıkanlar düzeltildi ve kalıcı teste kondu (`soyleyisler.txt`). Genel bilgi soruları ekransız sorulup 2-3 sn'de cevaplanıyor.

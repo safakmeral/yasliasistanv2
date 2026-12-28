@@ -49,12 +49,28 @@ internal object MessageWords {
             // "geleceğimi söyle" reports a sentence instead of dictating it: not ours without "diye".
             val said = CommandWords.isVerbOf(rest.last().norm, "soyle") || rest.last().norm == "soyler"
             rest = rest.dropLast(1).dropLastWhile { isLead(it.norm) }
-            if (said && rest.lastOrNull()?.norm != "diye") return null
+            if (said && rest.lastOrNull()?.norm != "diye") {
+                val last = rest.lastOrNull() ?: return null
+                // "Geç kalacağımı söyle", "selam söyle": said again as the user would say it to that person.
+                if (!TO_COME.matches(last.norm) && last.norm !in GREETINGS) return null
+                val raw = if (last.norm in GREETINGS) last.raw else last.raw.dropLast(1)
+                return Split(person, capital((rest.dropLast(1).map { it.raw } + raw).joinToString(" ")).take(MAX_TEXT))
+            }
             if (rest.lastOrNull()?.norm == "diye") rest = rest.dropLast(1)
         }
         if (rest.isEmpty() || rest.all { CommandWords.isFiller(it.norm) || CommandWords.isPhotoNoun(it.norm) }) return null
         val text = rest.joinToString(" ") { it.raw }.trim()
         return Split(person, text.replaceFirstChar { if (it == 'i') 'İ' else it.uppercaseChar() }.take(MAX_TEXT))
+    }
+
+    /** "Selam söyle", "geç kalacağımı söyle": a word to pass on to somebody. */
+    fun isWordToPass(t: List<String>): Boolean {
+        val w = t.dropLastWhile { it in politeVerbs || it == "lutfen" }
+        // "Ablama söyle geliyorum": the word comes after.
+        val said = w.indexOfFirst { CommandWords.isVerbOf(it, "soyle") }
+        if (said in 1..2 && w.size >= said + 2 && w[0] !in setOf("bana", "bize", "sana") && w[said - 1].last() in "ea") return true
+        if (w.size < 3 || !(CommandWords.isVerbOf(w.last(), "soyle", "ilet") || w.last() == "soyler")) return false
+        return w[w.size - 2] in GREETINGS || TO_COME.matches(w[w.size - 2])
     }
 
     /** "... yaz", "... gönder": something is to be written, with no messaging word. */
@@ -106,6 +122,8 @@ internal object MessageWords {
         return 0
     }
 
+    private val TO_COME = Regex(".+(ecegimi|acagimi)$")
+    private val GREETINGS = setOf("selam", "selamlar", "merhaba", "gunaydin", "iyi geceler", "selamimi", "tesekkurler")
     private const val MAX_NAME_WORDS = 3
     private const val MAX_TEXT = 500
 }
