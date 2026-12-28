@@ -280,6 +280,11 @@ object ScreenActions {
     var front: (() -> String?)? = null
         internal set
 
+    /** The home screen is in front; null = no service. */
+    @Volatile
+    var onHome: (() -> Boolean)? = null
+        internal set
+
     /** Everything the page in front says, also below its visible part; used only for a public page the assistant itself opened. */
     @Volatile
     var pageTexts: (() -> List<String>)? = null

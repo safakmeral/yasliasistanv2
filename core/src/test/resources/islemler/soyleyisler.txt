@@ -587,7 +587,7 @@ siyah ekran yap	DARK_MODE true
 yazıları kalınlaştır	-
 sesli okumayı aç	-
 büyük yazı yap	TEXT_SIZE true null
-klavye büyük olsun	-
+klavye büyük olsun	PAGE KEYBOARD
 türkçe klavye	-
 emoji ekle	-
 kopyala	-
@@ -859,3 +859,61 @@ bir şeyler çal	PLAY en sevilen türkçe şarkılar
 müzik çalar mısın	PLAY en sevilen türkçe şarkılar
 müzikleri göster	-
 youtube'dan müzik aç	PLAY en sevilen türkçe şarkılar
+hangi uygulama çok pil yemiş	PAGE BATTERY_USE
+pilimi ne bitiriyor	PAGE BATTERY_USE
+pilim neden çabuk bitiyor	PAGE BATTERY_USE
+şarjım niye çabuk bitiyor	PAGE BATTERY_USE
+hangi uygulama pili bitiriyor	PAGE BATTERY_USE
+en çok hangi uygulamayı kullanıyorum	-
+bugün telefona ne kadar baktım	-
+ekran sürem ne kadar	-
+telefonum neden yavaş	PAGE STORAGE
+telefonum dondu	-
+telefonum ısınıyor	-
+telefonu hızlandır	PAGE STORAGE
+yer açmam lazım	PAGE STORAGE
+hafıza doldu ne yapayım	SAY 128 gigabaytın 40 gigabaytı boş.
+gereksiz dosyaları temizle	PAGE STORAGE
+virüs taraması yap	-
+telefonumda virüs var mı	-
+telefonu güncelle	PAGE UPDATE
+güncelleme var mı	PAGE UPDATE
+uygulamaları güncelle	THING STORE_UPDATES
+internet çok yavaş	-
+internetim neden çalışmıyor	ASK Wi-Fi mı açılsın, mobil veri mi?
+wifi şifresi ne	PAGE WIFI_LIST
+wifi şifresini göster	PAGE WIFI_LIST
+internetimi paylaş	PAGE HOTSPOT
+telefonun şifresini değiştir	PAGE LOCK
+ekran kilidini kaldır	PAGE LOCK
+parmak izi ekle	PAGE FINGERPRINT
+yüz tanıma ekle	PAGE FINGERPRINT
+ekran koruyucuyu aç	PAGE SCREEN_SAVER
+saati düzelt	PAGE DATE_TIME
+tarihi ayarla	PAGE DATE_TIME
+telefonu ingilizceye çevir	PAGE LANGUAGE
+klavyeyi değiştir	PAGE KEYBOARD
+klavyeyi büyüt	PAGE KEYBOARD
+numaraları büyük göster	-
+sesli okumayı aç	-
+talkback'i aç	-
+büyüteci aç	-
+rahatsız etme modunu aç	DO_NOT_DISTURB true
+gece modunu aç	DARK_MODE true
+mavi ışık filtresini aç	PAGE NIGHT_LIGHT
+ekran hep açık kalsın	PAGE DISPLAY
+ekran hemen kapanıyor	PAGE DISPLAY
+ekran çok geç kapanıyor	PAGE DISPLAY
+ekranı döndür	ROTATION true
+kulaklığı bağla	PAGE BLUETOOTH_LIST
+arabaya bağlan	PAGE BLUETOOTH_LIST
+televizyona yansıt	PAGE CAST
+yazıcıdan çıkart	-
+bilgisayara bağla	-
+konumumu göster	THING MY_PLACE
+neredeyim ben	THING MY_PLACE
+konumumu paylaş	ASK WHOM_MSG?
+acil durum numaralarını ekle	PAGE EMERGENCY_INFO
+kan grubumu kaydet	PAGE EMERGENCY_INFO
+sağlık bilgilerimi göster	PAGE EMERGENCY_INFO
+ilaçlarımı listele	-

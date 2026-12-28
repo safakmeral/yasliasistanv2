@@ -122,3 +122,4 @@ Plan
 13. [x] Hız (10. versiyon): bulut öncesi hazırlık 1,5-2 sn yerine 0,1-0,5 sn (telefonda ölçüldü). Kalan: ücretsiz modeller ara sıra 5-9 sn sürüyor.
 14. [x] Üçüncü söyleyiş taraması (11. versiyon): 70 yeni cümle; yazı tipi sayfası, "torunumla konuşmak istiyorum", bilet/otel arama, "buradan ... nasıl giderim", "su içmemi hatırlat" adında "su"nun kaybolmaması. Hatırlatmalar yalnız birim testiyle sınandı.
 15. [x] Güvenlik ve akıcılık (12. versiyon): söylenmeyen ayar sorulmadan değişmez; bulut beklenirken gelen yeni komut bekletilmez (ekran okunurken verilen "vazgeç" kayboluyordu); yukarı doğru arama; yorumları kapatma; 95 yeni cümle.
+16. [x] Telefon bakımı söyleyişleri (13. versiyon): yavaşlama, yer açma, ekranın kapanması, internetin çalışmaması, acil durum bilgileri; 58 yeni cümle. Ana ekranda "beğen" gibi sözlere anında cevap.

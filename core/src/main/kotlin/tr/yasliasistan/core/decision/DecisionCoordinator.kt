@@ -299,7 +299,7 @@ class DecisionCoordinator(
             action is DailyAction.Teach || action == DailyAction.Emergency || risk.assess(action) != Risk.LOW
         ) return null
         // A button of the page in front is nowhere else: no other app is opened to look for it.
-        val stays = action is DailyAction.Press || action is DailyAction.OpenNth || action is DailyAction.SetPlayer
+        val stays = (action is DailyAction.Press && action.deed.ofThePage) || action is DailyAction.OpenNth || action is DailyAction.SetPlayer
         return ((cloud?.plan(Command(said)) as? Decision.Act)?.action as? Action.RunPlan)?.takeIf { it.plan.confident && !(stays && it.plan.leaves()) }?.copy(stays = stays)?.also { SafeLog.event(TAG, "own way failed, the cloud's way is tried") }
     }
 

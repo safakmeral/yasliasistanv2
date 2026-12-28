@@ -34,7 +34,11 @@ enum class PhoneThing { RECORDER, STOPWATCH, WORLD_CLOCK, CONTACTS, MESSAGES, MA
 enum class PersonDeed { OPEN_CHAT, VOICE_MESSAGE, SAY_NUMBER, SHOW_CARD, SEND_LOCATION, SEND_LIVE_LOCATION, SEND_CONTACT }
 
 /** A button of what is open in front, by what it does; its name differs between apps. */
-enum class ScreenDeed { LIKE, SUBSCRIBE, SHARE, FULL_SCREEN, SKIP_AD, CAPTIONS, WATCH_LATER, FAVOURITE, DELETE, REFRESH, NEW_TAB, SHUTTER, SPEAKER, FLIP_CAMERA, COMMENTS, DISLIKE, CLOSE_POPUP, REFUSE_COOKIES }
+enum class ScreenDeed { LIKE, SUBSCRIBE, SHARE, FULL_SCREEN, SKIP_AD, CAPTIONS, WATCH_LATER, FAVOURITE, DELETE, REFRESH, NEW_TAB, SHUTTER, SPEAKER, FLIP_CAMERA, COMMENTS, DISLIKE, CLOSE_POPUP, REFUSE_COOKIES;
+
+    /** Of the page in front and nowhere else; the others ("yeni sekme aç", "çek") may well open their app first. */
+    val ofThePage: Boolean get() = this != NEW_TAB && this != SHUTTER && this != FLIP_CAMERA && this != SPEAKER
+}
 
 /** What is counted on the page in front. */
 enum class NthKind { VIDEO, /** Of a channel: its newest one. */ NEWEST_VIDEO, PICTURE, /** A search result or a story, never an advertisement. */ RESULT }

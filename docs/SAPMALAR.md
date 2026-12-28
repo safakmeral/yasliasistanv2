@@ -202,3 +202,4 @@ Biçim: tarih | ne değişti | neden | kullanıcıyı nasıl koruyor | etkilenen
 | 28.12.2026 | Öndeki sayfanın düğmesi (beğen, tam ekran, yorumları kapat) bulunamazsa bulut başka uygulama açamaz | Model "yorumları kapat" için Instagram ayarlarına gitmek istedi | "Bu sayfada öyle bir düğme göremedim" denir | FG-24 |
 | 28.12.2026 | "Müzik aç", "türkü aç", "ilahi aç" sormadan çalar | Zararsız işte soru istenmedi | "Hayır, Neşet Ertaş aç" ile değiştirilir | FG-06 |
 | 28.12.2026 | Aranan satır aşağıda yoksa ve liste ortasından açılmışsa yukarıda da aranır | Yalnız aşağı kaydırılıyordu | Liste baştaysa yukarı dönülmez, vakit kaybı olmaz | FG-28 |
+| 28.12.2026 | Başka uygulamalarda da adı söylenmeyen bir anahtar sorulmadan çevrilmez | Sabah "yazı tipi" isteği kameranın filigran ayarına ulaşmıştı | Uygulama içi seçenekler (ör. video kalitesi) sorulmaz, yalnız açma kapama anahtarları | FG-07 |

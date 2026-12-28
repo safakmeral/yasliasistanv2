@@ -21,8 +21,9 @@ internal object UnaskedChange {
         screen.element(tap.target.id)?.takeIf { it.windowId == tap.target.windowId }?.let { of(it, screen, command) }
 
     fun of(row: ScreenElement, screen: ScreenSnapshot, command: String): String? {
-        if (screen.frontPackage()?.contains("settings") != true) return null
-        if (row.role !in MARKS && screen.elements.none { it.role in MARKS && !it.clickable && it.windowId == row.windowId && it.bounds.centerY in row.bounds.top..row.bounds.bottom && it.bounds.centerX in row.bounds.left..row.bounds.right }) return null
+        // In the phone's settings every switch and option counts; in other apps an option may be part of the way ("1080p"), a switch is a setting.
+        val marks = if (screen.frontPackage()?.contains("settings") == true) MARKS else setOf(ElementRole.SWITCH)
+        if (row.role !in marks && screen.elements.none { it.role in marks && !it.clickable && it.windowId == row.windowId && it.bounds.centerY in row.bounds.top..row.bounds.bottom && it.bounds.centerX in row.bounds.left..row.bounds.right }) return null
         // (A row whose switch is a button of its own only opens its page.)
         val page = screen.elements.filter { it.windowId == row.windowId && !it.clickable && !it.label.isNullOrBlank() }.minByOrNull { it.bounds.top }?.label.orEmpty()
         val name = row.label ?: beside(row, screen)

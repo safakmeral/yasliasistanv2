@@ -234,6 +234,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.floating = { pkg -> windows.any { it.isInPictureInPictureMode && it.root?.packageName?.toString() == pkg } }
         ScreenActions.pageTexts = ::pageTexts
         ScreenActions.front = ::appInFront
+        ScreenActions.onHome = { launcherPackage != null && appInFront() == launcherPackage }
         ScreenActions.readable = ::readable
         ScreenActions.pageHost = ::pageHost
         TypedCommands.register(this)
@@ -617,6 +618,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.floating = null
         ScreenActions.pageTexts = null
         ScreenActions.front = null
+        ScreenActions.onHome = null
         ScreenActions.readable = null
         ScreenActions.pageHost = null
         ScreenActions.guide = null

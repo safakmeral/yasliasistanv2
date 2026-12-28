@@ -43,8 +43,11 @@ class UnaskedChangeTest {
     }
 
     @Test
-    fun otherAppsAreNotItsBusiness() {
-        val app = screen(el(1, "Bildirimler", Bounds(28, 300, 1052, 420), role = ElementRole.SWITCH, pkg = "org.example.game"), pkg = "org.example.game")
-        assertNull(UnaskedChange.of(app.elements[0], app, "tam ekran yap"))
+    fun inOtherAppsOnlySwitchesCount() {
+        val app = screen(el(1, "Bildirimler", Bounds(28, 300, 1052, 420), role = ElementRole.SWITCH, pkg = "org.example.game"),
+            el(2, "1080p", Bounds(28, 500, 1052, 620), role = ElementRole.RADIO, pkg = "org.example.game"), pkg = "org.example.game")
+        assertNotNull(UnaskedChange.of(app.elements[0], app, "yazı tipi sayfasını aç"))
+        assertNull(UnaskedChange.of(app.elements[0], app, "oyunun bildirimlerini kapat"))
+        assertNull(UnaskedChange.of(app.elements[1], app, "en net görüntüyü seç"))
     }
 }

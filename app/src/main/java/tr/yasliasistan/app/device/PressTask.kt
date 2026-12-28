@@ -22,6 +22,8 @@ internal class PressTask {
 
     fun run(a: DailyAction.Press, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
         val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        // The home screen has no video to like and no comments to close: said at once, nothing is looked for.
+        if (a.deed.ofThePage && a.deed != ScreenDeed.CLOSE_POPUP && ScreenActions.onHome?.invoke() == true) return done(DeviceResult.Failed(ON_HOME, final = true))
         val button = DeedButton(a.deed)
         fun press(last: Boolean) {
             val step = TaskStep(button, explore = null, name = "düğme", verify = false, approved = true, told = false, patienceMs = if (last) 1_500 else 400)
@@ -127,7 +129,8 @@ internal class PressTask {
     }
 
     companion object {
-        private const val TAG = "PressTask"
+        private const val ON_HOME = "Şu an ana ekrandasınız. Önce ilgili sayfayı ya da videoyu açalım."
+        const val TAG = "PressTask"
         private const val OPEN_MS = 700L
         private const val SWITCH_MS = 450L
     }
