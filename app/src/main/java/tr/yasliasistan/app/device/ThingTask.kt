@@ -203,18 +203,59 @@ internal class ThingTask(private val context: Context) {
         next(1)
     }
 
-    fun readScreen(notifications: Boolean, done: (DeviceResult) -> Unit) {
-        fun read(nothing: String) = done(ScreenActions.readable?.invoke()?.let(PageReading::aloud)?.let { DeviceResult.Done(it) } ?: DeviceResult.Failed(nothing, final = true))
-        if (!notifications) return read("Bu ekranda okuyabileceğim bir yazı bulamadım.")
-        ScreenActions.global?.invoke(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
-        main.postDelayed({ read("Yeni bildiriminiz yok.") }, OPEN_MS)
+    fun readScreen(a: DailyAction.ReadScreen, done: (DeviceResult) -> Unit) {
+        fun say(text: String?, nothing: String) = done(text?.let { DeviceResult.Done(it) } ?: DeviceResult.Failed(nothing, final = true))
+        if (a.more) return say(Reading.pages.more(), "Okuyacak başka bir şey kalmadı.")
+        Reading.pages.close()
+        if (a.notifications) {
+            ScreenActions.global?.invoke(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+            main.postDelayed({ say(ScreenActions.readable?.invoke()?.map { it.text }?.let(PageReading::aloud), "Yeni bildiriminiz yok.") }, OPEN_MS)
+            return
+        }
+        // A page asked for a moment ago is waited for; then it is read once it stands still.
+        val until = SystemClock.elapsedRealtime() + Reading.toWait() + LOAD_MS
+        var asked = false
+        fun look(before: Int) {
+            val pieces = ScreenActions.readable?.invoke().orEmpty()
+            val lines = PageReading.worth(pieces)
+            if (!asked && before >= 0 && PageReading.behindCookies(pieces, lines)) {
+                asked = true
+                SafeLog.event("ThingTask", "cookie question in the way")
+                val go = { main.postDelayed({ look(0) }, OPEN_MS); Unit }
+                return PressTask().run(DailyAction.Press(tr.yasliasistan.core.decision.ScreenDeed.REFUSE_COOKIES), { go() }, onMissing = go)
+            }
+            val size = lines.sumOf { it.length }
+            if ((size == 0 || size != before) && SystemClock.elapsedRealtime() < until) main.postDelayed({ look(size) }, STILL_MS)
+            else say(Reading.pages.begin(lines), "Bu ekranda okuyabileceğim bir yazı bulamadım.")
+        }
+        main.postDelayed({ look(-1) }, Reading.toWait())
     }
 
     private companion object {
         const val OPEN_MS = 900L
         const val MAX_SCROLLS = 14
+        const val LOAD_MS = 5_000L
+        const val STILL_MS = 300L
         const val NEEDS_SERVICE = "Önce asistanın erişilebilirlik iznini açmanız gerekiyor."
     }
+}
+
+/** What is being read aloud, and since when the page to be read is on its way. */
+internal object Reading {
+    val pages = tr.yasliasistan.core.guide.PageReader()
+
+    @Volatile
+    private var openedAt = 0L
+
+    fun opened() {
+        openedAt = SystemClock.elapsedRealtime()
+        pages.close()
+    }
+
+    /** The page before it still stands there for a moment. */
+    fun toWait(): Long = (openedAt + ARRIVES_MS - SystemClock.elapsedRealtime()).coerceIn(0, ARRIVES_MS)
+
+    private const val ARRIVES_MS = 2_500L
 }
 
 /** "Dolar kaç lira": the browser shows the search, the answer is read from the page and said ([PageAnswerAsker]). */

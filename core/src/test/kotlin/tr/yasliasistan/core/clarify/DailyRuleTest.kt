@@ -328,7 +328,8 @@ class DailyRuleTest {
             check("PRESS CLOSE_POPUP", "pencereyi kapat", "çıkan pencereyi kapat", "çarpıya bas"),
         )
         front = "com.android.chrome"
-        all(check("NTH 1 PICTURE", "ikinci resmi aç", "ikinci fotoğrafı büyüt"), check("PRESS REFUSE_COOKIES", "çerezleri reddet"))
+        all(check("NTH 1 PICTURE", "ikinci resmi aç", "ikinci fotoğrafı büyüt"), check("PRESS REFUSE_COOKIES", "çerezleri reddet"),
+            check("NTH 0 RESULT", "ilk sonucu aç", "ilk siteye gir", "ilk haberi aç", "ilkini aç", "birinciyi aç"), check("NTH 2 RESULT", "üçüncü sonuca tıkla", "üçüncüsünü aç"))
     }
 
     /** While it rings "alarmı kapat" is about this ringing; the alarm of tomorrow stays on. */

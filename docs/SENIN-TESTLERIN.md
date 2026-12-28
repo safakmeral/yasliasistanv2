@@ -47,6 +47,8 @@ Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denen
 | A25 | Uzun süren bir iş yaparken "Liva, vazgeç, feneri aç" | Eski işi bırakır, feneri hemen açar, eski işe geri dönmez | Sessiz denendi | |
 | A26 | YouTube kanalındayken "son videosunu aç"; yorumu olan bir videoda "yorumları aç" | En yeni video açılır; yorumlar açılır | İlki denendi, yorumlar denenmedi | |
 | A27 | "Vikipedi'den Çanakkale'yi aç", sonra "sayfayı oku" | Madde açılır, okunur | Sessiz denendi | |
+| A28 | "Hürriyet sitesini aç", "ilk haberi aç ve oku", "devam et", "yeter" | Haberi açar, okur, devam eder, susar | Sessiz denendi | |
+| A29 | "Gözlüğümü çekmeceye koydum", biraz sonra "gözlüğüm nerede" | Kendi cümleni sana söyler | Sessiz denendi | |
 
 ## 1. Duyma karşılaştırması (en önemli bölüm)
 Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.

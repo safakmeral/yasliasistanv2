@@ -42,6 +42,7 @@ class DailyRule(
         if (MessageWords.isToPerson(command.raw)) return null
         MathAnswer.of(command.raw)?.let { return Decision.Say(it) }
         FrontIntents.decide(t, facts)?.let { return it }
+        KeepIntents.decide(command, facts)?.let { return it }
         PageIntents.deed(t)?.let { return it }
         PageIntents.move(t, facts.sound()?.inCall)?.let { return it }
         PageIntents.fact(t, facts)?.let { return it }
@@ -570,11 +571,12 @@ internal object InfoIntents {
     }
 
     private fun isBattery(w: String) = w.startsWith("sarj") || w.startsWith("sarz") || w.startsWith("batarya") || w == "pil" || w == "pili" || w == "pilim" || w == "pilin" || w == "pilimin"
-    private val batteryWords = setOf("kac", "yuzde", "ne", "kadar", "kaldi", "kalmis", "var", "durumu", "durum", "nasil", "telefon", "telefonun", "telefonumun", "telefonda", "telefonumda", "soyle", "soyler", "bitti", "bitiyor", "bitmis", "bitecek", "az", "azaldi", "dolu", "doldu", "yeter", "yeterli", "nedir", "seviyesi", "goster", "gosterir", "oldu", "azalmis", "kaldigini", "suan", "mı", "dolmus", "oluyor", "cihazin")
+    private val batteryWords = setOf("kac", "yuzde", "ne", "kadar", "kaldi", "kalmis", "var", "durumu", "durum", "nasil", "telefon", "telefonun", "telefonumun", "telefonda", "telefonumda", "soyle", "soyler", "bitti", "bitiyor", "bitmis", "bitecek", "az", "azaldi", "dolu", "doldu", "yeter", "yeterli", "nedir", "seviyesi", "goster", "gosterir", "oldu", "azalmis", "kaldigini", "suan", "mı", "dolmus", "oluyor", "cihazin", "olmuyor", "doluyor", "takili", "mi", "mu")
 
     private fun battery(t: List<String>, rest: List<String>, facts: PhoneFacts): Decision? {
         if (t.none(::isBattery) || rest.any { !isBattery(it) && it !in batteryWords }) return null
         val b = facts.battery() ?: return Decision.Say(DailyTexts.batteryUnknown())
-        return Decision.Say(DailyTexts.battery(b.percent, b.charging))
+        val asksCharging = t.any { it == "oluyor" || it == "olmuyor" || it == "doluyor" } || ("takili" in t)
+        return Decision.Say(if (asksCharging) DailyTexts.charging(b.percent, b.charging) else DailyTexts.battery(b.percent, b.charging))
     }
 }

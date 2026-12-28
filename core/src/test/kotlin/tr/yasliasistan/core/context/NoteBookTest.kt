@@ -35,4 +35,13 @@ class NoteBookTest {
         assertEquals("2 notunuz var. Sonuncusu: kapıcıya para ver. Ondan önceki: yarın kargo gelecek.", book.run(Note(Deed.READ, false)))
         assertEquals("Notlarınızı sildim.", book.run(Note(Deed.CLEAR, false)))
     }
+
+    @Test
+    fun aThingIsFoundByItsName() {
+        book.run(Note(Deed.ADD, false, listOf("gözlüğümü çekmeceye koydum")))
+        book.run(Note(Deed.ADD, false, listOf("arabamı eksi ikiye park ettim")))
+        assertEquals("Bana şöyle demiştiniz: gözlüğümü çekmeceye koydum.", book.run(Note(Deed.FIND, false, listOf("gözlüğüm"))))
+        assertEquals("Bana şöyle demiştiniz: arabamı eksi ikiye park ettim.", book.run(Note(Deed.FIND, false, listOf("arabayı"))))
+        assertTrue(book.run(Note(Deed.FIND, false, listOf("anahtar"))).startsWith("Bunu bana söylememiştiniz."))
+    }
 }

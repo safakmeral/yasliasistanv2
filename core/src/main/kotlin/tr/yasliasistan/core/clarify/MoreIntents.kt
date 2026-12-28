@@ -48,13 +48,15 @@ internal object MoreIntents {
     )
 
     /** Places looked for around the user; the map knows where they are. */
+    private val nearMe = Regex("^(yakin|yakinda|yakinlarda|yakinimda|civarda|buralarda|yakindaki|yakinimdaki) ((?!bir$|kim|ne)\\w+( \\w+)?) (bul\\w*|nerede|nerde|var mi)$")
     private val near = Regex("^(bana |buraya |cevremdeki |yakinimdaki |yakindaki |etraftaki )?(en yakin )?(acik )?(hastane|eczane|market|bakkal|firin|benzinlik|benzin istasyonu|atm|bankamatik|banka|postane|ptt|karakol|cami|lokanta|restoran|kafe|otopark|durak|otobus duragi|taksi duragi|berber|kuafor|saglik ocagi|aile sagligi merkezi|dis hekimi|veteriner|park|otel|kargo|noter|nufus mudurlugu|belediye)\\w{0,3}( (nerede|nerde|neresi|hangisi|bul\\w*|goster\\w*|ara|var mi))?$")
 
-    private val readAloud = Regex("^(burada|ekranda|bu ekranda|su(nda|rada)|sayfada|bu sayfada) ne(ler)? (yaziyor|yazar|yazili|yaziyo|diyor|var)$|^(ekrani|sayfayi|yaziyi|yazilari|buradakini|ekrandakini|ekrandakileri|ekrandaki yaziyi|ekrandaki yazilari|bunu|sunu|haberi|bu yaziyi) (sesli )?(oku|okur|okusana|okuyuver|bana oku)$|^(ekranda )?ne yaziyor$")
+    private val readAloud = Regex("^(burada|ekranda|bu ekranda|su(nda|rada)|sayfada|bu sayfada) ne(ler)? (yaziyor|yazar|yazili|yaziyo|diyor|var)$|^(ekrani|sayfayi|yaziyi|yazilari|buradakini|ekrandakini|ekrandakileri|ekrandaki yaziyi|ekrandaki yazilari|bunu|sunu|haberi|bu yaziyi) (sesli )?(oku|okur|okusana|okuyuver|bana oku)$|^(ekranda )?ne yaziyor$|^(bana |sesli |yazanlari |yazani |makaleyi |maddeyi |haberin tamamini |yaziyi bana )*(oku|okur|okusana|okuyuver)$")
 
     // --- Questions whose answer changes by the day -----------------------------------------------
 
     private val live = listOf(
+        Regex("\\b(televizyon|tv)\\w* (de |da )?(ne|neler|hangi \\w+) (var|oynuyor)|\\byayin akisi\\b"),
         // Money and prices.
         Regex("\\b(dolar|euro|avro|sterlin|bitcoin|gram altin|ceyrek|ceyrek altin|altin|yarim altin|borsa|bist|benzin|mazot|motorin|lpg|doviz|kur|ekmek|emekli maasi|asgari ucret)\\w*( \\w+){0,3} (kac|ne kadar|ne oldu|nasil|kurus|kaca|kactan|dustu mu|artti mi|yukseldi mi|fiyat\\w*|kuru|ne durumda)\\b"),
         Regex("\\b(kac|ne kadar) (lira|tl|dolar|euro|para)( \\w+){0,3} (dolar|euro|sterlin|altin|benzin)\\w*"),
@@ -141,7 +143,7 @@ internal object MoreIntents {
     )
 
     /** "Facebook'a gir" on a phone without it: said at once, with the offer to get it. */
-    private fun missingApp(command: Command, apps: InstalledAppsSource): Decision? {
+    fun missingApp(command: Command, apps: InstalledAppsSource): Decision? {
         val rest = command.tokens.filterNot { Daily.isPolite(it) || it.startsWith("uygulama") }
         if (rest.size !in 2..5 || !tr.yasliasistan.core.decision.rules.OpenAppRule.isOpenVerb(rest.last())) return null
         val key = tr.yasliasistan.core.decision.rules.AppNameMatcher.nameKey(rest.dropLast(1))
@@ -246,11 +248,13 @@ internal object MoreIntents {
         if (Regex("^(fotograf )?album(ler|leri|lerim|lerimi)( $SHOW)$").matches(text)) return photos(false)
         if (Regex("^(son|en son) (arayani|arayan kisiyi|arayan numarayi) (ara|geri ara)\\w*$").matches(text)) return Daily.act(DailyAction.ShowCalls, DailyTexts.calls(), DailyTexts.confirmCalls())
         if (Regex("^(bana )?(bir )?taksi (cagir\\w*|bul\\w*|lazim|ara|istiyorum)$").matches(text)) return map("taksi durağı")
+        nearMe.matchEntire(text)?.let { m -> placeName(command, m.groupValues[2]).let { if (it.length > 2) return map("en yakın $it") } }
         near.matchEntire(text)?.takeIf { Regex("\\bkargom").find(text) == null }?.let { if (it.groupValues[2].isNotEmpty() || it.groupValues[1].isNotEmpty() || it.groupValues[5].isNotEmpty()) return map((if (it.groupValues[2].isEmpty()) "" else "en yakın ") + placeName(command, it.groupValues[4])) }
         SiteSearch.find(command)?.takeIf { tr.yasliasistan.core.llm.InAppSearch.parse(SiteSearch.plain(command.raw), apps.launchableApps()) == null }?.let {
             return Daily.act(DailyAction.OpenSite(it.name, it.url), "${it.name} içinde arıyorum: ${it.query}.", "${it.name} içinde ${it.query} arayayım mı?")
         }
         site(command, apps)?.let { return it }
+        SiteSearch.named(command)?.let { (name, url) -> return open(name, url) }
         missingApp(command, apps)?.let { return it }
         return lookUp(t, command.raw)
     }

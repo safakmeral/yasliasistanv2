@@ -34,6 +34,7 @@ import tr.yasliasistan.app.typing.TypeCommandActivity
 import tr.yasliasistan.app.typing.TypedCommands
 import tr.yasliasistan.app.voice.AssistantVoice
 import tr.yasliasistan.app.device.AndroidPhoneFacts
+import tr.yasliasistan.core.guide.PageReading
 import tr.yasliasistan.core.clarify.DailyRule
 import tr.yasliasistan.core.clarify.TeachRule
 import tr.yasliasistan.core.decision.DecisionCoordinator
@@ -658,8 +659,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         return out
     }
 
-    /** For reading aloud: written words, not the names of buttons; of a web page only the page. */
-    private fun readable(): List<String> {
+    /** For reading aloud: written words, not the names of buttons; of a web page only the page, from what is in sight to its end. */
+    private fun readable(): List<PageReading.Piece> {
         val root = rootInActiveWindow ?: return emptyList()
         var left = MAX_PAGE_NODES
         fun page(n: android.view.accessibility.AccessibilityNodeInfo, depth: Int): android.view.accessibility.AccessibilityNodeInfo? {
@@ -668,17 +669,34 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             for (i in 0 until n.childCount) n.getChild(i)?.let { c -> page(c, depth + 1)?.let { return it } }
             return null
         }
-        val out = ArrayList<String>()
-        fun walk(n: android.view.accessibility.AccessibilityNodeInfo, depth: Int) {
-            if (left-- <= 0 || depth > MAX_PAGE_DEPTH || n.isPassword || n.isEditable || !n.isVisibleToUser) return
-            val text = n.text?.toString()?.trim().orEmpty()
-            val button = n.className?.toString().orEmpty().endsWith("Button") || (n.isClickable && text.count { it == ' ' } < MIN_LINK_WORDS)
-            if (text.isNotEmpty() && !button) out += text
-            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+        val out = ArrayList<PageReading.Piece>()
+        val at = android.graphics.Rect()
+        var parents = 0
+        var letters = 0
+        var begun = false
+        val web = page(root, 0)
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo, parent: Int, besideText: Boolean, depth: Int) {
+            if (left-- <= 0 || letters > MAX_READ || depth > MAX_PAGE_DEPTH || n.isPassword || n.isEditable) return
+            val text = (n.text?.takeIf { it.isNotBlank() } ?: n.contentDescription?.takeIf { besideText })?.toString().orEmpty()
+            val seen = n.isVisibleToUser
+            if (!seen && (web == null || !begun) && n.childCount == 0) return
+            if (!seen && web == null) return
+            val button = n.className?.toString().orEmpty().endsWith("Button") || (n.isClickable && !besideText && text.trim().count { it == ' ' } < MIN_LINK_WORDS)
+            if (text.isNotBlank() && !button && (seen || begun)) {
+                if (seen) begun = true
+                n.getBoundsInScreen(at)
+                out += PageReading.Piece(text, parent, at.top, at.bottom, n.isHeading)
+                letters += text.length
+                if (web != null) return
+            }
+            val children = (0 until n.childCount).mapNotNull(n::getChild)
+            // A link among written words is a part of the sentence, not a button.
+            val sentence = web != null && children.any { !it.isClickable && it.childCount == 0 && !it.text.isNullOrBlank() && !it.isHeading }
+            val me = if (web == null) -1 else ++parents
+            children.forEach { walk(it, if (me < 0) --parents else me, sentence && it.className?.toString()?.endsWith("Button") != true, depth + 1) }
         }
-        val start = page(root, 0) ?: root
         left = MAX_PAGE_NODES
-        walk(start, 0)
+        walk(web ?: root, 0, false, 0)
         return out
     }
 
@@ -697,5 +715,6 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
 private const val MAX_PAGE_NODES = 4_000
 private const val MAX_PAGE_DEPTH = 60
+private const val MAX_READ = 20_000
 private const val MAX_BAR_NODES = 200
 private const val MIN_LINK_WORDS = 3

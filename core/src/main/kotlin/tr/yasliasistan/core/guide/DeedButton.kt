@@ -29,7 +29,7 @@ class DeedButton(private val deed: ScreenDeed) : StepPlanner {
         }
         val fits = own.filter { e -> name(e).let { it.length in 1..MAX_NAME && names.getValue(deed).containsMatchIn(it) && undo?.containsMatchIn(it) != true } }
         // The shortest name is the button itself, not a row that mentions it.
-        return fits.minByOrNull { name(it).length }?.let { ScreenAction.Tap(ElementRef.of(it)) }
+        return fits.minByOrNull { name(it).length }?.let { ScreenAction.Tap(ElementRef.of(it), touch = deed in ON_PAGES) }
     }
 
     private fun name(e: ScreenElement) = TurkishText.normalize(e.label.orEmpty()).trim()
@@ -37,6 +37,9 @@ class DeedButton(private val deed: ScreenDeed) : StepPlanner {
     companion object {
         private const val SYSTEM = "com.android.systemui"
         private const val MAX_NAME = 90
+
+        /** Buttons of web pages, which often take the accessibility press and do nothing. */
+        private val ON_PAGES = setOf(ScreenDeed.REFUSE_COOKIES, ScreenDeed.CLOSE_POPUP)
 
         /** Its buttons show only after the picture was touched. */
         fun hidesButtons(d: ScreenDeed) = d == ScreenDeed.FULL_SCREEN || d == ScreenDeed.CAPTIONS || d == ScreenDeed.SPEAKER

@@ -41,11 +41,15 @@ class AndroidPhoneFacts(context: Context) : PhoneFacts {
 
     override fun district(): String? = DutyMemory.district(context)
 
+    override fun notes(): List<String> = OwnWords.with(context).read(tr.yasliasistan.core.context.NoteBook.NOTES)
+
     override fun home(): String? = OwnWords.with(context).home()
 
     override fun duty(): List<String> = DutyMemory.lately()
 
     override fun sound(): PhoneFacts.Sound? = sound.state()
+
+    override fun reading(): Boolean = Reading.pages.open()
 
     override fun front(): String? = tr.yasliasistan.app.accessibility.ScreenActions.front?.invoke()
 
@@ -142,7 +146,7 @@ internal class DailyDeviceActions(private val context: Context) {
             failed = "Dosya uygulamasını açamadım.",
         )
         is DailyAction.OpenPage -> PageTask(context).run(action)
-        is DailyAction.OpenSite -> start("${action.name} ekranda.", Intent(Intent.ACTION_VIEW, Uri.parse(action.url)), failed = "Bunu açacak bir uygulama bulamadım.")
+        is DailyAction.OpenSite -> Reading.opened().let { start("${action.name} ekranda.", Intent(Intent.ACTION_VIEW, Uri.parse(action.url)), failed = "Bunu açacak bir uygulama bulamadım.") }
         is DailyAction.GoHome -> {
             if (action.remember) OwnWords.with(context).rememberHome(action.address)
             search(DailyAction.Search(SearchPlace.ROUTE, action.address))

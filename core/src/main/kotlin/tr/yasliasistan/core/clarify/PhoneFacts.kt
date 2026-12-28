@@ -12,6 +12,9 @@ interface PhoneFacts {
     /** The district the user said they live in; null = never asked. */
     fun district(): String? = null
 
+    /** The user's own notes, oldest first. */
+    fun notes(): List<String> = emptyList()
+
     /** The home address the user said; null = never asked. It stays on the phone. */
     fun home(): String? = null
 
@@ -20,6 +23,9 @@ interface PhoneFacts {
 
     /** The package of the app in front; null = not known. Only looked at on the phone. */
     fun front(): String? = null
+
+    /** A page is being read aloud part by part, and something of it is left. */
+    fun reading(): Boolean = false
 
     /** What sounds now; null = not known, then nothing is guessed from it. */
     fun sound(): Sound? = null

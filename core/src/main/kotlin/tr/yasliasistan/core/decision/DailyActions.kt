@@ -37,7 +37,7 @@ enum class PersonDeed { OPEN_CHAT, VOICE_MESSAGE, SAY_NUMBER, SHOW_CARD, SEND_LO
 enum class ScreenDeed { LIKE, SUBSCRIBE, SHARE, FULL_SCREEN, SKIP_AD, CAPTIONS, WATCH_LATER, FAVOURITE, DELETE, REFRESH, NEW_TAB, SHUTTER, SPEAKER, FLIP_CAMERA, COMMENTS, DISLIKE, CLOSE_POPUP, REFUSE_COOKIES }
 
 /** What is counted on the page in front. */
-enum class NthKind { VIDEO, /** Of a channel: its newest one. */ NEWEST_VIDEO, PICTURE }
+enum class NthKind { VIDEO, /** Of a channel: its newest one. */ NEWEST_VIDEO, PICTURE, /** A search result or a story, never an advertisement. */ RESULT }
 
 /** The keys of whatever plays now (the phone's own media keys). */
 enum class MediaKey { PAUSE, PLAY, NEXT, PREVIOUS, FORWARD, BACK, RESTART }
@@ -274,7 +274,7 @@ sealed interface DailyAction : Action {
     }
 
     /** What stands on the page in front is read aloud; nothing of it leaves the phone. */
-    data class ReadScreen(/** The notifications are opened first. */ val notifications: Boolean = false) : DailyAction {
+    data class ReadScreen(/** The notifications are opened first. */ val notifications: Boolean = false, /** On from where the reading was left. */ val more: Boolean = false) : DailyAction {
         override val spokenName get() = "sayfa"
     }
 
@@ -298,7 +298,7 @@ sealed interface DailyAction : Action {
 
     /** The user's notes or shopping list, kept by the assistant on the phone. */
     data class Note(val deed: Deed, val shopping: Boolean, val items: List<String> = emptyList()) : DailyAction {
-        enum class Deed { ADD, READ, REMOVE, CLEAR }
+        enum class Deed { ADD, READ, REMOVE, CLEAR, /** The note about one thing: "gözlüğüm nerede". */ FIND }
 
         override val spokenName get() = if (shopping) "alışveriş listesi" else "not"
         override fun toString() = "Note($deed, shopping=$shopping, items=${items.size})"

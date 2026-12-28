@@ -19,7 +19,7 @@ class NoteBook(private val store: Store) {
                 val fresh = n.items.filterNot { new -> n.shopping && now.any { TurkishText.normalize(it) == TurkishText.normalize(new) } }
                 if (fresh.isEmpty()) return "Bu zaten listenizde."
                 store.write(list, (now + fresh).takeLast(MAX_ITEMS))
-                if (n.shopping) "Listeye yazdım: ${fresh.joinToString(", ")}." else "Not ettim. “Notlarımı oku” derseniz okurum."
+                if (n.shopping) "Listeye yazdım: ${fresh.joinToString(", ")}." else if (PLACED.containsMatchIn(TurkishText.normalize(fresh.last()))) "Aklımda tuttum. Yerini sorarsanız söylerim." else "Not ettim. “Notlarımı oku” derseniz okurum."
             }
             DailyAction.Note.Deed.READ -> when {
                 now.isEmpty() -> if (n.shopping) "Alışveriş listeniz boş. “Listeye süt ekle” diyebilirsiniz." else "Hiç notunuz yok. “Not al” deyip söylemeniz yeterli."
@@ -28,6 +28,8 @@ class NoteBook(private val store: Store) {
                 // The newest one is most likely the one that is wanted.
                 else -> "${now.size} notunuz var. " + now.asReversed().take(MAX_SAID).mapIndexed { i, s -> "${ORDER[i]}: $s." }.joinToString(" ") + if (now.size > MAX_SAID) " Daha eskileri de var." else ""
             }
+            DailyAction.Note.Deed.FIND -> tr.yasliasistan.core.clarify.Notes.find(now, TurkishText.tokens(n.items.joinToString(" ")))?.let { "Bana şöyle demiştiniz: $it." }
+                ?: "Bunu bana söylememiştiniz. “Gözlüğümü çekmeceye koydum” gibi söylerseniz aklımda tutarım."
             DailyAction.Note.Deed.REMOVE -> {
                 val gone = now.filter { have -> n.items.any { same(it, have) } }
                 if (gone.isEmpty()) return "Bunu listenizde bulamadım."
@@ -53,6 +55,7 @@ class NoteBook(private val store: Store) {
     companion object {
         const val NOTES = "notlar"
         const val SHOPPING = "alisveris"
+        private val PLACED = Regex("\\b(koydum|biraktim|sakladim|park ettim|yerlestirdim)\\b")
         private const val MAX_ITEMS = 200
         private const val MAX_SAID = 5
         private val ORDER = listOf("Sonuncusu", "Ondan önceki", "Üçüncüsü", "Dördüncüsü", "Beşincisi")

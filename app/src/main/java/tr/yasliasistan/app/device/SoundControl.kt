@@ -38,7 +38,7 @@ internal class SoundControl(private val context: Context) {
     fun alarmRings(): Boolean = audio?.activePlaybackConfigurations?.any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM } == true
 
     /** "Dur" is meant for this, not for the assistant. */
-    fun sounds(): Boolean = playing() || alarmRings()
+    fun sounds(): Boolean = alarmRings() || (playing() && !Reading.pages.speaking())
 
     /** The pause key; an app that does not listen to it is made silent by taking the sound over for good. */
     fun pause(done: (DeviceResult) -> Unit) {
@@ -54,7 +54,7 @@ internal class SoundControl(private val context: Context) {
             a.requestAudioFocus(request)
             main.postDelayed({
                 a.abandonAudioFocusRequest(request)
-                done(if (playing()) DeviceResult.Failed("Çalan uygulama durmadı. Ekrandan durdurabilirsiniz.") else pressed)
+                done(if (playing()) DeviceResult.Failed("Çalan uygulama durmadı. Ekrandan durdurabilirsiniz.", final = true) else pressed)
             }, TAKE_OVER_MS)
         }, PAUSE_MS)
     }

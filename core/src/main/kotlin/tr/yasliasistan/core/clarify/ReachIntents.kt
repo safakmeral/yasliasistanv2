@@ -111,7 +111,7 @@ internal object ReachIntents {
 
     private fun isDownload(w: String) = w.startsWith("indirilen") || w.startsWith("indirdik") || w.startsWith("indirdig") || w.startsWith("indirmeler")
 
-    private val downloadGlue = Regex("^(klasor|dosya|belge|telefon|pdf|evrak)\\w*$|^(ac|acar|acsana|goster|gosterir|gir|bak|bakar|bul|bulur|nerede|nerde|var|neler|sey|seyler|seyleri|icine|icini|acabilir|gorebilir|gormek|bakmak|girmek|acmak)$")
+    private val downloadGlue = Regex("^(klasor|dosya|belge|telefon|pdf|evrak)\\w*$|^(son|en|ac|acar|acsana|goster|gosterir|gir|bak|bakar|bul|bulur|nerede|nerde|var|neler|sey|seyler|seyleri|icine|icini|acabilir|gorebilir|gormek|bakmak|girmek|acmak)$")
 
     private fun downloads(t: List<String>): Decision? =
         if (t.any(::isDownload) && t.all { isDownload(it) || Daily.isPolite(it) || downloadGlue.matches(it) }) {
@@ -149,6 +149,12 @@ internal object ReachIntents {
         if (t.any(notMedia::matches) || t.size > MAX_LISTEN_WORDS || t.any { it.startsWith("durdur") || it.startsWith("kapat") || it.startsWith("gecmis") }) return null
         val said = SpokenWords.of(command.raw).words
         if (namesOtherApp(t, apps)) return null
+        // "Netflix'te dizi izlemek istiyorum": that app is meant; what to watch is chosen there.
+        if (!tube) t.firstOrNull { STREAMS.matches(it) }?.let { app ->
+            val rest = Daily.rest(t).filterNot { it == app || isWatch(it) || isHear(it) || isTurnOn(it) || it in setOf("istiyorum", "da", "de", "ta", "te", "dan", "den", "bir", "sey", "seyler", "dizi", "film", "mac", "muzik", "sarki") }
+            val open = Command(app.replace(Regex("(d[ae]|t[ae])n?$"), "") + " aç")
+            return if (rest.isEmpty()) tr.yasliasistan.core.decision.rules.OpenAppRule(apps).apply(open) ?: MoreIntents.missingApp(open, apps) else null
+        }
         val q = playQuery(said)
         val seen = watch || (t.any(::isVideo) && !hear)
         if (q.isEmpty()) {
@@ -166,6 +172,12 @@ internal object ReachIntents {
     private fun singer(command: Command, apps: InstalledAppsSource): Decision? {
         val t = command.tokens
         val open = t.any(::isTurnOn)
+        if (t.any { Regex("^(instagram|facebook|tiktok|twitter|whatsapp)\\w*$").matches(it) }) return null
+        // "TRT 1 canlı aç": the broadcast itself.
+        if (open && t.size in 3..6 && t.any { it == "canli" } && t.none { it.startsWith("konum") || it.startsWith("instagram") || it.startsWith("altyazi") || notMedia.matches(it) }) {
+            val q = playQuery(SpokenWords.of(command.raw).words)
+            if (q.isNotEmpty()) return play(if ("yayin" in TurkishText.normalize(q)) q else "$q yayın", watch = true)
+        }
         val name = Daily.rest(t).filterNot { isTurnOn(it) || it == "istiyorum" || isSong(it) || isVideo(it) }
         MediaNames.find(name)?.let { known ->
             // One word may also be somebody's name: "Yalın", "Nilüfer".
@@ -201,6 +213,7 @@ internal object ReachIntents {
             t.any { it == name[0] || (it.startsWith(name[0]) && it.length <= name[0].length + 4 && it.drop(name[0].length).let { e -> e in appEndings }) }
     }
 
+    private val STREAMS = Regex("^(netflix|blutv|exxen|gain|disney|mubi|puhu|puhutv|spotify|deezer|fizy|tabii)(d[ae]|t[ae])?n?$")
     private val appEndings = setOf("da", "de", "dan", "den", "ta", "te", "tan", "ten", " da", " de", " dan", " den", " ta", " te", " tan", " ten")
 
     private fun playQuery(words: List<SpokenWords.Word>): String {

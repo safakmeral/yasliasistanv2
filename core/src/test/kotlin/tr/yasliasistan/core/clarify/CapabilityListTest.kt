@@ -28,6 +28,7 @@ class CapabilityListTest {
         override fun sound() = PhoneFacts.Sound(PhoneFacts.Ringer.NORMAL, mediaPlaying = false)
         override fun isOn(toggle: tr.yasliasistan.core.decision.PhoneToggle) = toggle == tr.yasliasistan.core.decision.PhoneToggle.WIFI
         override fun runningMinutes() = 3L * 1440 + 245
+        override fun notes() = listOf("gözlüğümü çekmeceye koydum")
         override fun home() = "Yukarı Zaferiye Mahallesi, Keşan"
     }
     private val rules: List<Rule> = listOf(

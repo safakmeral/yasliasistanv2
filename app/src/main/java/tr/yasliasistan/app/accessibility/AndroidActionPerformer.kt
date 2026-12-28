@@ -189,7 +189,13 @@ internal class AndroidActionPerformer(
     private fun center(target: ScreenElement): Point? {
         if (target.secret) return null
         val visible = ScrollGeometry.visible(target.bounds, screenBounds())
-        return ScrollGeometry.touchPoint(visible, OwnOverlayWindows.touchableBoxes())
+        return ScrollGeometry.touchPoint(visible, OwnOverlayWindows.touchableBoxes() + floatingBoxes(target.windowId))
+    }
+
+    /** A small floating player of any app lies over the page and would take the touch. */
+    private fun floatingBoxes(ownWindow: Int): List<Bounds> = service.windows.filter { it.isInPictureInPictureMode && it.id != ownWindow }.map { w ->
+        val r = android.graphics.Rect().also(w::getBoundsInScreen)
+        Bounds(r.left, r.top, r.right, r.bottom)
     }
 
     private fun screenBounds(): Bounds {

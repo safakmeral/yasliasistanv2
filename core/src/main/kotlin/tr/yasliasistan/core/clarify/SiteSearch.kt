@@ -41,6 +41,31 @@ internal object SiteSearch {
         return if (sites.any { it.words.matches(name) }) m.groupValues[1] + "'de " + said.drop(m.range.last + 1) else said
     }
 
+    /**
+     * "Hürriyet sitesini aç", "Keşan Belediyesi'nin sitesine gir": any site by the name people give it. DuckDuckGo's
+     * backslash goes straight to the first true result (advertisements are none), so no list of sites is needed.
+     */
+    fun named(command: Command): Pair<String, String>? {
+        val said = command.raw.trim().trimEnd('.', '!', '?').replace(through, "").split(Regex("\\s+")).filter(String::isNotBlank)
+            .dropWhile { Daily.isPolite(TurkishText.normalize(it)) }.dropLastWhile { Daily.isPolite(TurkishText.normalize(it)) }
+        if (said.size !in 3..8 || !CommandWords.isVerbOf(TurkishText.normalize(said.last()), "ac", "gir", "git", "goster")) return null
+        val words = said.dropLast(1)
+        val at = TurkishText.normalize(words.last())
+        val before = words.dropLast(1).map(TurkishText::normalize)
+        if (!Regex("^sitesi(ni|ne)$").matches(at) && !(Regex("^sayfasi(ni|na)$").matches(at) && before.last() in KIND)) return null
+        val name = words.dropLast(1).dropLastWhile { TurkishText.normalize(it) in KIND }
+            .let { w -> w.dropLast(1) + listOfNotNull(w.lastOrNull()?.substringBefore('\'')?.substringBefore('’')?.replace(Regex("(?<=s[ıiuü])n[ıiuü]n$"), "")) }
+        val norm = name.map(TurkishText::normalize)
+        if (name.size !in 1..5 || norm.first() in NO_NAME || name.joinToString("").length < 2) return null
+        val full = name.joinToString(" ")
+        val known = sites.firstOrNull { it.words.matches(norm.joinToString(" ")) }
+        val url = known?.let { "https://" + it.host } ?: ("https://duckduckgo.com/?kl=tr-tr&q=" + java.net.URLEncoder.encode("\\$full resmi site", "UTF-8").replace("+", "%20"))
+        return full.replaceFirstChar { it.titlecase(java.util.Locale.forLanguageTag("tr")) } + " sitesi" to url
+    }
+
+    private val KIND = setOf("resmi", "internet", "web", "kendi")
+    private val NO_NAME = setOf("bu", "su", "o", "bir", "ilk", "ikinci", "ucuncu", "son", "ayni", "en", "baska", "diger", "haber", "alisveris", "bana", "onun", "guvenli", "yemek", "film", "dizi", "oyun")
+
     fun find(command: Command): Found? {
         val words = SpokenWords.of(plain(command.raw)).words.dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
         val verb = words.lastOrNull()?.norm ?: return null

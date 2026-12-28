@@ -2,9 +2,9 @@
 
 Bu liste 284 yaygın işlemi birer cümleyle gösterir. **Telefon** = kuralla, internetsiz ve hemen yapılır; **Bulut** = kural yoktur, yapay zekâ ya cevabı söyler ya da ekranda adım adım yapar. Liste `CapabilityListTest` ile her testte yeniden denenir.
 
-Kuralla: 242 · Bulutla: 42
+Kuralla: 243 · Bulutla: 41
 
-Aynı işlerin günlük konuşmadaki 657 ayrı söylenişi de her testte denenir (456 tanesi telefonda, öbürleri bulutta çözülür): `core/src/test/resources/islemler/soyleyisler.txt`.
+Aynı işlerin günlük konuşmadaki 698 ayrı söylenişi de her testte denenir (493 tanesi telefonda, öbürleri bulutta çözülür): `core/src/test/resources/islemler/soyleyisler.txt`.
 
 ## Telefon: uygulama
 
@@ -309,7 +309,7 @@ Aynı işlerin günlük konuşmadaki 657 ayrı söylenişi de her testte denenir
 | otobüs saatleri | Bulut |
 | trafik nasıl | Telefon |
 | taksi çağır | Telefon |
-| arabamı nereye park ettim | Bulut |
+| arabamı nereye park ettim | Telefon |
 
 ## E-posta ve diger
 

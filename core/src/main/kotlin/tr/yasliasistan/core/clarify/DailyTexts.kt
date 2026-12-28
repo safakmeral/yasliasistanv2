@@ -159,6 +159,10 @@ object DailyTexts {
         else -> "Şarj yüzde $percent."
     }
 
+    /** "Şarj oluyor mu?" */
+    fun charging(percent: Int, charging: Boolean): String =
+        if (charging) "Evet, telefon şarj oluyor. Yüzde $percent." else "Hayır, şu an şarj olmuyor. Yüzde $percent. Takılıysa kabloyu ve prizi kontrol edin."
+
     fun abilities() = "Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açar, uygulama indiririm. Sorularınızı yanıtlarım. " +
         "Sesi, ekranı, yazıları ve internet ayarlarını değiştiririm. Bilmediğim bir işi de söyleyin, yolunu bulmaya çalışırım. Hangisini yapayım?"
 
@@ -363,6 +367,7 @@ object DailyTexts {
         DailyAction.Note.Deed.READ -> if (n.shopping) "Listenize bakıyorum." else "Notlarınıza bakıyorum."
         DailyAction.Note.Deed.REMOVE -> "Listeden çıkarıyorum."
         DailyAction.Note.Deed.CLEAR -> "Siliyorum."
+        DailyAction.Note.Deed.FIND -> "Bakıyorum."
     }
     fun confirmNote(n: DailyAction.Note) = when (n.deed) {
         DailyAction.Note.Deed.CLEAR -> if (n.shopping) "Alışveriş listeniz tamamen silinsin mi?" else "Bütün notlarınız silinsin mi?"

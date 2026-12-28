@@ -119,7 +119,7 @@ class AndroidDeviceActions(
             is DailyAction.OpenThing -> things.run(action, done)
             is DailyAction.OpenPage -> usage.run(action, run(action), done)
             is DailyAction.ShowPhotos -> run(action).let { if (action.latest && it is DeviceResult.Done) things.newestPhoto(it, done) else if (action.album != null && it is DeviceResult.Done) things.album(action.album!!, done) else done(it) }
-            is DailyAction.ReadScreen -> things.readScreen(action.notifications, done)
+            is DailyAction.ReadScreen -> things.readScreen(action, done)
             is DailyAction.LookUp -> LookUpTask(context, masking) { daily.run(it) }.run(action, done)
             is DailyAction.WithPerson -> withPerson(action, done)
             is DailyAction.PressMedia -> when (action.key) {

@@ -653,5 +653,46 @@ chrome'da vikipedi sitesinde anıtkabir sayfasını aç	SITE https://tr.wikipedi
 chrome'da vikipedi aç ve çanakkale ara	SITE https://tr.wikipedia.org/w/index.php?search=%C3%A7anakkale
 hepsiburada'da kışlık terlik ara	SITE https://www.hepsiburada.com/ara?q=k%C4%B1%C5%9Fl%C4%B1k%20terlik
 sahibinden'den kiralık daire bul	SITE https://www.google.com/search?q=kiral%C4%B1k%20daire%20site%3Asahibinden.com
-vikipedi sitesini aç	-
+vikipedi sitesini aç	SITE https://tr.wikipedia.org
 amazon'u aç	-
+bana oku	ReadScreen
+yazanları oku	ReadScreen
+makaleyi oku	ReadScreen
+hürriyet sitesini aç	SITE https://duckduckgo.com/?kl=tr-tr&q=%5Ch%C3%BCrriyet%20resmi%20site
+chrome'da keşan belediyesi'nin sitesine gir	SITE https://duckduckgo.com/?kl=tr-tr&q=%5Cke%C5%9Fan%20belediyesi%20resmi%20site
+migros'un internet sitesini aç	SITE https://migros.com.tr
+ziraat bankası web sayfasını açar mısın	SITE https://duckduckgo.com/?kl=tr-tr&q=%5Cziraat%20bankas%C4%B1%20resmi%20site
+bu siteyi kapat	-
+keşan belediyesinin sitesine gir	SITE https://duckduckgo.com/?kl=tr-tr&q=%5Cke%C5%9Fan%20belediyesi%20resmi%20site
+gözlüğümü çekmeceye koydum	NOTE ADD gözlüğümü çekmeceye koydum
+arabamı eksi ikinci kata park ettim	NOTE ADD arabamı eksi ikinci kata park ettim
+arabamı buraya park ettim	ASK Neresi olduğunu da söyleyin, aklımda tutayım. Örneğin: eksi ikinci kat, B 14.
+arabamı nereye park ettim	NOTE FIND arabami
+gözlüğüm nerede	NOTE FIND gozlugum
+gözlüğümü nereye koymuştum	NOTE FIND gozlugumu
+eczane nerede	MAP eczane
+kasanın şifresi mavi defterde bunu unutma	NOTE ADD kasanın şifresi mavi defterde
+yarın ilacımı almayı unutma	ASK Saat kaç için kurayım?
+aklında tut anahtar komşuda	NOTE ADD anahtar komşuda
+çocukları okula bıraktım	NOTE ADD çocukları okula bıraktım
+netflix'te dizi izlemek istiyorum	ASK Netflix telefonunuzda yüklü değil. İndireyim mi?
+netflix'te ezel izle	-
+spotify'da müzik dinle	ASK Spotify telefonunuzda yüklü değil. İndireyim mi?
+şarj oluyor mu	SAY Hayır, şu an şarj olmuyor. Yüzde 64. Takılıysa kabloyu ve prizi kontrol edin.
+telefon neden şarj olmuyor	-
+şarj bitiyor	SAY Şarj yüzde 64.
+ekran hemen kapanmasın	PAGE DISPLAY
+ekran kendi kendine kapanıyor	PAGE DISPLAY
+saat yanlış görünüyor	PAGE DATE_TIME
+tarihi düzelt	PAGE DATE_TIME
+dili türkçe yap	PAGE LANGUAGE
+telefonu ingilizce yap	PAGE LANGUAGE
+bunu ingilizceye çevir	-
+galeride yer kalmadı	PAGE STORAGE
+bana yakın bir kuaför bul	MAP en yakın kuaför
+yakınlarda çiçekçi var mı	MAP en yakın çiçekçi
+bu akşam televizyonda ne var	LOOK_UP bu akşam televizyonda ne var
+trt 1 canlı aç	PLAY trt 1 canlı yayın
+instagram'da canlı yayın aç	-
+canlı konum gönder	ASK WHOM_MSG?
+son indirdiğim dosyayı aç	DOWNLOADS

@@ -77,7 +77,7 @@ object TwoJobs {
             when {
                 joiner != null ->
                     // "On dakika sonra", "öğleden sonra" is a time, not a joint.
-                    if (t.size - i - joiner.size >= MIN_WORDS && !(joiner.first() == "sonra" && isTime(t[i - 1]))) said += Cut(i, joiner.size, true)
+                    if ((t.size - i - joiner.size >= MIN_WORDS || t.last() == "oku") && !(joiner.first() == "sonra" && isTime(t[i - 1]))) said += Cut(i, joiner.size, true)
                 words[i - 1].last() in ",;.!?" -> said += Cut(i, 0, true)
                 t[i - 1] in ORDERS -> guessed += Cut(i, 0, false)
             }

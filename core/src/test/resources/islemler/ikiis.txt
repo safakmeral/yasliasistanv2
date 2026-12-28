@@ -48,3 +48,5 @@ bana tarkan'dan bir şarkı aç ve sesini kıs	bana tarkan'dan bir şarkı aç |
 annemi ara ve geç kalacağımı söyle	-
 beni ara ve bul diye mesaj yaz ayşe'ye	-
 yarın sabah sekizde ilacımı al ve su iç diye hatırlat	-
+vikipedi'den çanakkale'yi aç ve oku	vikipedi'den çanakkale'yi aç | oku
+vikipedi'den çanakkale'yi aç ve bana oku	vikipedi'den çanakkale'yi aç | bana oku

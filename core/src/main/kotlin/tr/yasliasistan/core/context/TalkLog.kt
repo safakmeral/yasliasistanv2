@@ -20,22 +20,38 @@ class TalkLog(private val clock: () -> Long, private val ttlMs: Long) {
     private val list = ArrayDeque<Exchange>()
     private var at = 0L
 
+    /** The answer to the last sentence is the user's own business: this stands in its place. */
+    private var instead: String? = null
+
     @Synchronized
     fun said(text: String) {
         expire()
+        instead = null
         list.addLast(Exchange(text.substringBefore('\n').take(MAX_CHARS), null))
         while (list.size > MAX) list.removeFirst()
         at = clock()
     }
 
-    /** Who was written to or called stays, the words of the message do not. */
+    /** Who was written to or called stays, the words of the message do not; neither do notes, addresses, or what was read aloud. */
     @Synchronized
     fun reword(decision: Decision) {
+        instead = when (val a = (decision as? Decision.Act)?.action) {
+            is DailyAction.ReadScreen -> "Ekrandakini sesli okudum."
+            is DailyAction.Note -> if (a.shopping) "Alışveriş listesiyle ilgili isteği yaptım." else "Notla ilgili isteği yaptım."
+            is DailyAction.GoHome, is DailyAction.SetHome -> "Ev adresiyle ilgili isteği yaptım."
+            is DailyAction.WithPerson -> "Kişiyle ilgili isteği yaptım."
+            is DailyAction.AddContact -> "Kişi ekleme sayfasını açtım."
+            else -> null
+        }
         val said = when (val a = (decision as? Decision.Act)?.action) {
             is Action.MessageContact -> "${a.contact.displayName} kişisine ${if (a.channel == MessageChannel.Sms) "mesaj" else "WhatsApp mesajı"} yaz"
             is Action.CallContact -> "${a.contact.displayName} kişisini ara"
             is Action.SendPhoto -> "${a.contact.displayName} kişisine WhatsApp'tan fotoğraf gönder"
             is DailyAction.CallNumber -> "bir numarayı ara"
+            is DailyAction.Note -> if (a.items.isEmpty()) return else if (a.shopping) "alışveriş listemi değiştir" else "notlarımı değiştir"
+            is DailyAction.GoHome -> "eve yol tarifi ver"
+            is DailyAction.SetHome -> "ev adresimi değiştir"
+            is DailyAction.AddContact -> "rehbere bir kişi ekle"
             else -> return
         }
         val last = list.removeLastOrNull() ?: return
@@ -46,7 +62,7 @@ class TalkLog(private val clock: () -> Long, private val ttlMs: Long) {
     @Synchronized
     fun done(text: String) {
         val last = list.removeLastOrNull() ?: return
-        list.addLast(last.copy(done = text.take(MAX_CHARS)))
+        list.addLast(last.copy(done = instead ?: text.take(MAX_CHARS)))
         at = clock()
     }
 
