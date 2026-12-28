@@ -651,6 +651,8 @@ class LanguageModelLayer(
 
     private fun address(s: ScreenSnapshot) = s.elements.firstOrNull { it.editable && it.viewId?.contains("url") == true }?.label
 
+    private val SETTINGS_ASKED = Regex("\\bayar(lar|i|dan)\\w*")
+
     private fun opensVideo(task: PlannedTask?, on: PlanScreen?): Boolean {
         val tap = task?.let(::counted)?.let { if (on == null) it.lastOrNull() else it.firstOrNull() } as? ScreenAction.Tap ?: return false
         return tr.yasliasistan.core.guide.VideoPick.isVideoName(on?.screen?.element(tap.target.id)?.label ?: tap.target.label.orEmpty())
@@ -674,7 +676,10 @@ class LanguageModelLayer(
             SafeLog.event(TAG, "only an app was opened, not called done")
             return phrases.planOnlyOpened()
         }
-        if (notes != null && steps != null) {
+        // "Ayarlardan yazı tipi sayfasını aç" ended on a page of the camera: such a way is not to be learned.
+        val astray = SETTINGS_ASKED.containsMatchIn(TurkishText.normalize(plan.command)) && front?.invoke()?.contains("settings") == false
+        if (astray) SafeLog.event(TAG, "ended outside the settings, not written down")
+        if (notes != null && steps != null && !astray) {
             val kept = notes.add(plan.command, plan.plan.readback, job.startedIn, steps, job.goesBack)
             SafeLog.event(TAG, "job noted=$kept steps=${steps.size}")
         }

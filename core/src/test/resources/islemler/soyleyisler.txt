@@ -206,7 +206,7 @@ duvar kağıdını değiştir	-
 zil sesimi değiştir	PAGE RINGTONE
 koyu temayı aç	DARK_MODE true
 karanlık modu kapat	DARK_MODE false
-yazı tipini değiştir	PAGE DISPLAY
+yazı tipini değiştir	PAGE FONT
 telefon dilini ingilizce yap	PAGE LANGUAGE
 saati değiştir	PAGE DATE_TIME
 otomatik döndürmeyi kapat	ROTATION false
@@ -252,7 +252,7 @@ yemek söyle	-
 trendyol'dan ayakkabı bak	SITE https://www.trendyol.com/sr?q=ayakkab%C4%B1
 kargom nerede	-
 otobüs kaçta geliyor	-
-uçak bileti bak	-
+uçak bileti bak	WEB uçak bileti
 otel bul	MAP otel
 yakınımdaki restoranlar	MAP restoran
 araba sesi geliyor	-
@@ -696,3 +696,73 @@ trt 1 canlı aç	PLAY trt 1 canlı yayın
 instagram'da canlı yayın aç	-
 canlı konum gönder	ASK WHOM_MSG?
 son indirdiğim dosyayı aç	DOWNLOADS
+ayarlardan yazı tipi sayfasını aç	PAGE FONT
+yazı ayarlarını aç	PAGE FONT
+yazıyı oku	ReadScreen
+yazıları büyüt	TEXT_SIZE true null
+yazı tipini kalın yap	-
+orhan gencebay'ın en güzel şarkısını çal	PLAY orhan gencebay en güzel şarkısını
+bana sabah haberlerini oku	LOOK_UP bugün gündemde neler var
+akşam yemeği için tarif ver	-
+kalp atışım kaç	-
+adım sayım kaç	-
+bugün kaç adım attım	-
+su içmeyi hatırlat	ASK Saat kaç için kurayım?
+her iki saatte bir su içmemi hatırlat	ASK Birkaç saatte bir çalan hatırlatma kuramıyorum, ama söylediğiniz saate kurarım; her saat için bir kez söylemeniz yeter. İlki kaçta olsun?
+tansiyonum yüksek ne yapmalıyım	-
+ilaç saatlerimi göster	ALARMS
+torunumla konuşmak istiyorum	ASK NOT_FOUND
+kızıma sor bakalım yemek yemiş mi	-
+eşime geç kalacağımı yaz	-
+whatsapp durumuma fotoğraf ekle	-
+whatsapp'ta profil resmimi değiştir	-
+son mesajı kim attı	-
+bugün kimler aradı	CALLS
+en son kiminle konuştum	CALLS
+faturamı öde	-
+elektrik faturam ne kadar	-
+bankaya gir	-
+e devlete gir	SITE https://www.turkiye.gov.tr
+hastaneden randevu al	SITE https://www.mhrs.gov.tr
+aile hekimimden randevu almak istiyorum	-
+kan tahlili sonuçlarıma bak	-
+otobüs biletlerine bak	WEB otobüs biletlerine
+istanbul ankara uçak bileti bul	WEB istanbul ankara uçak bileti
+ucuz otel bul	WEB ucuz otel
+pizza söyle	-
+yemek siparişi vermek istiyorum	-
+taksi çağır	MAP taksi durağı
+eve nasıl giderim	HOME_WAY
+buradan taksime nasıl gidilir	ROUTE taksim
+yürüyerek ne kadar sürer	-
+beni eve götür	HOME_WAY
+yol tarifi ver	ASK Nereye gitmek istiyorsunuz?
+hızlı mıyım yavaş mıyım	-
+fotoğraf çekmek istiyorum	CAMERA
+selfie çek	CAMERA
+üç saniye sonra fotoğraf çek	-
+kamerayı ön kameraya çevir	PRESS FLIP_CAMERA
+videoyu durdurup kaydet	-
+ekranı kaydet	THING SCREEN_RECORD
+ekran kaydı al	THING SCREEN_RECORD
+ekran resmi al ve göster	SCREENSHOT
+bu ekranın fotoğrafını çek	SCREENSHOT
+her gün saat 8'de ilacımı hatırlat	ASK Saat 8. Sabah mı, akşam mı?
+her sabah saat 7'de alarm kur	ALARM 07:00 1234567
+8 saatte bir ilacımı hatırlat	ASK Birkaç saatte bir çalan hatırlatma kuramıyorum, ama söylediğiniz saate kurarım; her saat için bir kez söylemeniz yeter. İlki kaçta olsun?
+saat başı su içmemi hatırlat	ASK Birkaç saatte bir çalan hatırlatma kuramıyorum, ama söylediğiniz saate kurarım; her saat için bir kez söylemeniz yeter. İlki kaçta olsun?
+hafta içi her gün 7'ye alarm kur	ASK Saat 7. Sabah mı, akşam mı?
+yarım saat sonra hatırlat	TIMER 1800
+ablamla konuşmak istiyorum	ASK NOT_FOUND
+bir insanla konuşmak istiyorum	-
+seninle konuşmak istiyorum	-
+doktorumla görüşmek istiyorum	ASK NOT_FOUND
+istanbul uçak bileti bul	WEB istanbul uçak bileti
+otobüs biletimi göster	-
+buradan taksime nasıl giderim	ROUTE taksim
+yazı tipini büyüt	TEXT_SIZE true null
+beni eve bırak	HOME_WAY
+saat üçte su içmemi hatırlat	ASK Saat 3. Gece mi, öğleden sonra mı?
+öğlen on ikide su içmeyi hatırlat	ALARM 12:00 [su içmeyi]
+yarın sabah dokuzda çiçeklere su vermeyi hatırlat	ALARM 09:00 [çiçeklere su vermeyi]
+şu ilacımı akşam sekizde hatırlat	ALARM 20:00 [ilacımı]

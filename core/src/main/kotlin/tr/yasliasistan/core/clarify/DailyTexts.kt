@@ -400,6 +400,7 @@ object DailyTexts {
         PhonePage.BATTERY_SAVER -> "pil tasarrufu"
         PhonePage.UPDATE -> "yazılım güncelleme sayfası"
         PhonePage.LANGUAGE -> "dil ayarları"
+        PhonePage.FONT -> "yazı ayarları"
         PhonePage.KEYBOARD -> "klavye ayarları"
         PhonePage.FINGERPRINT -> "parmak izi ve güvenlik ayarları"
         PhonePage.LOCK -> "ekran kilidi ve güvenlik ayarları"

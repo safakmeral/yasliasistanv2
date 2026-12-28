@@ -21,6 +21,7 @@ internal object PageIntents {
         PhonePage.BATTERY_USE to Regex("\\b(en (cok|fazla) )?(pil|sarj|batarya)\\w* (en (cok|fazla) |cok )?(yiyen|bitiren|tuketen|harcayan|kullanan|somuren)( uygulama\\w*| program\\w*| sey\\w*)?( hangisi\\w*| hangileri| ne| neler| nedir)*|\\bhangi (uygulama|program)\\w* (en )?(cok |fazla )?(pil|sarj|batarya)\\w* (yiyor|bitiriyor|harciyor|tuketiyor|kullaniyor|gidiyor)|\\b(pil|sarj|batarya)\\w* (kullanim|tuket|harca|istatisti)\\w*|\\b(en cok )?(pil|sarj|batarya)\\w* (en cok )?(ne|hangi|kim|neler)( uygulama\\w*)? (yiyor|bitiriyor|harciyor|tuketiyor|kullaniyor)|\\b(sarjim|pilim|sarj|pil) neden (cabuk|hizli) bitiyor"),
         PhonePage.BATTERY_SAVER to Regex("\\b(pil|sarj|batarya|guc) (tasarruf|koruma)\\w*( mod\\w*)?"),
         PhonePage.UPDATE to Regex("\\b(telefon\\w* |sistem\\w* |yazilim\\w* |android )(yazilim\\w* )?(guncelle)\\w*|\\b(yazilim|sistem) guncelleme\\w*"),
+        PhonePage.FONT to Regex("\\b(yazi tipi|yazi stili|font)\\w*( ayar\\w*| sayfa\\w*)|\\byazi (ayar|sayfa)\\w*"),
         PhonePage.LANGUAGE to Regex("^(telefon\\w* )?(dili\\w* )?(turkce|ingilizce|almanca)(ye)? (yap|cevir|olsun|al)\\w*$|^dili\\w* degistir\\w*$|\\b(telefon|sistem|cihaz)\\w* dil\\w*|\\bdil ayar\\w*"),
         PhonePage.KEYBOARD to Regex("\\bklavye\\w*( (dil|ayar|tur|boyut|yazi|tema)\\w*)?"),
         PhonePage.FINGERPRINT to Regex("\\bparmak iz\\w*|\\byuz (tanima|kilid)\\w*"),
@@ -131,7 +132,7 @@ internal object PageIntents {
         ScreenDeed.NEW_TAB to Regex("^yeni (bir )?sekme( ac\\w*)?$"),
         ScreenDeed.SHUTTER to Regex("^(cek|simdi cek|cek hadi|deklansore bas|kaydi baslat|kaydi durdur|kaydi bitir)$"),
         ScreenDeed.SPEAKER to Regex("^(hoparlor\\w* (ac|ver|al|kapat)\\w*|(sesi|telefonu) (hoparlore|disari) (ver|al|cevir)\\w*)$"),
-        ScreenDeed.FLIP_CAMERA to Regex("^(on|arka) kamera\\w*( (gec|ac|cevir)\\w*)?$|^kamerayi (cevir|dondur)\\w*$"),
+        ScreenDeed.FLIP_CAMERA to Regex("^(on|arka) kamera\\w*( (gec|ac|cevir)\\w*)?$|^kamerayi (cevir|dondur)\\w*$|^kamerayi (on|arka)\\w*( kamera\\w*)? (cevir|al|gec)\\w*$"),
     )
 
     fun deed(t: List<String>): Decision? {

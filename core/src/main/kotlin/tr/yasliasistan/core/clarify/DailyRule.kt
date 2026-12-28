@@ -350,7 +350,7 @@ internal object TimeIntents {
             val parts = w.norm.split(' ')
             val range = i until i + parts.size
             i += parts.size
-            w.raw.takeIf { range.none { it in used } && parts.none { p -> isRemind(p) || isAlarm(p) || (isGlue(p) && p !in keptInLabel) } }
+            w.raw.takeIf { range.none { it in used } && parts.none { p -> isRemind(p) || isAlarm(p) || (isGlue(p) && p !in keptInLabel && !w.raw.equals("su", ignoreCase = true)) } } // "su" is water, "şu" is glue
         }
         // "Şey ... ilacımı": searching for the word is no part of it.
         val kept = words.filterNot { w -> TurkishText.tokens(w).all { it in hesitation } }.ifEmpty { words }

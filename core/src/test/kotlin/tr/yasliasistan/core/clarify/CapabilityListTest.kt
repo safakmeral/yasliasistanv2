@@ -48,6 +48,16 @@ class CapabilityListTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    /** Every few hours cannot be set on the clock: it says so, and the hour given in answer is set. */
+    @Test
+    fun everyFewHours() {
+        val ask = Command("her iki saatte bir su içmemi hatırlat").let { c -> rules.firstNotNullOf { it.apply(c) } } as tr.yasliasistan.core.decision.Decision.Ask
+        val set = code(ask.pending.answer(Command("sabah dokuzda")))
+        assertTrue(set, set.startsWith("ALARM 09:00") && "su içmemi" in set)
+        org.junit.Assert.assertNull(ask.pending.answer(Command("bana bir fıkra anlat")))
+        org.junit.Assert.assertEquals("SAY Tamam, yapmıyorum.", code(ask.pending.answer(Command("vazgeç"))))
+    }
+
     /** Two jobs in one breath: "sentence<TAB>first | then" ("-" = stays one sentence). */
     @Test
     fun twoJobs() {

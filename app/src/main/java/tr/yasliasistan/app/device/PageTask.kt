@@ -38,6 +38,7 @@ internal class PageTask(private val context: Context) {
             PhonePage.BATTERY_USE -> listOf(Intent.ACTION_POWER_USAGE_SUMMARY, Settings.ACTION_BATTERY_SAVER_SETTINGS)
             PhonePage.BATTERY_SAVER -> listOf(Settings.ACTION_BATTERY_SAVER_SETTINGS, Intent.ACTION_POWER_USAGE_SUMMARY)
             PhonePage.UPDATE -> listOf("android.settings.SYSTEM_UPDATE_SETTINGS", Settings.ACTION_DEVICE_INFO_SETTINGS)
+            PhonePage.FONT -> listOf("android.settings.TEXT_READING_SETTINGS", Settings.ACTION_DISPLAY_SETTINGS)
             PhonePage.LANGUAGE -> listOf(Settings.ACTION_LOCALE_SETTINGS)
             PhonePage.KEYBOARD -> listOf(Settings.ACTION_INPUT_METHOD_SETTINGS)
             PhonePage.FINGERPRINT, PhonePage.LOCK -> listOf(Settings.ACTION_SECURITY_SETTINGS)

@@ -17,7 +17,21 @@ internal object KeepIntents {
     private val here = setOf("buraya", "burada", "suraya", "surada")
     private val soft = setOf("ben", "bak", "lutfen", "simdi", "bugun", "az", "once", "demin", "ya", "bir", "acaba", "benim", "en", "son")
 
+    private const val COUNT = "\\d+|yar[ıi]m|bir|iki|[üu][çc]|d[öo]rt|be[şs]|alt[ıi]|yedi|sekiz|dokuz|on|on be[şs]|on iki|yirmi|otuz|k[ıi]rk|k[ıi]rk be[şs]|birka[çc]|ka[çc]"
+    private val everyHours = Regex("(\\bher )?\\b($COUNT) (saatte|dakikada) bir\\b|\\bher ($COUNT) (saatte|dakikada)\\b|\\b(her )?saat baş[ıi]\\b|\\b(her )?saat basi\\b|\\bher (saatte|dakika)( bir)?\\b", RegexOption.IGNORE_CASE)
+
+    /** "İki saatte bir su içmemi hatırlat": clocks ring at a time or on days, not every few hours; said plainly, not half done. */
+    private fun everyFewHours(command: Command, facts: PhoneFacts): Decision? {
+        val t = command.tokens
+        if (t.none { CommandWords.isVerbOf(it, "hatirlat", "kur", "uyar") } || !everyHours.containsMatchIn(t.joinToString(" "))) return null
+        val what = command.raw.trim().trimEnd('.', '!').replace(everyHours, " ").replace(Regex("\\s+"), " ").trim()
+        return Decision.Ask("Birkaç saatte bir çalan hatırlatma kuramıyorum, ama söylediğiniz saate kurarım; her saat için bir kez söylemeniz yeter. İlki kaçta olsun?", { a ->
+            if (Daily.rejected(a) && a.tokens.size <= 3) Daily.CANCELLED else if (TurkishTime.parse(a.tokens) == null) null else TimeIntents.decide(Daily.joined(Command("${a.raw.trim().trimEnd('.')} $what")), facts)
+        }, 0)
+    }
+
     fun decide(command: Command, facts: PhoneFacts): Decision? {
+        everyFewHours(command, facts)?.let { return it }
         val t = command.tokens
         if (t.size !in 2..16) return null
         val raw = command.raw.trim().trimEnd('.', '!', '?')

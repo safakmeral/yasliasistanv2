@@ -4,7 +4,7 @@ Bu liste 284 yaygın işlemi birer cümleyle gösterir. **Telefon** = kuralla, i
 
 Kuralla: 243 · Bulutla: 41
 
-Aynı işlerin günlük konuşmadaki 698 ayrı söylenişi de her testte denenir (493 tanesi telefonda, öbürleri bulutta çözülür): `core/src/test/resources/islemler/soyleyisler.txt`.
+Aynı işlerin günlük konuşmadaki 768 ayrı söylenişi de her testte denenir (539 tanesi telefonda, öbürleri bulutta çözülür): `core/src/test/resources/islemler/soyleyisler.txt`.
 
 ## Telefon: uygulama
 

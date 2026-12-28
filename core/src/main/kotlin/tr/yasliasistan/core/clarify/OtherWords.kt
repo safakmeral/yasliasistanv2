@@ -42,7 +42,7 @@ internal object OtherWords {
         Regex("^(yeni )?(kulaklik|kulakligimi|kulakligi|hoparloru|akilli saati|akilli saatimi) (bagla|esle|eslestir|baglar)\\w*$|^kulaklik baglanmiyor$") to "bluetooth ayarlarını aç",
         Regex("^(telefonun |telefonumun )?(hafizam?|hafizasi|depolama|bellek)\\w* (dolmus|doldu|dolu|yetmiyor|bitti|bitmis)$|^yer kalma(di|mis)$") to "telefonda ne kadar yer var",
         Regex("^(yazi|yazilar|yazilari|yazi boyutunu) (normal|normale|normal boyuta|eski boyuta)( (yap|olsun|dondur|getir|cevir))\\w*$") to "yazıları eski haline getir",
-        Regex("^(telefonun )?yazi (tipi|stili|font)\\w* (degistir|ayarla)\\w*$") to "ekran ayarlarını aç",
+        Regex("^(telefonun )?yazi (tipi|stili|font)\\w* (degistir|ayarla)\\w*$") to "yazı tipi ayarlarını aç",
         Regex("^(telefonun )?saat(i|ini) (degistir|duzelt|ayarla)\\w*$|^(telefonun )?saat(i)? (yanlis|geri kalmis|ileri gitmis)$") to "saat ayarlarını aç",
         Regex("^(telefon|sistem)\\w* dil\\w* \\w+ (yap|cevir)\\w*$") to "telefonun dilini değiştir",
         Regex("^dil(i|ini) (degistir|ayarla)\\w*$") to "telefonun dilini değiştir",
@@ -50,10 +50,14 @@ internal object OtherWords {
         Regex("^(bugun |bu aksam |yarin )?(mac var mi|kimin maci var|hangi mac(lar)? var)( (bugun|bu aksam))?$") to "bugün maç saat kaçta",
         Regex("^ekran kilidi(ni)? (kaldir|istemiyorum|iptal et|kapat)\\w*$") to "ekran kilidi ayarlarını aç",
         Regex("^(ceviri|tercume) (yap|yapmak istiyorum|yapar)$") to "google çeviri aç",
+        Regex("^beni eve (gotur|ulastir|birak)\\w*$") to "eve götür",
+        Regex("^(en )?son kiminle (konustum|gorustum)$|^(en )?son kimi aradim$") to "son aramaları göster",
+        Regex("^ilac(larimin)? saatler(im|imi|ini) (goster|soyle|ne|neler|ne zaman)$") to "alarmlarımı göster",
+        Regex("^(bu )?ekran\\w* (resm|resim|goruntu|foto)\\w* (al|cek)\\w* (ve |da )?goster\\w*$") to "ekran görüntüsü al",
         // Around the house and the day.
         Regex("^yarin (semsiye|mont|kaban|hirka|ceket)\\w* (alayim mi|almali miyim|lazim mi|gerekir mi|alsam mi|giyeyim mi|giysem mi)$") to "yarın hava nasıl olacak",
         Regex("^(yanima )?(semsiye|mont|kaban|hirka)\\w* (alayim mi|almali miyim|lazim mi|gerekir mi|alsam mi|giyeyim mi)( bugun)?$|^(bugun )(semsiye|mont|kaban)\\w* (alayim mi|lazim mi|gerekir mi)$") to "bugün hava nasıl olacak",
-        Regex("^(bugunku |son |gunun )?haber(ler|leri) (oku|okur|soyle|anlat|ozetle|ne)$|^gundemde ne(ler)? var$") to "bugün gündemde neler var",
+        Regex("^(bana )?(bugunku |son |gunun |sabah |aksam )?haber(ler|leri|lerini) (oku|okur|soyle|anlat|ozetle|ne)$|^gundemde ne(ler)? var$") to "bugün gündemde neler var",
         Regex("^(\\w+ )?taksi(ci)?(nin)? (duragi\\w* )?(numara|telefon)\\w* (bul|ver|soyle|goster|ne|lazim)$") to "taksi çağır",
         Regex("^(beni )?(en yakin )?hastaneye (gotur|gitmem lazim|gitmek istiyorum)( beni)?$") to "en yakın hastaneye yol tarifi",
     )
@@ -64,6 +68,9 @@ internal object OtherWords {
     private val channel = Regex("^(trt ?(?:1|bir|haber|spor|çocuk|belgesel|müzik|türk)|atv|kanal d|kanal 7|show tv|star tv|tv ?8|now tv|fox tv|ntv|habertürk|cnn türk|halk tv|sözcü tv|tgrt haber|a haber|beyaz tv|teve 2)(?:'?[yn]?[iıuü])? (?:kanalını )?(?:aç|izle|izlet|göster|koy|açar mısın|izlemek istiyorum)$", RegexOption.IGNORE_CASE)
     private val forChild = Regex("^(?:bebe|torun|çocu|yavru|kız|oğl)\\S* (?:için )?(?:bir )?(ninni|çizgi film|masal|çocuk şarkısı) (?:aç|çal|izlet|koy|dinlet|açar mısın)$", RegexOption.IGNORE_CASE)
     private val patterns = Regex("^(\\S+(?: \\S+){0,3} (?:model|örne|desen)(?:leri|kleri|i|ği)?)(?: (?:göster|bul|bak|ara|gösterir misin))?$", RegexOption.IGNORE_CASE)
+    private val talkTo = Regex("^(?:ben )?(\\S+(?: \\S+){0,2}?)(?:['’]?(?:yla|yle|la|le)| ile) (?:telefonda |biraz |hemen )?(?:konuşmak|görüşmek) istiyorum$", RegexOption.IGNORE_CASE)
+    private val nobody = setOf("senin", "sizin", "seninle", "onun", "biri", "biriy", "kimse", "kimsey", "bun", "insan", "yapay zeka", "herkes", "kendim")
+    private val travel = Regex("^((?:\\S+ ){1,5}(?:bilet|otel|tatil|pansiyon|uçuş)\\S*) (?:bul|bak|ara|göster|bakar mısın|bulur musun)$", RegexOption.IGNORE_CASE)
     private val radio = Regex("^((?:\\S+ ){1,3}(?:radyo|fm))(?:su|sunu|yu|'yu|'yi)? (?:aç|çal|dinle|dinlet|açar mısın|dinlemek istiyorum)$", RegexOption.IGNORE_CASE)
 
     private val NAMES = mapOf("benzinci" to "benzin istasyonu", "petrol" to "benzin istasyonu", "firin" to "fırın", "atm" to "ATM")
@@ -80,6 +87,8 @@ internal object OtherWords {
         forChild.matchEntire(raw)?.let { return Command("youtube'dan ${it.groupValues[1]} aç") }
         patterns.matchEntire(raw)?.takeIf { command.tokens.none { t -> t.startsWith("telefon") } }?.let { return Command("${it.groupValues[1]} resimlerini göster") }
         surah.matchEntire(raw)?.let { return Command("${it.groupValues[1]} dinlemek istiyorum") }
+        talkTo.matchEntire(raw)?.takeIf { tr.yasliasistan.core.text.TurkishText.normalize(it.groupValues[1]).let { n -> n !in nobody && !n.startsWith("bir ") } }?.let { return Command("${it.groupValues[1]}'i ara") }
+        travel.matchEntire(raw)?.takeIf { command.tokens.none { t -> t.startsWith("yakin") || t == "youtube" || t.startsWith("harita") || t.endsWith("imi") || t.endsWith("imin") } }?.let { return Command("google'da ${it.groupValues[1]} ara") }
         radio.matchEntire(raw)?.let { return Command("youtube'dan ${it.groupValues[1]} canlı yayın çal") }
         return null
     }

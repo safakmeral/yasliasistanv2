@@ -310,7 +310,7 @@ internal object ReachIntents {
     private fun route(command: Command, words: List<SpokenWords.Word>): Decision? {
         val m = routeTail.find(command.normalized) ?: return null
         val tail = m.value.split(' ').toSet()
-        val used = tail + setOf("giden", "nasil", "haritada", "haritadan", "otobusle", "metroyla", "arabayla", "araba ile", "otobus", "ile", "taksiyle", "tramvayla", "trenle", "yuruyerek", "yaya", "vapurla", "minibusle", "ver", "goster", "al", "ac", "istiyorum", "oraya")
+        val used = tail + setOf("giden", "nasil", "haritada", "haritadan", "otobusle", "metroyla", "arabayla", "araba ile", "otobus", "ile", "taksiyle", "tramvayla", "trenle", "yuruyerek", "yaya", "vapurla", "minibusle", "buradan", "burdan", "bulundugum", "yerden", "ver", "goster", "al", "ac", "istiyorum", "oraya")
         val left = words.filterNot { w -> w.norm.split(' ').all { it in used || Daily.isPolite(it) || isMap(it) } }
         if (left.isEmpty()) return ask(SearchPlace.ROUTE)
         if (left.size > 6) return null
