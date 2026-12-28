@@ -143,7 +143,7 @@ class TeachRecipes(private val apps: HelperApps) {
         is DailyAction.Play -> topic(TeachTopic.YOUTUBE_SEARCH)
         is DailyAction.StoreJob -> Lesson.Tell("Play Store'u açın, üstteki arama kutusuna uygulamanın adını yazın. Çıkan uygulamanın yanındaki Yükle düğmesine dokunun.")
         is DailyAction.RemoveApp -> Lesson.Tell("Uygulamanın simgesine parmağınızı basılı tutun, çıkan listede Kaldır yazısına dokunun.")
-        is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.GoHome, is DailyAction.WithPerson -> Lesson.Unknown
+        is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.GoHome, is DailyAction.SetHome, is DailyAction.WithPerson -> Lesson.Unknown
         is DailyAction.OpenSite, is DailyAction.LookUp -> topic(TeachTopic.WEB_SEARCH)
         is DailyAction.ReadScreen -> Lesson.Tell("Bana “ekranı oku” demeniz yeterli.")
         is DailyAction.Note -> Lesson.Tell("Bana “not al” deyip aklınızdakini söyleyin. “Notlarımı oku” derseniz okurum.")

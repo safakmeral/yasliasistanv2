@@ -103,6 +103,30 @@ internal class PipedListening(
         private var replays = 0
         private var lastVoicePost = 0L
         private var carried: CallTail.Live? = null
+        private var early: ShortArray? = null
+
+        /** What is said between this turn and the next: the microphone stays open a moment longer and hands it over. */
+        private val between = CallTail(BETWEEN_SECONDS)
+
+        @Volatile
+        private var after = false
+        private var goesOn: CallTail.Live? = null
+
+        private fun letGo() {
+            if (after) return
+            after = true
+            val live = CallTail.Live(between, 0) { recorder.requestStop() }
+            goesOn = live
+            CallTail.offerLive(live, SystemClock.elapsedRealtime())
+            handler.postDelayed({ if (!live.claimed) CallTail.withdraw(live) }, BETWEEN_MS)
+            handler.postDelayed({ recorder.requestStop() }, BETWEEN_MS + OPENING_MS)
+        }
+
+        private fun giveUp() {
+            goesOn?.let(CallTail::withdraw)
+            goesOn = null
+            recorder.requestStop()
+        }
 
         @Volatile
         private var voiceFrames = 0
@@ -114,12 +138,12 @@ internal class PipedListening(
             control = object : PipedTurn.Control {
                 override fun endOfSound() {
                     SafeLog.event(TAG, "sound ended after ${elapsed()} ms")
-                    recorder.requestStop()
+                    letGo()
                     feed.end()
                 }
 
                 override fun close() {
-                    recorder.requestStop()
+                    letGo()
                     attempt?.close()
                     attempt = null
                     feed.end()
@@ -141,6 +165,7 @@ internal class PipedListening(
                 private fun deliver(outcome: SpeechOutcome) {
                     if (session === this@Session) session = null
                     ears.close()
+                    if (outcome !is SpeechOutcome.Heard) giveUp()
                     SafeLog.event(TAG, "turn over: ${outcome.kind()} after ${elapsed()} ms")
                     if (outcome is SpeechOutcome.Heard) SafeLog.content(TAG) { "heard: ${outcome.text}" }
                     listener.onOutcome(outcome)
@@ -159,6 +184,7 @@ internal class PipedListening(
             // Over already, only the other recognizers were still being asked.
             session = null
             ears.close()
+            giveUp()
             listener.onOutcome(SpeechOutcome.Cancelled)
         }
 
@@ -174,7 +200,9 @@ internal class PipedListening(
                 SafeLog.event(TAG, "goes on after the call with ${it.size / (MicRecorder.RATE / 1000)} ms")
                 it.fill(0)
             }
-            if (!config.duringSpeech) carried = CallTail.takeLive(SystemClock.elapsedRealtime())
+            carried = CallTail.takeLive(SystemClock.elapsedRealtime())
+            // Two kinds of microphone at once: the A15 opens the second one only after a second. So the first one ends now.
+            if (config.duringSpeech) early = carried?.take().also { carried = null }
             recorder.start()
             // Device finding: a recognizer opened right after the last one was closed can get stuck.
             val rest = lastClosedAt + REST_MS - SystemClock.elapsedRealtime()
@@ -192,20 +220,22 @@ internal class PipedListening(
         // --- recorder thread ---
 
         override fun onStarted() {
-            carried?.take()?.let { before ->
+            (early ?: carried?.take())?.let { before ->
                 carried = null
+                early = null
                 val piece = ShortArray(MicRecorder.FRAME)
                 for (start in 0..before.size - piece.size step piece.size) {
                     before.copyInto(piece, 0, start, start + piece.size)
                     onFrame(piece, piece.size)
                 }
-                SafeLog.event(TAG, "the wake microphone handed over ${before.size / (MicRecorder.RATE / 1000)} ms")
+                SafeLog.event(TAG, "the microphone before handed over ${before.size / (MicRecorder.RATE / 1000)} ms")
                 before.fill(0)
             }
             handler.post { turn.onOpen() }
         }
 
         override fun onFrame(frame: ShortArray, length: Int) {
+            if (after) return between.append(frame, length)
             val voice = vad.process(frame, length)
             // While we talk ourselves it would raise what is left of our own voice.
             if (ordinary) farVoice.raise(frame, length)
@@ -226,6 +256,7 @@ internal class PipedListening(
         }
 
         override fun onClosed(error: MicRecorder.MicError?) {
+            between.wipe()
             if (error == null) return
             SafeLog.event(TAG, "microphone error: $error", SafeLog.Level.WARN)
             handler.post {
@@ -424,6 +455,11 @@ internal class PipedListening(
 
     private companion object {
         const val TAG = "PipedSpeech"
+
+        /** So long the microphone waits for the next turn; no turn follows a sentence that ends the talk. */
+        const val BETWEEN_MS = 1_200L
+        const val OPENING_MS = 1_500L
+        const val BETWEEN_SECONDS = 3
 
         /** Quiet time between two recognizers. */
         const val REST_MS = 250L

@@ -222,7 +222,7 @@ gereksiz dosyaları sil	PAGE STORAGE
 uygulama sil	-
 instagram'ı sil	REMOVE Instagram
 play store'u aç	OPEN Play Store
-harita aç	-
+harita aç	OPEN Haritalar
 google'ı aç	OPEN Google
 chrome'u aç	OPEN Chrome
 ayarları aç	OPEN Ayarlar
@@ -631,3 +631,9 @@ ATV aç	PLAY ATV canlı yayın
 show tv izle	PLAY show tv canlı yayın
 now tv'yi izlemek istiyorum	PLAY now tv canlı yayın
 yarın hırka alayım mı	LOOK_UP yarın hava nasıl olacak
+ekranı parlat	BRIGHTNESS true null
+ekranı biraz aydınlat	BRIGHTNESS true null
+ekran çok karanlık	BRIGHTNESS true null
+haritayı aç	OPEN Haritalar
+ev adresimi sil	HOME_IS -
+ev adresimi kaydet	ASK Ev adresiniz nedir? Mahalle, sokak ve ilçeyi söyleyin. Yalnız bu telefonda saklarım.

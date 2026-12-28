@@ -48,7 +48,7 @@ internal object OwnWords : NoteBook.Store {
     private fun file() = app?.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun home(): String? = file()?.getString(HOME, null)
-    fun rememberHome(address: String) { file()?.edit()?.putString(HOME, address)?.apply() }
+    fun rememberHome(address: String?) { file()?.edit()?.putString(HOME, address)?.apply() }
 
     override fun read(list: String): List<String> = file()?.getString("list_$list", null)?.split(BETWEEN)?.filter { it.isNotBlank() }.orEmpty()
     override fun write(list: String, items: List<String>) { file()?.edit()?.putString("list_$list", items.joinToString(BETWEEN))?.apply() }

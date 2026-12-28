@@ -40,6 +40,17 @@ class ReportedSentencesTest {
         assertNull(rule.apply(Command("ayşe saat kaçta gelecek")))
     }
 
+    /** A question said instead of the address must not be written down as one. */
+    @Test
+    fun onlyAnAddressIsTakenForTheHome() {
+        val ask = rule.apply(Command("eve nasıl giderim")) as Decision.Ask
+        for (s in listOf("wifi açık mı bir de atatürk kaç yılında doğdu", "saat kaç", "feneri aç", "hava nasıl")) assertNull(s, ask.pending.answer(Command(s)))
+        assertEquals(DailyAction.GoHome("Yukarı Zaferiye Mahallesi Lale Sokak 5 Keşan", remember = true), (ask.pending.answer(Command("Yukarı Zaferiye Mahallesi Lale Sokak 5 Keşan")) as Decision.Act).action)
+        assertEquals(DailyAction.SetHome(null), act("ev adresimi unut"))
+        assertTrue(rule.apply(Command("ev adresimi değiştir")) is Decision.Ask)
+        assertTrue(said("ev adresim ne")!!.startsWith("Ev adresinizi bilmiyorum"))
+    }
+
     @Test
     fun sumsWithTheCalendar() {
         assertEquals("2003, 23 yıl önceydi.", said("2003 kaç sene önceydi"))

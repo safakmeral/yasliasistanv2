@@ -15,7 +15,9 @@ import tr.yasliasistan.core.decision.Rule
  */
 class OpenAppRule(private val apps: InstalledAppsSource) : Rule {
 
-    override fun apply(command: Command): Decision? {
+    override fun apply(command: Command): Decision? = open(command) ?: tr.yasliasistan.core.clarify.OtherWords.plain(command)?.let(::open)
+
+    private fun open(command: Command): Decision? {
         val verbs = command.tokens.filter(::isOpenVerb)
         if (verbs.isEmpty()) return null
         val key = AppNameMatcher.nameKey(command.tokens.filterNot(::isOpenVerb))

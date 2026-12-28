@@ -60,6 +60,12 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     /** Said during the running job, to be done right after it. */
     private var next: String? = null
 
+    /** The next command came in the same sentence as this one, so this one's result is told at the end. */
+    private var sameBreath = false
+
+    /** Results of the first jobs of a sentence, waiting for the last one's. */
+    private var toTell: String? = null
+
     /** The command came while waiting for more, not from a call: silence is a fitting answer to words not meant for us. */
     private var fromFollowUp = false
 
@@ -270,6 +276,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         }
         confirming = null
         next = null
+        sameBreath = false
         val id = nextId()
         out += DialogEffect.Decide(id, text, partialOnly)
         state = DialogState.Processing(id)
@@ -284,6 +291,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             event is DialogEvent.Understood && event.requestId == s.requestId -> {
                 cancelTimer(out)
                 confirming = null
+                more(event.more)
                 afterYes = event.announcement?.takeIf { timings.announceAfterMs > 0 }?.let(Utterance::Text)
                 readBack(out, s.requestId, Utterance.Text(event.readback), unclearAnswers = 0, lowRisk = event.lowRisk)
             }
@@ -310,12 +318,14 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             }
             event is DialogEvent.Proceeding && event.requestId == s.requestId -> {
                 cancelTimer(out)
+                more(event.more)
                 val line = Utterance.Text(event.announcement)
                 if (timings.announceAfterMs <= 0) speakInfo(out, line) else announcement = line
                 startWork(out, s.requestId)
             }
             // Still thinking: the user corrected themselves; the new words count.
             event is DialogEvent.NewCommand -> {
+                toTell = null
                 cancelTimer(out)
                 out += DialogEffect.CancelSpeech
                 out += DialogEffect.CancelWork(s.requestId)
@@ -327,7 +337,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
                 val reply = Utterance.Text(event.text)
                 if (event.expectsAnswer) {
                     lastQuestionRequest = s.requestId
-                    state = DialogState.Replying(s.requestId, speakQuestion(out, reply))
+                    state = DialogState.Replying(s.requestId, speakQuestion(out, reply, first = told()))
                 } else {
                     finish(out, reply, followUp = event.followUp)
                 }
@@ -435,10 +445,20 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
                 val text = next.orEmpty()
                 cancelTimer(out)
                 out += DialogEffect.CancelSpeech
+                tell((event as DialogEvent.ExecutionSucceeded).doneText.takeIf { sameBreath })
+                onCommand(text, out)
+            }
+            // The first of two jobs did not work out: the other one was asked for all the same.
+            event is DialogEvent.ExecutionFailed && event.requestId == s.requestId && sameBreath && event.reasonText != null && next != null -> {
+                val text = next.orEmpty()
+                cancelTimer(out)
+                out += DialogEffect.CancelSpeech
+                tell(event.reasonText)
                 onCommand(text, out)
             }
             event is DialogEvent.NextCommand -> {
                 next = event.text
+                sameBreath = false
                 listenForCommands(out)
             }
             event is DialogEvent.ExecutionSucceeded && event.requestId == s.requestId ->
@@ -446,6 +466,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             event is DialogEvent.ExecutionFailed && event.requestId == s.requestId ->
                 finish(out, event.reasonText?.let(Utterance::Text) ?: Utterance.Template(Phrase.FAILED), followUp = true)
             event is DialogEvent.NewCommand -> {
+                toTell = null
                 cancelTimer(out)
                 out += DialogEffect.CancelSpeech
                 out += DialogEffect.CancelWork(s.requestId)
@@ -511,14 +532,14 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         lowRisk: Boolean,
     ) {
         lastQuestionRequest = requestId
-        state = DialogState.ReadingBack(requestId, speakQuestion(out, utterance), unclearAnswers, lowRisk)
+        state = DialogState.ReadingBack(requestId, speakQuestion(out, utterance, first = told()), unclearAnswers, lowRisk)
     }
 
     /** A question the user may answer before it ends: listen during it (G-16), unless typing. */
-    private fun speakQuestion(out: MutableList<DialogEffect>, utterance: Utterance): Int {
+    private fun speakQuestion(out: MutableList<DialogEffect>, utterance: Utterance, first: String? = null): Int {
         // "Evet mi, hayır mı?" is not worth repeating: "tekrar söyle" reads the real question again.
         if (utterance != Utterance.Template(Phrase.CONFIRM_AGAIN)) lastQuestion = utterance
-        val id = speak(out, utterance)
+        val id = speak(out, if (first != null && utterance is Utterance.Text) Utterance.Text("$first ${utterance.text}") else utterance)
         if (!typing) out += DialogEffect.ListenWhileSpeaking(id)
         return id
     }
@@ -652,7 +673,23 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         confirming = null
         afterYes = null
         next = null
+        sameBreath = false
+        toTell = null
         fromFollowUp = false
+    }
+
+    private fun more(m: DialogEvent.More) {
+        tell(m.answered)
+        if (m.then == null) return
+        next = m.then
+        sameBreath = true
+    }
+
+    /** What the first jobs gave is said before the question of the next one, once. */
+    private fun told(): String? = toTell.also { toTell = null }
+
+    private fun tell(text: String?) {
+        if (text != null) toTell = listOfNotNull(toTell, text).joinToString(" ")
     }
 
     /** Barge-in (FG-14): only a question being spoken is cut; the answer arrives as Heard. */
@@ -663,12 +700,14 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
     /** Ends the session and speaks the closing sentence (FG-16). */
     private fun finish(out: MutableList<DialogEffect>, utterance: Utterance, followUp: Boolean = false) {
         typing = false
-        lastClosing = utterance
+        val before = toTell
+        val closing = if (before != null && utterance is Utterance.Text && !utterance.text.startsWith(before)) Utterance.Text("$before ${utterance.text}") else utterance
+        lastClosing = closing
         forgetSession()
         cancelTimer(out)
         out += DialogEffect.SessionEnded
         val goesOn = followUp && spoken && timings.followUpMs > 0
-        state = DialogState.Done(speak(out, utterance), followUp = goesOn)
+        state = DialogState.Done(speak(out, closing), followUp = goesOn)
         if (goesOn) listenForCommands(out)
     }
 

@@ -137,7 +137,7 @@ class RiskClassifier : RiskAssessor {
         // What is deleted may be gone for good; everything else here is pressed once more to undo it.
         is DailyAction.Press -> if (action.deed == ScreenDeed.DELETE) high(RiskReason.BASELINE) else low()
         // A running call ends, and the menu that switches the phone off: the first is asked for only during a call.
-        is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.OpenSite, is DailyAction.ReadScreen, is DailyAction.LookUp, is DailyAction.GoHome -> low()
+        is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.OpenSite, is DailyAction.ReadScreen, is DailyAction.LookUp, is DailyAction.GoHome, is DailyAction.SetHome -> low()
         // Notes cannot be brought back once they are gone.
         is DailyAction.Note -> if (action.deed == DailyAction.Note.Deed.CLEAR) high(RiskReason.BASELINE) else low()
         is DailyAction.WithPerson -> when (action.deed) {

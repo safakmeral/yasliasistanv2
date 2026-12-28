@@ -162,7 +162,29 @@ internal object MoreIntents {
 
     private val home = Regex("^(eve|evime|evimize)( (nasil|en kisa|hangi yoldan))?( (gid\\w*|don\\w*|git|gitmek|yol\\w*|donecegim|gotur\\w*))( (tarif\\w*|goster\\w*|ver\\w*|ac|istiyorum|bana|cikar))*$|^ev(im)?(in|e)? yol\\w* (tarif\\w*|goster\\w*|bul)( \\w+)?$")
 
+    private val forgetHome = Regex("^(benim )?(kayitli )?ev(im|imin|in)? adres\\w* (unut|sil|kaldir|temizle)\\w*$")
+    private val newHome = Regex("^(benim )?(kayitli )?ev(im|imin|in)? adres\\w* (degistir|guncelle|duzelt|yanlis|degisti|kaydet|yeniden kaydet|ekle)\\w*$|^(evim|evimiz)? ?tasindi\\w*$|^evimin adresi degisti$")
+    private val tellHome = Regex("^(benim )?ev(im|imin|in)? adres\\w* (ne|nedir|neydi|neresi|soyle|kayitli mi|var mi)$|^evim nerede$")
+
+    private fun homeAddress(text: String, facts: PhoneFacts): Decision? = when {
+        forgetHome.matches(text) -> Daily.act(DailyAction.SetHome(null), "Ev adresinizi siliyorum.", "Ev adresinizi sileyim mi?")
+        newHome.matches(text) -> Decision.Ask(DailyTexts.askNewHome(), { a -> addressIn(a)?.let { Daily.act(DailyAction.SetHome(it), "Adresinizi yazıyorum.", "Adresiniz yazılsın mı?") } ?: if (Daily.rejected(a)) Daily.CANCELLED else null }, 0)
+        tellHome.matches(text) -> facts.home()?.let { Decision.Say("Bildiğim ev adresiniz: $it.") } ?: Decision.Say("Ev adresinizi bilmiyorum. \"Ev adresimi kaydet\" derseniz yazarım.")
+        else -> null
+    }
+
+    /** An address, not a question or an order that was said instead of one. */
+    private fun addressIn(a: Command): String? {
+        val at = a.raw.trim().trimEnd('.', '!', '?')
+        val other = at.length < 4 || a.tokens.size > MAX_ADDRESS_WORDS || Daily.rejected(a) || a.tokens.any { NO_ADDRESS.matches(it) || CommandWords.isVerbOf(it, "ac", "ara", "goster", "kapat", "soyle", "bul", "kur", "cal", "yap", "anlat", "oku") }
+        return at.take(MAX_QUESTION).takeUnless { other }
+    }
+
+    private val NO_ADDRESS = Regex("^(kac\\w*|ne|nedir|neden|niye|nasil\\w*|nerede|nereye|kim|kimdir|hangi\\w*|mi|mu|midir|liva)$")
+    private const val MAX_ADDRESS_WORDS = 16
+
     private fun goHome(text: String, facts: PhoneFacts): Decision? {
+        homeAddress(text, facts)?.let { return it }
         if (!home.matches(text)) return null
         val at = facts.home() ?: return Decision.Ask(DailyTexts.askHome(), ::homeAnswer, 0)
         return Daily.act(DailyAction.GoHome(at), "Eve giden yolu açıyorum.", "Eve giden yol açılsın mı?")
@@ -170,9 +192,8 @@ internal object MoreIntents {
 
     private fun homeAnswer(a: Command): Decision? {
         if (Daily.rejected(a)) return Daily.CANCELLED
-        val at = a.raw.trim().trimEnd('.', '!', '?')
-        return if (at.length < 4 || a.tokens.any { CommandWords.isVerbOf(it, "ac", "ara", "goster", "kapat") }) null
-        else Daily.act(DailyAction.GoHome(at.take(MAX_QUESTION), remember = true), "Eve giden yolu açıyorum.", "Eve giden yol açılsın mı?")
+        val at = addressIn(a)
+        return if (at == null) null else Daily.act(DailyAction.GoHome(at, remember = true), "Eve giden yolu açıyorum.", "Eve giden yol açılsın mı?")
     }
 
     // --- The time elsewhere ----------------------------------------------------------------------

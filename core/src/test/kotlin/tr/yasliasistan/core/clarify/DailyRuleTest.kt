@@ -59,6 +59,7 @@ internal fun action(a: Action): String = when (a) {
     is DailyAction.OpenSite -> "SITE ${a.url}"
     is DailyAction.LookUp -> "LOOK_UP ${a.question}"
     is DailyAction.GoHome -> "HOME_WAY"
+    is DailyAction.SetHome -> "HOME_IS ${a.address ?: "-"}"
     is DailyAction.Note -> "NOTE ${a.deed}${if (a.shopping) " SHOPPING" else ""} ${a.items.joinToString("|")}".trim()
     is DailyAction.WithPerson -> "PERSON ${a.deed} ${a.contact.id}" + (a.other?.let { " <- ${it.id}" } ?: "")
     is DailyAction.StoreJob -> "STORE ${a.deed} ${a.name}"

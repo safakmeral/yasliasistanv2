@@ -145,6 +145,10 @@ internal class DailyDeviceActions(private val context: Context) {
             if (action.remember) OwnWords.with(context).rememberHome(action.address)
             search(DailyAction.Search(SearchPlace.ROUTE, action.address))
         }
+        is DailyAction.SetHome -> {
+            OwnWords.with(context).rememberHome(action.address)
+            DeviceResult.Done(if (action.address == null) "Ev adresinizi sildim." else "Ev adresinizi yazdım. \"Eve nasıl giderim\" deyince yolu gösteririm.")
+        }
         is DailyAction.Note -> DeviceResult.Done(tr.yasliasistan.core.context.NoteBook(OwnWords.with(context)).run(action))
         DailyAction.ShowCalls -> start(
             "Aramalarınız ekranda.",

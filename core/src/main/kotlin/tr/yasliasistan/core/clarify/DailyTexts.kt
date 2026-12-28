@@ -347,6 +347,7 @@ object DailyTexts {
 
     fun readingScreen() = "Ekranda yazanları okuyorum."
     fun lookingUp() = "Hemen bakıyorum."
+    fun askNewHome() = "Ev adresiniz nedir? Mahalle, sokak ve ilçeyi söyleyin. Yalnız bu telefonda saklarım."
     fun askHome() = "Ev adresinizi bilmiyorum. Mahalle, sokak ve ilçeyi söyler misiniz? Yalnız bu telefonda saklarım."
     fun noting(n: DailyAction.Note) = when (n.deed) {
         DailyAction.Note.Deed.ADD -> if (n.shopping) "Listeye yazıyorum." else "Not ediyorum."

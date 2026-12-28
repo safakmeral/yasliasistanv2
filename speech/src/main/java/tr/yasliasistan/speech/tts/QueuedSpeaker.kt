@@ -31,6 +31,7 @@ class QueuedSpeaker(private val backend: TtsBackend, private val delay: Delay) :
     private val callbacks = object : TtsBackend.Callbacks {
         override fun onStatus(status: VoiceStatus) = onBackendStatus(status)
         override fun onStart(key: String) {
+            tr.yasliasistan.speech.whisper.CallTail.ourVoiceStarted()
             idOf(key)?.takeIf { it in inFlight }?.let {
                 SafeLog.event(TAG, "started #$it")
                 listener?.onSpeechStarted(it)

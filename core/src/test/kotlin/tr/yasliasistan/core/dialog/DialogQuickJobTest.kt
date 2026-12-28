@@ -59,6 +59,19 @@ class DialogQuickJobTest {
     }
 
     @Test
+    fun twoJobsOfOneSentenceAreToldTogether() {
+        send(BubbleTapped)
+        val first = (send(Heard("feneri aç ve pil kaç")).first { it is DialogEffect.Decide } as DialogEffect.Decide).requestId
+        send(DialogEvent.Proceeding(first, "Feneri açıyorum.", DialogEvent.More(then = "pil kaç")))
+        val out = send(ExecutionSucceeded(first, "Fener yanıyor.", followUp = true))
+        val second = out.first { it is DialogEffect.Decide } as DialogEffect.Decide
+        assertEquals("pil kaç", second.transcript)
+        assertFalse(out.any { it is Speak })
+        send(DialogEvent.Replied(second.requestId, "Pil yüzde altmış.", expectsAnswer = false))
+        assertEquals(listOf("Fener yanıyor. Pil yüzde altmış."), said())
+    }
+
+    @Test
     fun theStopButtonClosesTheMicrophoneToo() {
         send(ExecutionSucceeded(work(), "Fener yanıyor.", followUp = true))
         assertTrue(send(StopPressed).contains(StopListening))

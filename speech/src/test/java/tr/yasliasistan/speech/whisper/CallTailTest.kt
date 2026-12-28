@@ -35,4 +35,30 @@ class CallTailTest {
         CallTail.offer(shortArrayOf(1, 2), 1_000)
         assertNull(CallTail.take(9_000))
     }
+
+    @Test
+    fun ourOwnVoiceIsNotHandedOver() {
+        val t = CallTail(1)
+        var closed = 0
+        t.append(frame(0), 480)
+        val live = CallTail.Live(t, 0) { closed++ }
+        CallTail.offerLive(live, 1_000)
+        CallTail.ourVoiceStarted()
+        t.append(frame(480), 480)
+        CallTail.ourVoiceStarted()
+        val got = CallTail.takeLive(1_100)
+        assertArrayEquals(frame(0), got!!.take())
+        assertEquals(1, closed)
+        assertNull(CallTail.takeLive(1_100))
+    }
+
+    @Test
+    fun aGivenUpTurnHandsNothingOver() {
+        var closed = 0
+        val live = CallTail.Live(CallTail(1), 0) { closed++ }
+        CallTail.offerLive(live, 1_000)
+        CallTail.withdraw(live)
+        assertNull(CallTail.takeLive(1_100))
+        assertEquals(1, closed)
+    }
 }

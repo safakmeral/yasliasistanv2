@@ -74,6 +74,9 @@ class DecisionCoordinator(
     private var pendingChoice: List<Action>? = null
     private var pendingQuestion: PendingQuestion? = null
     private var questions = 0
+
+    /** The second job of a sentence whose first one still needs an answer from the user. */
+    private var afterAnswer: String? = null
     private var decidedId: Int? = null
     private var decidedAction: Action? = null
 
@@ -98,6 +101,44 @@ class DecisionCoordinator(
      */
     @Synchronized
     fun decideTraced(requestId: Int, transcript: String, partialOnly: Boolean = false, alternatives: List<String> = emptyList()): Traced {
+        val later = afterAnswer
+        afterAnswer = null
+        if (later != null && (pendingQuestion != null || pendingChoice != null)) {
+            val answered = decideOne(requestId, transcript, partialOnly, alternatives)
+            return when (val e = answered.event) {
+                is DialogEvent.Proceeding -> answered.copy(event = e.copy(more = DialogEvent.More(then = later)))
+                is DialogEvent.Understood -> answered.copy(event = e.copy(more = DialogEvent.More(then = later)))
+                is DialogEvent.Replied -> answered.also { if (e.expectsAnswer) afterAnswer = later }
+                else -> answered
+            }
+        }
+        val parts = if (partialOnly || pendingQuestion != null || pendingChoice != null) null else partsOf(transcript)
+        if (parts == null) return decideOne(requestId, transcript, partialOnly, alternatives)
+        SafeLog.event(TAG, if (parts.then == null) "one job in two halves" else "two jobs in one sentence")
+        val first = decideOne(requestId, parts.first, partialOnly = false, alternatives = emptyList())
+        val then = parts.then ?: return first
+        return when (val e = first.event) {
+            is DialogEvent.Proceeding -> first.copy(event = e.copy(more = DialogEvent.More(then = then)))
+            is DialogEvent.Understood -> first.copy(event = e.copy(more = DialogEvent.More(then = then)))
+            is DialogEvent.Replied -> if (e.expectsAnswer) first.also { afterAnswer = then } else decideTraced(requestId, then).let { it.copy(event = after(e.text, it.event)) }
+            else -> first
+        }
+    }
+
+    private fun partsOf(said: String) = tr.yasliasistan.core.clarify.TwoJobs.of(said) { byRules(Command(it))?.first?.decision }
+
+    /** The first half was only a question: its answer is told together with what the second half gives. */
+    private fun after(answer: String, event: DialogEvent): DialogEvent {
+        fun joined(m: DialogEvent.More) = m.copy(answered = listOfNotNull(answer, m.answered).joinToString(" "))
+        return when (event) {
+            is DialogEvent.Proceeding -> event.copy(more = joined(event.more))
+            is DialogEvent.Understood -> event.copy(more = joined(event.more))
+            is DialogEvent.Replied -> event.copy(text = answer + " " + event.text)
+            else -> event
+        }
+    }
+
+    private fun decideOne(requestId: Int, transcript: String, partialOnly: Boolean, alternatives: List<String>): Traced {
         val command = Command(transcript)
         val others = alternatives.filter { it.isNotBlank() && it != transcript }.map(::Command)
         toLearn = null
@@ -281,7 +322,7 @@ class DecisionCoordinator(
         return when (val d = byRules(Command(text))?.first?.decision) {
             is Decision.Say -> true
             is Decision.Act -> d.certain && d.action !is DailyAction.Teach && d.action !is DailyAction.Note && risk.assess(d.action) == Risk.LOW
-            else -> false
+            else -> partsOf(text)?.then?.let(::isWholeAndHarmless) == true
         }
     }
 

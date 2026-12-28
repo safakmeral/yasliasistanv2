@@ -282,6 +282,12 @@ sealed interface DailyAction : Action {
         override fun toString() = "GoHome(remember=$remember)"
     }
 
+    /** The home address is written down anew, or forgotten (null). */
+    data class SetHome(val address: String?) : DailyAction {
+        override val spokenName get() = "ev adresi"
+        override fun toString() = "SetHome(${if (address == null) "forget" else "new"})"
+    }
+
     /** The user's notes or shopping list, kept by the assistant on the phone. */
     data class Note(val deed: Deed, val shopping: Boolean, val items: List<String> = emptyList()) : DailyAction {
         enum class Deed { ADD, READ, REMOVE, CLEAR }

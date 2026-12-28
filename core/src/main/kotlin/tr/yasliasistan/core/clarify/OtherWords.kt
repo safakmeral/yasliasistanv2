@@ -23,6 +23,8 @@ internal object OtherWords {
         Regex("^(toplantidayim|camideyim|dersteyim|sinemadayim|hastanedeyim|bebek uyuyor|uyuyacagim|namazdayim|namaz kilacagim)( (telefonu |telefonumu )?(sessize al|sustur|sessiz yap)\\w*)$") to "telefonu sessize al",
         Regex("^(zil|zilin|telefon|telefonun) ses(i|im|imiz) (cok |biraz )?(az|kisik|dusuk|alcak|cikmiyor)$") to "zil sesini aç",
         Regex("^(ekran\\w* )?(cok |fazla )?parlak (goz\\w* (agriyor|agridi|yaniyor|yoruluyor|kamasiyor))$|^(ekranin )?isigi(ni)? (biraz )?(kis|azalt|dusur)\\w*$") to "parlaklığı azalt",
+        Regex("^harita(yi)? (ac|goster)\\w*$") to "haritaları aç",
+        Regex("^ekrani (biraz )?(parlat|aydinlat|isikli yap|aydinlik yap|parlak yap|ac biraz)\\w*$|^ekran\\w* (cok |biraz )?(karanlik|los|sonuk|kararmis)$") to "parlaklığı artır",
         Regex("^(ekranin )?isigi(ni)? (biraz )?(artir|arttir|yukselt)\\w*$") to "parlaklığı artır",
         Regex("^gozler(im|imiz) (iyi |pek |cok )?(gormuyor|az goruyor|secemiyor|bozuk)$") to "yazıları büyüt",
         Regex("^(kurdugum|kurulu|acik|butun|tum) (olan )?alarmlar\\w* $SHOW$") to "alarmlarımı göster",

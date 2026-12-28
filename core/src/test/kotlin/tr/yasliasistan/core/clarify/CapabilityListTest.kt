@@ -47,6 +47,18 @@ class CapabilityListTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    /** Two jobs in one breath: "sentence<TAB>first | then" ("-" = stays one sentence). */
+    @Test
+    fun twoJobs() {
+        val judge = { s: String -> Command(s).let { c -> rules.firstNotNullOfOrNull { it.apply(c) } } }
+        val wrong = javaClass.getResource("/islemler/ikiis.txt")!!.readText().lines().map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { line ->
+            val (said, expected) = line.split('\t')
+            val got = TwoJobs.of(said, judge)?.let { it.first + (it.then?.let { t -> " | $t" } ?: "") } ?: "-"
+            if (got == expected) null else "\"$said\" -> $got, expected $expected"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
     @Test
     fun list() {
         val out = StringBuilder()

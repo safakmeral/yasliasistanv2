@@ -39,6 +39,9 @@ Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denen
 | A17 | "Mercimek köftesi nasıl yapılır", "ampulü kim icat etti" | Sayfa açmadan sesli cevaplar | Sessiz denendi | |
 | A18 | "Çok kısık, duyamıyorum" | Sesi bir kademe açar | Birim testi | |
 | A19 | "(Kişi)'ye geç kalacağımı söyle" | Mesajı okur, onay ister, "hayır" deyince göndermez | Birim testi | |
+| A20 | "Feneri aç ve pil yüzde kaç" | İkisini de yapar, tek cevapta söyler | Sessiz denendi | |
+| A21 | "Saat sekize alarm kur bir de hava nasıl" | Önce sabah mı akşam mı diye sorar, sonra havayı da söyler | Birim testi | |
+| A22 | "Ev adresimi kaydet", sonra "eve nasıl giderim" | Adresi bir kez sorar, sonra yolu açar | Kısmen denendi | |
 
 ## 1. Duyma karşılaştırması (en önemli bölüm)
 Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.

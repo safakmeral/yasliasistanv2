@@ -65,6 +65,7 @@ sealed interface DialogEvent {
         val lowRisk: Boolean = false,
         /** Said when the job takes a while after the "yes" ("Mesajı hazırlıyorum."). */
         val announcement: String? = null,
+        val more: More = More.NONE,
     ) : DialogEvent {
         override fun toString() = "Understood(requestId=$requestId)"
     }
@@ -74,7 +75,7 @@ sealed interface DialogEvent {
      * [announcement] is spoken ("Ayarlar uygulamasını açıyorum.") and the action runs at once,
      * without a yes/no question. Medium and High risk always use [Understood].
      */
-    data class Proceeding(val requestId: Int, val announcement: String) : DialogEvent {
+    data class Proceeding(val requestId: Int, val announcement: String, val more: More = More.NONE) : DialogEvent {
         override fun toString() = "Proceeding(requestId=$requestId)"
     }
 
@@ -101,6 +102,18 @@ sealed interface DialogEvent {
     /** The words were not meant for the assistant (a song, the television): it goes on waiting without a word. */
     data class NotForMe(val requestId: Int, val otherwise: String) : DialogEvent {
         override fun toString() = "NotForMe(requestId=$requestId)"
+    }
+
+    /**
+     * Two jobs in one sentence: [then] is the part to do after this one, [answered] what the parts before it
+     * already gave to say; it is spoken together with the last result.
+     */
+    data class More(val then: String? = null, val answered: String? = null) {
+        override fun toString() = "More(then=${then != null}, answered=${answered != null})"
+
+        companion object {
+            val NONE = More()
+        }
     }
 
     /** During a running job the user already said what comes next ("biraz daha"): done right after it. */

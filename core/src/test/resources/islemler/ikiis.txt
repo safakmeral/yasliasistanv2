@@ -1,0 +1,50 @@
+feneri aç ve saat kaç söyle	feneri aç | saat kaç söyle
+galeriyi aç ve son fotoğrafı göster	galeriyi aç | son fotoğrafı göster
+chrome'u aç hava durumuna bak	-
+youtube'u aç ve tarkan şarkısı ara	YouTube'da tarkan şarkısı ara
+youtube'u açıp tarkan ara	YouTube'da tarkan ara
+youtube'u aç sonra barış manço çal	YouTube'da barış manço çal
+youtube'a girip kemal sunal filmi aç	YouTube'da kemal sunal filmi aç
+youtube'u aç ve sesi kıs	youtube'u aç | sesi kıs
+instagram'ı aç ve feneri aç	instagram'ı aç | feneri aç
+ana ekrana dön ve feneri kapat	ana ekrana dön | feneri kapat
+not al yarın pazara gidilecek ve hava nasıl söyle	-
+feneri aç on dakika sonra kapat	-
+sesi kıs ve ekranı karart	sesi kıs | ekranı karart
+sesi biraz kıs ve sonra müziği değiştir	sesi biraz kıs | müziği değiştir
+sesi aç ve kapat	-
+wifi'yi kapat bir de bluetooth'u kapat	wifi'yi kapat | bluetooth'u kapat
+wifi ve bluetooth'u aç	-
+sabah yediye alarm kur ve telefonu sessize al	sabah yediye alarm kur | telefonu sessize al
+saat 8'e alarm kur bir de hava nasıl	saat 8'e alarm kur | hava nasıl
+feneri aç ve saat 8'e alarm kur	feneri aç | saat 8'e alarm kur
+yarım saat sonra beni uyandır	-
+ayşe'ye mesaj at geliyorum ve feneri aç	-
+ayşe'yi ara ve feneri aç	ayşe'yi ara | feneri aç
+kamerayı aç ve fotoğraf çek	fotoğraf çek
+kamerayı açıp selfie çek	selfie çek
+hava nasıl ve saat kaç	hava nasıl | saat kaç
+hava nasıl ve haberlerde ne var	-
+atatürk kimdir ve ne zaman doğdu	-
+saat kaç bir de feneri aç	saat kaç | feneri aç
+saat kaç ve bugün günlerden ne	-
+alışveriş listesine süt ve ekmek ekle	-
+aç kapıyı gir içeri şarkısını çal	-
+seni sevdim ve unuttum şarkısını aç	-
+feneri aç, sesi kapat, ekranı parlat	feneri aç | sesi kapat, ekranı parlat
+telefonu sessize al ve on dakika sonra beni uyandır	telefonu sessize al | on dakika sonra beni uyandır
+ayarları aç sonra da ekranı göster	-
+whatsapp'ı aç ve ayşe'ye mesaj at	WhatsApp'dan ayşe'ye mesaj at
+whatsapp'ı aç ayşe'yi görüntülü ara	WhatsApp'dan ayşe'yi görüntülü ara
+google'ı aç ve kedi resmi göster	google'ı aç | kedi resmi göster
+haritayı aç ve eve nasıl giderim	haritayı aç | eve nasıl giderim
+instagram'ı aç ve sesi kıs	instagram'ı aç | sesi kıs
+instagram'ı aç ve kedi ara	Instagram'da kedi ara
+feneri aç ve instagram'dan hikayelere bak	feneri aç | instagram'dan hikayelere bak
+ekranı parlat ve yazıları büyüt	ekranı parlat | yazıları büyüt
+müziği durdur ve bana saati söyle	müziği durdur | bana saati söyle
+hesap makinesini aç ve 5 kere 8 kaç	hesap makinesini aç | 5 kere 8 kaç
+bana tarkan'dan bir şarkı aç ve sesini kıs	bana tarkan'dan bir şarkı aç | sesini kıs
+annemi ara ve geç kalacağımı söyle	-
+beni ara ve bul diye mesaj yaz ayşe'ye	-
+yarın sabah sekizde ilacımı al ve su iç diye hatırlat	-

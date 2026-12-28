@@ -20,9 +20,9 @@ class CallTail(private val seconds: Int = 7) {
 
     /** Everything from sample [from] on, as far as it is still there. */
     @Synchronized
-    fun since(from: Long): ShortArray {
+    fun since(from: Long, until: Long = Long.MAX_VALUE): ShortArray {
         val start = maxOf(from, heard - ring.size, 0)
-        return ShortArray((heard - start).toInt().coerceAtLeast(0)) { ring[((start + it) % ring.size).toInt()] }
+        return ShortArray((minOf(heard, until) - start).toInt().coerceAtLeast(0)) { ring[((start + it) % ring.size).toInt()] }
     }
 
     @Synchronized
@@ -38,7 +38,18 @@ class CallTail(private val seconds: Int = 7) {
         var claimed = false
             internal set
 
-        fun take(): ShortArray = tail.since(from).also { over() }
+        /** Our own voice is in what came after this. */
+        @Volatile
+        private var until = Long.MAX_VALUE
+
+        internal fun cut() {
+            if (until == Long.MAX_VALUE) until = tail.heard
+        }
+
+        fun take(): ShortArray = tail.since(from, until).also { over() }
+
+        /** Nobody needs it after all. */
+        fun drop() = over()
     }
 
     companion object {
@@ -46,11 +57,27 @@ class CallTail(private val seconds: Int = 7) {
         private const val FRESH_MS = 2_000L
         private var waiting: Pair<ShortArray, Long>? = null
         private var live: Pair<Live, Long>? = null
+        private var last: Live? = null
 
         /** The wake microphone goes on until the next one is open, so no word falls between the two. */
         @Synchronized
         fun offerLive(l: Live, nowMs: Long) {
             live = l to nowMs
+            last = l
+        }
+
+        /** The turn was given up ("dur", a question of ours): its microphone hands nothing over. */
+        @Synchronized
+        fun withdraw(l: Live) {
+            if (live?.first === l) live = null
+            if (last === l) last = null
+            l.drop()
+        }
+
+        /** The assistant begins to speak: what the microphone hears from here on is not only the user. */
+        @Synchronized
+        fun ourVoiceStarted() {
+            last?.cut()
         }
 
         /** For the turn that opens now; its microphone takes the sound with [Live.take] once it is open itself. */
