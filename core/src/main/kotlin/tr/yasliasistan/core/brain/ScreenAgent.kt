@@ -84,7 +84,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             }
             silent = 0
             SafeLog.event(TAG, "step ${steps.size}: ${thought.moves}")
-            for (move in thought.moves) {
+            for ((i, move) in thought.moves.withIndex()) {
                 if (world.stopped) return AgentResult.Stopped
                 when (move.kind) {
                     MoveKind.DONE -> return AgentResult.Done(numbers.show(move.text.orEmpty()), way)
@@ -97,7 +97,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                         break
                     }
                     else -> {
-                        val did = step(move, screen, numbers, approved)
+                        val did = step(move, screen, thought.moves.getOrNull(i + 1), numbers, approved)
                         steps += did.told
                         if (did.worked) way += did.told.substringBefore(" →")
                         if (did.lookAgain) break
@@ -120,7 +120,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
 
     private class Did(val told: String, val worked: Boolean, val lookAgain: Boolean)
 
-    private fun step(move: AgentMove, seen: ScreenSnapshot, numbers: PrivateNumbers, approved: Boolean): Did {
+    private fun step(move: AgentMove, seen: ScreenSnapshot, next: AgentMove?, numbers: PrivateNumbers, approved: Boolean): Did {
         val e = move.on?.let(seen::element)
         val name = move.kind.wire + (move.on?.let { " $it" }.orEmpty()) + (if (e == null || e.secret || e.editable) "" else e.label?.let { " \"${numbers.hide(it).take(60)}\"" }.orEmpty())
         fun no(why: String) = Did("$name → olmadı: $why", worked = false, lookAgain = true)
@@ -164,9 +164,15 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         return when {
             r.code != ExecutionCode.SUCCESS -> Did("$told → olmadı (${reason(r)})", worked = false, lookAgain = true)
             move.kind == MoveKind.WAIT -> Did("$told → beklendi", worked = false, lookAgain = true)
-            r.screenChanged -> Did("$told → ekran değişti", worked = true, lookAgain = true)
+            r.screenChanged -> Did("$told → ekran değişti", worked = true, lookAgain = !stillThere(next, seen, r.screen))
             else -> Did("$told → ekran değişmedi", worked = false, lookAgain = true)
         }
+    }
+
+    /** Keys of a calculator or a dial pad: the next one is still where it was, so there is nothing to think about. */
+    private fun stillThere(next: AgentMove?, seen: ScreenSnapshot, now: ScreenSnapshot?): Boolean {
+        val e = next?.takeIf { it.kind == MoveKind.TAP || it.kind == MoveKind.TYPE }?.on?.let(seen::element) ?: return false
+        return now != null && now.sealed == null && now.elements.any { it.role == e.role && it.label == e.label && it.bounds == e.bounds && it.packageName == e.packageName }
     }
 
     /** What the box really holds afterwards is read back: half a number is seen at once. */

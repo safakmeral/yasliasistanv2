@@ -225,7 +225,8 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                 is AgentResult.Done -> {
                     lessons.worked(tr.yasliasistan.core.brain.PrivateNumbers().hide(goal), r.way)
                     phone.jobDone()
-                    phone.tell("[EKRAN İŞİ] bitti: ${r.text}")
+                    // Nothing to tell: the user sees it, and the talk closes by itself.
+                    if (r.text.isNotBlank()) phone.tell("[EKRAN İŞİ] bitti: ${r.text}")
                 }
                 is AgentResult.Failed -> phone.tell("[EKRAN İŞİ] olmadı: ${r.text}")
                 AgentResult.Stopped -> Unit

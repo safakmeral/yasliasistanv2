@@ -33,6 +33,6 @@ data class AgentThought(val state: String, val moves: List<AgentMove>) {
         fun read(answer: String): AgentThought? = runCatching { read(Json.parseToJsonElement(answer) as JsonObject) }.getOrNull()
 
         private fun text(o: JsonObject, key: String) = (o[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
-        private const val MAX_MOVES = 3
+        private const val MAX_MOVES = 8
     }
 }
