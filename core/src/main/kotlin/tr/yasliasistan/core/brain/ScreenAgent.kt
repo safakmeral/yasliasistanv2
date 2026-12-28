@@ -35,6 +35,9 @@ interface AgentWorld {
     /** Asks the user; null = no answer. */
     fun ask(question: String): String?
 
+    /** Says something to the user and goes on. */
+    fun say(text: String)
+
     /** A yes from the user before [button] is pressed (sending, paying, deleting). */
     fun mayPress(button: String): Boolean
     val stopped: Boolean
@@ -62,6 +65,13 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             if (world.stopped) return AgentResult.Stopped
             if (world.now() > until) return AgentResult.Failed("Çok uzun sürdü, bitiremedim.")
             val screen = world.look() ?: return if (world.stopped) AgentResult.Stopped else AgentResult.Failed("Ekranı okuyamadım.")
+            screen.sealed?.let { title ->
+                // The user presses; the phone sees by itself that the window is gone.
+                world.say("Ekrandaki \"${title}\" penceresinin düğmesine Android yalnız sizin basmanıza izin veriyor. Siz basın, gerisini ben yaparım.")
+                if (!pressed(title)) return if (world.stopped) AgentResult.Stopped else AgentResult.Failed("Pencere açık kaldı, devam edemedim.")
+                steps += "pencere \"${numbers.hide(title)}\" → düğmesine kullanıcı kendisi bastı, pencere kapandı"
+                return@repeat
+            }
             val app = screen.windows.firstOrNull { it.active }?.packageName ?: screen.elements.firstOrNull()?.packageName
             // Only what is on the screen of an open app is sent; a bank's page never leaves the phone.
             val shown = if (world.closed(app) != null) "(bu uygulama asistana kapalı)" else ScreenText.of(screen.copy(elements = screen.elements.filter { world.closed(it.packageName) == null }), numbers)
@@ -96,6 +106,16 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             }
         }
         return AgentResult.Failed("Çok adım denedim ama bitiremedim.")
+    }
+
+    private fun pressed(title: String): Boolean {
+        val until = world.now() + USER_MS
+        while (!world.stopped && world.now() < until) {
+            world.sleep(LOOK_MS)
+            val now = world.look() ?: continue
+            if (now.sealed != title) return true
+        }
+        return false
     }
 
     private class Did(val told: String, val worked: Boolean, val lookAgain: Boolean)
@@ -177,6 +197,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         const val MAX_SILENT = 3
         const val MAX_ASKED = 5
         const val SILENT_MS = 1_500L
+        const val USER_MS = 60_000L
+        const val LOOK_MS = 700L
         const val WAIT_MS = 1_200L
         const val SAME_PLACE = 40
     }

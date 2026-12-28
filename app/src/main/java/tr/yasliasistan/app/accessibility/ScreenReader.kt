@@ -47,16 +47,17 @@ class ScreenReader(
         val copier = NodeTreeCopier(limits)
         val raw = ArrayList<RawWindow>()
         val windows = service.windows
+        var sealed: String? = null
         try {
             for (window in windows) {
                 if (!copier.budgetLeft) break
-                readWindow(window, filter, copier)?.let { raw += it }
+                readWindow(window, filter, copier) { sealed = it }?.let { raw += it }
             }
         } finally {
             windows.forEach(::recycleWindow)
         }
         val result = compressor.compress(raw, filter).let {
-            if (copier.truncated) it.copy(truncated = true) else it
+            it.copy(truncated = it.truncated || copier.truncated, sealed = sealed)
         }
         SafeLog.event(
             TAG,
@@ -66,11 +67,14 @@ class ScreenReader(
         return result
     }
 
-    private fun readWindow(window: AccessibilityWindowInfo, filter: OwnWindowFilter, copier: NodeTreeCopier): RawWindow? {
+    private fun readWindow(window: AccessibilityWindowInfo, filter: OwnWindowFilter, copier: NodeTreeCopier, onSealed: (String) -> Unit): RawWindow? {
         val kind = kindOf(window.type)
         val title = window.title?.toString()
         if (filter.skipBeforeRoot(window.id, kind, title)) return null
-        val root = window.root ?: return null
+        val root = window.root ?: run {
+            if (window.isActive && kind == WindowKind.APPLICATION && !title.isNullOrBlank()) onSealed(title)
+            return null
+        }
         try {
             val packageName = root.packageName?.toString()
             val rect = Rect().also(window::getBoundsInScreen)

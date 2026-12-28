@@ -1,6 +1,7 @@
 package tr.yasliasistan.app.brain
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -11,6 +12,7 @@ import tr.yasliasistan.app.session.DeviceResult
 import tr.yasliasistan.core.brain.AgentResult
 import tr.yasliasistan.core.brain.Lessons
 import tr.yasliasistan.core.brain.LiveEvent
+import tr.yasliasistan.core.brain.LiveWire
 import tr.yasliasistan.core.brain.NameSearch
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.Command
@@ -79,8 +81,11 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
             "hazir_is" -> ready(arg("komut"), answer)
             "ekranda_yap" -> onScreen(arg("hedef"), answer)
             "ekrana_cevap" -> question.let { q ->
-                question = null
-                if (q == null) answer(state("bekleyen soru yok")) else {
+                if (q == null) answer(state("bekleyen soru yok"))
+                // The model likes to answer the question itself.
+                else if (phone.turns <= q.first) answer(state("kullanıcı henüz cevap vermedi", "Soruyu kullanıcıya sor ve onun cevabını bekle"))
+                else {
+                    question = null
                     q.second(arg("cevap"))
                     answer(state("iletildi", "Sonucu bildirimle gelir, şimdi konuşma"))
                 }
@@ -101,14 +106,16 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
     /** The job on the screen needs something from the user. Any answer comes through "ekrana_cevap". */
     fun ask(text: String, then: (String) -> Unit) {
         question = phone.turns to then
-        phone.tell("[EKRAN İŞİ] soru: $text")
+        phone.tell("[EKRAN İŞİ] kullanıcıya sor: $text")
     }
+
+    fun say(text: String) = phone.tell("[EKRAN İŞİ] kullanıcıya söyle: $text")
 
     /** Like [ask], but only a yes said after the question counts. */
     fun askYes(text: String, then: (Boolean) -> Unit) {
         val at = phone.turns
         question = at to { said -> then(saidYes(at, said)) }
-        phone.tell("[EKRAN İŞİ] onay sorusu: $text (evet ya da hayır)")
+        phone.tell("[EKRAN İŞİ] kullanıcıya sor, evet ya da hayır desin: $text")
     }
 
     fun forget() {
@@ -152,7 +159,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         val w = waiting ?: return answer(state("bekleyen iş yok"))
         if (phone.turns <= w.at) return answer(state("kullanıcı henüz cevap vermedi", "Sor ve cevabını bekle"))
         waiting = null
-        if (saidYes(w.at, said)) w.yes(answer) else answer(state("yapılmadı"))
+        if (saidYes(w.at, said)) w.yes(answer) else answer(seen(state("yapılmadı")))
     }
 
     private fun ready(sentence: String, answer: (JsonObject) -> Unit) = phone.rules(sentence) { d ->
@@ -181,14 +188,14 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         if (a is Action.OpenApp) {
             val ok = phone.launch(a.app)
             if (ok) phone.jobDone()
-            return answer(state(if (ok) "açıldı" else "açılamadı"))
+            return answer(if (ok) seen(state("açıldı")) else state("açılamadı"))
         }
         try {
             phone.devices.runAsync(a) { r ->
                 when (r) {
                     is DeviceResult.Done -> {
                         phone.jobDone()
-                        answer(buildJsonObject { put("durum", "yapıldı"); put("sonuc", r.text) })
+                        answer(buildJsonObject { put("durum", "yapıldı"); put("sonuc", r.text) }.let { if (shows(a)) seen(it) else it })
                     }
                     is DeviceResult.Failed -> if (orElse != null && !r.final) onScreen(orElse, answer) else answer(state("yapılamadı", r.text ?: ""))
                 }
@@ -197,6 +204,15 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
             SafeLog.event(TAG, "job failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
             answer(state("yapılamadı"))
         }
+    }
+
+    /** The user sees or hears that it is done; an alarm or a note, or an answer in words, has to be told. */
+    private fun shows(a: Action) = when (a) {
+        is Action.AdjustVolume, is Action.OpenSystemScreen, is Action.OpenFix, is DailyAction.Torch, is DailyAction.SetVolumeLevel,
+        is DailyAction.ScrollPage, is DailyAction.Play, is DailyAction.PressMedia, is DailyAction.Move, is DailyAction.Press,
+        is DailyAction.OpenNth, is DailyAction.OpenSite, is DailyAction.OpenCamera, is DailyAction.OpenThing, is DailyAction.Search,
+        is DailyAction.SetPlayer, is DailyAction.ShowPhotos, DailyAction.ShowAlarms, DailyAction.ShowCalls, DailyAction.ShowDownloads -> true
+        else -> false
     }
 
     private fun onScreen(goal: String, answer: (JsonObject) -> Unit) {
@@ -215,10 +231,13 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                 AgentResult.Stopped -> Unit
             }
         }
-        answer(state("başladı", "Sonucu bildirimle gelecek. Şimdi hiçbir şey söyleme"))
+        answer(seen(state("başladı", "Sonucu bildirimle gelecek")))
     }
 
     private fun whatsApp() = phone.apps().firstOrNull { it.packageName == "com.whatsapp" } ?: phone.apps().firstOrNull { it.packageName == "com.whatsapp.w4b" }
+
+    /** Told to the model, but it is not asked to speak because of it. (Asked in words to be silent, it did the job again.) */
+    private fun seen(result: JsonObject) = JsonObject(result + (LiveWire.QUIETLY to JsonPrimitive(true)))
 
     private fun state(what: String, more: String = "") = buildJsonObject {
         put("durum", what)

@@ -65,8 +65,11 @@ class TalkProbeActivity : Activity() {
                     for (i in frame.indices) frame[i] = sound.getOrElse((read + i).toInt()) { 0 }
                     places[me] = read + frame.size
                 }
+                tr.yasliasistan.app.brain.LiveTalk.trace = { Log.i("Iz", it) }
+                val sent = File(context.filesDir, "live").apply { mkdirs() }.resolve("sent.pcm").apply { delete() }
+                tr.yasliasistan.app.brain.LiveTalk.traceSound = { sent.appendBytes(it) }
                 Log.i(TAG, "BEGIN")
-                main.postDelayed({ MicSource.replacement = null; Log.i(TAG, "END") }, total * 1000L)
+                main.postDelayed({ MicSource.replacement = null; tr.yasliasistan.app.brain.LiveTalk.trace = null; tr.yasliasistan.app.brain.LiveTalk.traceSound = null; Log.i(TAG, "END") }, total * 1000L)
             }.start()
         }
         finish()

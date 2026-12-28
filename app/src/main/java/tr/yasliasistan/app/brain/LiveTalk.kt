@@ -85,6 +85,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
     /** Written words, or news of a job. */
     fun tell(text: String) {
         sign()
+        trace?.invoke("told $text")
         line?.send(LiveWire.words(text))
     }
 
@@ -127,6 +128,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
 
         override fun onMessage(text: String) {
             val events = LiveWire.read(text)
+            trace?.let { t -> events.filterNot { it is LiveEvent.Voice || it is LiveEvent.Resume }.forEach { t(it.toString()) } }
             // The voice does not wait for the main thread.
             events.forEach { if (it is LiveEvent.Voice && !over) voice.play(it.pcm) else if (it == LiveEvent.Interrupted) voice.hush() }
             main.post { if (!over) events.forEach(::on) }
@@ -177,6 +179,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
                     calls--
                     sign()
                     SafeLog.event(TAG, "tool ${e.name} answered in ${SystemClock.elapsedRealtime() - asked} ms")
+                    trace?.invoke("answer $result")
                     if (!over) line?.send(LiveWire.answer(e.id, e.name, result))
                     host.changed()
                 }
@@ -209,10 +212,12 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
             if (voice.sounding || calls > 0 || host.working()) sign()
             if (voice.sounding != wasSounding) {
                 wasSounding = voice.sounding
+                if (wasSounding && !host.headphones()) mic.cancelEcho()
                 host.changed()
             }
-            // Somebody is in the middle of a sentence; noise that never stops does not hold the line for ever.
-            val talking = now - loudAt < 700 && now - lastSign < LONGEST_MS
+            // Somebody is in the middle of a long sentence, of which the model tells nothing until it is over; people
+            // stop to think in it. Noise that never ends does not hold the line for ever.
+            val talking = now - loudAt < PAUSE_MS && now - lastSign < LONGEST_MS
             val quiet = if (host.musicPlays()) QUIET_WITH_MUSIC_MS else QUIET_MS
             if (ready && !talking && now - lastSign > quiet) return end("quiet")
             main.postDelayed(this, TICK_MS)
@@ -223,6 +228,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
 
     private fun onSound(frame: ShortArray) {
         if (over) return
+        if (frame.size > 480) trace?.invoke("carried ${frame.size / 16} ms")
         val ours = voice.sounding && !host.headphones()
         val passes = if (ours) gate.passes(frame) else true.also { gate.reset() }
         val out = if (passes) frame else ShortArray(frame.size)
@@ -242,6 +248,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
         bytes.asShortBuffer().put(samples)
         toSend.write(bytes.array())
         if (toSend.size() < PIECE) return
+        traceSound?.invoke(toSend.toByteArray())
         line?.send(LiveWire.sound(toSend.toByteArray()))
         toSend.reset()
     }
@@ -253,16 +260,21 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
         return all
     }
 
-    private companion object {
-        const val TAG = "LiveTalk"
-        const val TICK_MS = 200L
-        const val OPEN_MS = 5_000L
+    companion object {
+        /** Only the probes of the debug build set this, for talks with made-up speech: what was heard and said. */
+        @Volatile internal var trace: ((String) -> Unit)? = null
+        @Volatile internal var traceSound: ((ByteArray) -> Unit)? = null
+
+        private const val TAG = "LiveTalk"
+        private const val TICK_MS = 200L
+        private const val OPEN_MS = 5_000L
 
         /** After the last sign of anything. The user need not say "kapan". */
-        const val QUIET_MS = 8_000L
-        const val QUIET_WITH_MUSIC_MS = 5_000L
-        const val LONGEST_MS = 25_000L
-        const val PIECE = 2_880
-        const val MAX_EARLY = 16_000 * 12
+        private const val QUIET_MS = 8_000L
+        private const val QUIET_WITH_MUSIC_MS = 5_000L
+        private const val PAUSE_MS = 3_000L
+        private const val LONGEST_MS = 30_000L
+        private const val PIECE = 2_880
+        private const val MAX_EARLY = 16_000 * 12
     }
 }

@@ -220,7 +220,9 @@ internal class Brain(
         private val act: (tr.yasliasistan.core.action.ScreenAction) -> tr.yasliasistan.core.action.ExecutionResult,
         private val isStopped: () -> Boolean,
     ) : AgentWorld {
-        override fun look() = this@Brain.look()
+        override fun look() = this@Brain.look().also { s ->
+            LiveTalk.trace?.invoke("screen: windows=${s?.windows?.map { "${it.packageName}/${it.active}" }} sealed=${s?.sealed != null} elements=${s?.elements?.groupingBy { it.packageName }?.eachCount()} closed=${s?.elements?.mapNotNull { closed(it.packageName) }?.distinct()}")
+        }
         override fun act(action: tr.yasliasistan.core.action.ScreenAction) = act.invoke(action)
         override fun appNamed(name: String): InstalledApp? {
             val all = apps.launchableApps()
@@ -231,6 +233,7 @@ internal class Brain(
         override fun closed(packageName: String?) = this@Brain.closed(packageName)
         override fun think(system: String, user: String) = AgentCloud.think(system, user)
         override fun ask(question: String): String? = wait { then -> tools?.ask(question, then) }
+        override fun say(text: String) { main.post { tools?.say(text) } }
         override fun mayPress(button: String): Boolean = wait<Boolean> { then -> tools?.askYes("\"$button\" düğmesine basılsın mı?", then) } == true
         override val stopped get() = isStopped() || job != mine
         override fun now() = SystemClock.elapsedRealtime()
@@ -290,10 +293,18 @@ internal object AgentCloud {
         val began = SystemClock.elapsedRealtime()
         val answer = runCatching { gateway.postJson("https://${cloud.address.host}/v1/agent", cloud.accessCode.value, body.toByteArray(), CONNECT_MS, READ_MS) }.getOrNull()
         SafeLog.event("Agent", "thought in ${SystemClock.elapsedRealtime() - began} ms, code=${answer?.code}")
+        LiveTalk.trace?.let { t ->
+            // Only pages with made-up contents; the user's own screens are not even shown to a probe.
+            if (TRACED.any { "EKRAN ($it)" in user }) {
+                user.substringAfter("ADIMLAR").chunked(3_000).forEach(t)
+                t("${answer?.body}")
+            }
+        }
         if (answer?.code != 200) return null
         return runCatching { AgentThought.read(Json.parseToJsonElement(answer.body).jsonObject.getValue("result").jsonObject) }.getOrNull()
     }
 
+    private val TRACED = listOf("Güvenlik Test", "İzin denetleyici", "com.google.android.permissioncontroller")
     private const val CONNECT_MS = 5_000
     private const val READ_MS = 20_000
 }

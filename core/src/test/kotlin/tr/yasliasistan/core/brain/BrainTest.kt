@@ -56,7 +56,12 @@ class BrainTest {
         var yes = false
         var bank: String? = null
         var typings = 0
-        override fun look() = page
+        val said = ArrayList<String>()
+
+        /** So many looks until the user has pressed in the window that is kept from us. */
+        var sealedFor = 0
+        override fun look() = if (sealedFor > 0) page.copy(sealed = "İzin verilsin mi?").also { sealedFor-- } else page
+        override fun say(text: String) { said += text }
         override fun act(action: ScreenAction): ExecutionResult {
             done += action
             if (action is ScreenAction.TypeText) page = screen(el(1, ElementRole.TEXT_FIELD, if (typings++ == 0) action.text.take(3) else action.text, editable = true, top = 100))
@@ -73,6 +78,15 @@ class BrainTest {
         override fun sleep(ms: Long) = Unit
     }
     private fun move(ne: String, no: Int? = null, metin: String? = null) = """{"durum":"d","eylemler":[{"ne":"$ne","no":$no,"metin":${metin?.let { "\"$it\"" }}}]}"""
+
+    @Test fun aWindowOnlyTheUserMayPressIsWaitedForWithoutAskingTheModel() {
+        val phone = Phone(mutableListOf(move("bitti", metin = "Oldu.")), screen(el(1, ElementRole.BUTTON, "Devam")))
+        phone.sealedFor = 4
+        assertTrue(ScreenAgent(phone).run("İzin ver, sonra devam et") is AgentResult.Done)
+        assertEquals(1, phone.said.size)
+        assertEquals(1, phone.asked.size)
+        assertTrue("kullanıcı kendisi bastı" in phone.asked.single())
+    }
 
     @Test fun halfANumberIsNoticedAndTypedAgain() {
         val p = Phone(mutableListOf(move("yaz", 1, "[TEL_1]"), move("yaz", 1, "[TEL_1]"), move("bitti", metin = "Yazdım")), screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)))

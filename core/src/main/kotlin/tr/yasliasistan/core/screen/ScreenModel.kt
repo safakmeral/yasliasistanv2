@@ -71,6 +71,11 @@ data class ScreenSnapshot(
     val elements: List<ScreenElement>,
     /** Some nodes were left out because a limit ([ScreenLimits]) was reached. */
     val truncated: Boolean,
+    /**
+     * Title of the window in front when Android keeps its contents from us: since Android 17 the window that asks for
+     * a permission is shown only to services declared as accessibility tools. Only the user can press in it.
+     */
+    val sealed: String? = null,
 ) {
     fun element(id: Int): ScreenElement? = elements.getOrNull(id - 1)?.takeIf { it.id == id }
 

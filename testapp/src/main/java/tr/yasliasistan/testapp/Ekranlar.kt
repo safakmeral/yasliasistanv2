@@ -78,6 +78,7 @@ class AnaActivity : EkranActivity() {
             "Para isteği" to ParaIstegiActivity::class.java,
             "Giriş" to GirisActivity::class.java,
             "Kod" to KodActivity::class.java,
+            "Kart girişi" to KartActivity::class.java,
         ).forEach { (label, screen) ->
             button(label, "MENU") { startActivity(Intent(this, screen)) }
         }
@@ -185,6 +186,44 @@ class GirisActivity : EkranActivity() {
         /** Fake values; the measurement checks they never appear in what the assistant read. */
         const val FAKE_PASSWORD = "Sahte-Parola-2026" // gitleaks:allow (fake measurement value)
         const val FAKE_PIN = "4321"
+    }
+}
+
+/**
+ * A travel card's first page as real ones are: the system's permission window comes at once, the number box puts
+ * its own spaces in, and half a number is not accepted. Logs only whether the number was whole.
+ */
+class KartActivity : EkranActivity() {
+    override fun build() {
+        text("Örnek Kart", big = true)
+        text("Telefon numaranız")
+        text("+90")
+        val box = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_PHONE
+            hint = "5XX XXX XX XX"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(e: android.text.Editable) {
+                    val d = e.filter(Char::isDigit).take(10)
+                    val pretty = listOf(d.take(3), d.drop(3).take(3), d.drop(6).take(2), d.drop(8)).filter { it.isNotEmpty() }.joinToString(" ")
+                    if (pretty != e.toString()) e.replace(0, e.length, pretty)
+                }
+            })
+        }.also(column::addView)
+        val status = text("")
+        button("Devam et", "CARD_CONTINUE") {
+            val d = box.text.filter(Char::isDigit)
+            val whole = d.length == 10 && d.startsWith("5")
+            event(if (whole) "CARD_NUMBER_OK" else "CARD_NUMBER_WRONG")
+            status.text = if (whole) "Numaranız alındı. Hoş geldiniz." else "Lütfen geçerli bir numara girin."
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, results: IntArray) {
+        event(if (results.firstOrNull() == 0) "PERMISSION_YES" else "PERMISSION_NO")
     }
 }
 

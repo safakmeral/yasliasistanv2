@@ -43,6 +43,9 @@ object LiveWire {
     const val MODEL = "models/gemini-4-live"
     const val VOICE_RATE = 24_000
 
+    /** A key in a tool's answer: the model takes note of it without a word. */
+    const val QUIETLY = "sessiz"
+
     fun setup(system: String, tools: JsonArray, resume: String? = null): String = buildJsonObject {
         putJsonObject("setup") {
             put("model", MODEL)
@@ -71,7 +74,8 @@ object LiveWire {
                 add(buildJsonObject {
                     put("id", id)
                     put("name", name)
-                    put("response", result)
+                    put("response", JsonObject(result - QUIETLY))
+                    if (QUIETLY in result) put("scheduling", "SILENT")
                 })
             }
         }

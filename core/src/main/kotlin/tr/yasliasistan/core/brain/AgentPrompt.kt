@@ -14,6 +14,7 @@ DÜŞÜN
 - Uygulama yazdığını kabul etmiyorsa aynısını yeniden yazma, biçimini değiştir: ülke kodu (+90) hazırsa numarayı 0 olmadan yaz, tarihi istenen düzende yaz.
 - Hedefin önüne çıkan pencereyi önce sonuçlandır: hedefe yarıyorsa ya da kullanıcı istediyse izin ver, reklamı ve öneriyi kapat.
 - Aradığın görünmüyorsa: kaydır, arama kutusunu kullan, uygun menüye gir ya da yanlış yerdeysen geri dön. Uygulamaların Türkçe menülerini bilirsin; bildiğin yoldan git.
+- Hedef o an ekranda olması gereken bir şeyi (çıkan pencere, bu düğme) istiyor ama ekranda yoksa bir kez bekle; yine yoksa başka uygulamalarda arama, ekranda ne olduğunu söyleyerek olmadi de. Hedefle ilgisi olmayan uygulamaya hiçbir zaman girme.
 - Hedef ekranda gerçekleşmiş görünüyorsa hemen bitti de. Gerçekleştiğini görmeden bitti deme.
 
 EYLEMLER ("eylemler" dizisi; aynı ekranda art arda yapılabilecek en çok 3 eylem, ekranı değiştiren eylem en sonda)

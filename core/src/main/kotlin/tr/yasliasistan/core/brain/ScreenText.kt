@@ -7,7 +7,10 @@ import tr.yasliasistan.core.screen.ScreenSnapshot
 
 /** The screen as a person would read it out: one numbered line for each thing that can be read or touched. */
 object ScreenText {
-    fun of(screen: ScreenSnapshot, numbers: PrivateNumbers): String = screen.elements
+    fun of(screen: ScreenSnapshot, numbers: PrivateNumbers): String =
+        screen.sealed?.let { "ÜSTTE KİLİTLİ PENCERE: \"${numbers.hide(it)}\" (Android içini göstermiyor, düğmesine yalnız kullanıcı basabilir)\n" }.orEmpty() + lines(screen, numbers)
+
+    private fun lines(screen: ScreenSnapshot, numbers: PrivateNumbers) = screen.elements
         .filter { it.actionable || !it.label.isNullOrBlank() }
         .joinToString("\n") { "${it.id} ${line(it, numbers)}" }
 
