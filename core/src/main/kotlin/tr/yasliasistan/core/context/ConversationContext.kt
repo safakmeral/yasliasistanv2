@@ -39,7 +39,7 @@ class ConversationContext(
     /** A command prepared for the decision engine. */
     internal sealed interface Prepared {
         /** Decide [command] as usual; [rewritten] = references were filled in (rules only, see coordinator). */
-        class Decide(val command: Command, val reason: Reason, val rewritten: Boolean) : Prepared
+        class Decide(val command: Command, val reason: Reason, val rewritten: Boolean, /** By a phrase learned from the cloud. */ val learned: Boolean = false) : Prepared
 
         /** "Tekrar": the decision is already known. */
         class Ready(val decision: Decision, val reason: Reason) : Prepared
@@ -104,7 +104,7 @@ class ConversationContext(
             }
             is Meaning.Same -> {
                 SafeLog.event(TAG, "learned phrase: command")
-                return Prepared.Decide(Command(known.command), Reason.Direct, rewritten = true)
+                return Prepared.Decide(Command(known.command), Reason.Direct, rewritten = true, learned = true)
             }
             null -> Unit
         }

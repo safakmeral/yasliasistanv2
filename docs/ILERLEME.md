@@ -107,10 +107,10 @@ Bulgular
 - "Liva" kaçırma nedeni: genel yazı modeli sözcüğü bilmiyor, 1,25 sn'lik parçalar boş yazı dönüyor; ayrıca -48 dBFS altındaki ses hiç bakılmadan atılıyor.
 
 Plan
-1. [ ] Uyandırma: ses birimi tabanlı anahtar sözcük modeli (sherpa-onnx KWS), bilgisayarda gürültü/uzaklık ölçümü, telefona ekleme.
+1. [~] Uyandırma: yalnız "Liva"yı bilen küçük model eğitildi (`tools/liva/`), telefonda sessiz denendi ("Liva feneri aç" tek nefeste). Ölçüm: `docs/olcum/liva-2026-12-28.md`. Kalan: gerçek konuşma eklenmiş yeni eğitim (yanlış açılmayı azaltmak).
 2. [x] Anlama (1. versiyon, telefonda denendi): bilgi soruları, "resmi göster", "X indir / kaldır", nöbetçi eczane, gün+saat birlikte, "eski haline getir", süre ekleme, "bir iki fiske", "hayır, takvimi aç".
 3. [~] Gereksiz onaylar kalktı (1. versiyon); Play Store sayfası maskelenmiyor. Kalan: tarayıcıdaki herkese açık sayfalar.
 4. [ ] Bulut ajanı: yarıda bırakmama, hız.
-5. [ ] Uygulama içi işler (WhatsApp konum/kişi, galeri, YouTube beğen/paylaş ...) ve yetenek listesi belgesi.
+5. [x] Uygulama içi işler ve yetenek listesi (2. versiyon, `docs/ISLEMLER.md`). WhatsApp konum/kişi gönderme yazıldı ama telefonda denenmedi.
 6. [ ] Akıcı sohbet: söz kesme, takip dinlemesi, hız.
 7. [ ] Arayüz.

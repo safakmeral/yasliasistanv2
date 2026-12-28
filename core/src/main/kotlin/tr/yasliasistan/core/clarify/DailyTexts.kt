@@ -4,6 +4,10 @@ import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.MediaKey
 import tr.yasliasistan.core.decision.PhoneMove
+import tr.yasliasistan.core.decision.PersonDeed
+import tr.yasliasistan.core.decision.PhonePage
+import tr.yasliasistan.core.decision.PhoneThing
+import tr.yasliasistan.core.decision.ScreenDeed
 import tr.yasliasistan.core.decision.PhoneToggle
 import tr.yasliasistan.core.decision.Restorable
 import tr.yasliasistan.core.decision.SearchPlace
@@ -126,7 +130,7 @@ object DailyTexts {
     fun whichVideo() = "Hangi videoya yazacağımı bilemedim. Önce videoyu açın, sonra yorumunuzu söyleyin."
     fun commentLeft() = "Yorumunuz yazılı duruyor ama gönder düğmesinden emin olamadım. Yazının sağındaki düğmeye siz dokunun."
 
-    fun scrolling(s: DailyAction.ScrollPage) = if (s.down) "Aşağı iniyorum." else "Yukarı çıkıyorum."
+    fun scrolling(s: DailyAction.ScrollPage) = if (s.toEnd) (if (s.down) "Sayfanın sonuna iniyorum." else "Sayfanın başına çıkıyorum.") else if (s.down) "Aşağı iniyorum." else "Yukarı çıkıyorum."
     fun confirmScrolling(s: DailyAction.ScrollPage) = if (s.down) "Sayfayı aşağı kaydırayım mı?" else "Sayfayı yukarı kaydırayım mı?"
 
     fun timer(t: DailyAction.StartTimer) = if (t.label == null) "${cap(length(t.seconds))} sayıyorum." else "${cap(length(t.seconds))} sonra hatırlatacağım: ${t.label}."
@@ -276,6 +280,14 @@ object DailyTexts {
         PhoneMove.BACK -> "Geri dönüyorum."
         PhoneMove.NOTIFICATIONS -> "Bildirimlerinizi açıyorum."
         PhoneMove.SCREENSHOT -> "Ekran görüntüsü alıyorum."
+        PhoneMove.RECENTS -> "Son uygulamalarınızı gösteriyorum."
+        PhoneMove.CLOSE_APPS -> "Açık uygulamaları kapatıyorum."
+        PhoneMove.PREVIOUS_APP -> "Önceki uygulamaya dönüyorum."
+        PhoneMove.LOCK -> "Ekranı kilitliyorum."
+        PhoneMove.POWER_MENU -> "Kapatma menüsünü açıyorum."
+        PhoneMove.ANSWER -> "Telefonu açıyorum."
+        PhoneMove.HANG_UP -> "Telefonu kapatıyorum."
+        PhoneMove.CLEAR_NOTIFICATIONS -> "Bildirimleri temizliyorum."
     }
 
     fun confirmMove(m: PhoneMove) = when (m) {
@@ -283,6 +295,180 @@ object DailyTexts {
         PhoneMove.BACK -> "Geri döneyim mi?"
         PhoneMove.NOTIFICATIONS -> "Bildirimlerinizi açayım mı?"
         PhoneMove.SCREENSHOT -> "Ekran görüntüsü alayım mı?"
+        PhoneMove.RECENTS -> "Son uygulamalarınızı göstereyim mi?"
+        PhoneMove.CLOSE_APPS -> "Açık uygulamaları kapatayım mı?"
+        PhoneMove.PREVIOUS_APP -> "Önceki uygulamaya döneyim mi?"
+        PhoneMove.LOCK -> "Ekranı kilitleyeyim mi?"
+        PhoneMove.POWER_MENU -> "Kapatma menüsünü açayım mı?"
+        PhoneMove.ANSWER -> "Telefonu açayım mı?"
+        PhoneMove.HANG_UP -> "Telefonu kapatayım mı?"
+        PhoneMove.CLEAR_NOTIFICATIONS -> "Bildirimleri temizleyeyim mi?"
+    }
+
+    private fun thingName(x: PhoneThing) = when (x) {
+        PhoneThing.RECORDER -> "ses kaydedici"
+        PhoneThing.STOPWATCH -> "kronometre"
+        PhoneThing.WORLD_CLOCK -> "dünya saati"
+        PhoneThing.CONTACTS -> "rehberiniz"
+        PhoneThing.MESSAGES -> "mesajlarınız"
+        PhoneThing.MAIL -> "e-postalarınız"
+        PhoneThing.FILES -> "dosyalarınız"
+        PhoneThing.CALENDAR -> "takviminiz"
+        PhoneThing.STORE_UPDATES -> "uygulama güncellemeleri"
+        PhoneThing.TRAFFIC -> "trafik durumu"
+        PhoneThing.MY_PLACE -> "bulunduğunuz yer"
+        PhoneThing.QR -> "kamera"
+    }
+
+    fun openingThing(x: PhoneThing) = "${cap(thingName(x))} açılıyor."
+    fun thingOpen(x: PhoneThing) = when (x) {
+        PhoneThing.RECORDER -> "Ses kaydedici açık. Kaydı başlatmak için kırmızı düğmeye dokunun."
+        PhoneThing.STOPWATCH -> "Kronometre açık. Başlat'a dokunun."
+        PhoneThing.STORE_UPDATES -> "Uygulama güncellemeleri ekranda. Tümünü güncelle'ye dokunun."
+        PhoneThing.TRAFFIC -> "Trafik haritada. Kırmızı yollar kalabalık, yeşiller açık."
+        PhoneThing.MY_PLACE -> "Haritadaki mavi nokta sizsiniz."
+        PhoneThing.QR -> "Kamera açık. Kareli kodu ekranın ortasına getirin, çıkan bağlantıya dokunun."
+        PhoneThing.MESSAGES -> "Mesajlarınız ekranda. En yenisi en üstte."
+        PhoneThing.MAIL -> "E-postalarınız ekranda. En yenisi en üstte."
+        else -> "${cap(thingName(x))} ekranda."
+    }
+
+    fun readingScreen() = "Ekranda yazanları okuyorum."
+    fun lookingUp() = "Hemen bakıyorum."
+    fun askHome() = "Ev adresinizi bilmiyorum. Mahalle, sokak ve ilçeyi söyler misiniz? Yalnız bu telefonda saklarım."
+    fun noting(n: DailyAction.Note) = when (n.deed) {
+        DailyAction.Note.Deed.ADD -> if (n.shopping) "Listeye yazıyorum." else "Not ediyorum."
+        DailyAction.Note.Deed.READ -> if (n.shopping) "Listenize bakıyorum." else "Notlarınıza bakıyorum."
+        DailyAction.Note.Deed.REMOVE -> "Listeden çıkarıyorum."
+        DailyAction.Note.Deed.CLEAR -> "Siliyorum."
+    }
+    fun confirmNote(n: DailyAction.Note) = when (n.deed) {
+        DailyAction.Note.Deed.CLEAR -> if (n.shopping) "Alışveriş listeniz tamamen silinsin mi?" else "Bütün notlarınız silinsin mi?"
+        else -> noting(n).removeSuffix("yorum.") + "yorum, doğru mu?"
+    }
+
+    fun withPerson(w: DailyAction.WithPerson) = w.contact.displayName.let { who ->
+        when (w.deed) {
+            PersonDeed.OPEN_CHAT, PersonDeed.VOICE_MESSAGE -> "$who ile yazışmanız açılıyor."
+            PersonDeed.SAY_NUMBER, PersonDeed.SHOW_CARD -> "$who için rehbere bakıyorum."
+            PersonDeed.SEND_LOCATION, PersonDeed.SEND_LIVE_LOCATION -> "Konumunuzu gönderiyorum."
+            PersonDeed.SEND_CONTACT -> "Numarayı gönderiyorum."
+        }
+    }
+
+    fun confirmWithPerson(w: DailyAction.WithPerson, app: String?) = w.contact.displayName.let { who ->
+        when (w.deed) {
+            PersonDeed.SEND_LOCATION -> "$app uygulamasından $who kişisine şu anki konumunuzu göndereyim mi?"
+            PersonDeed.SEND_LIVE_LOCATION -> "$app uygulamasından $who kişisine canlı konumunuzu göndereyim mi? Bir süre nerede olduğunuzu görür."
+            PersonDeed.SEND_CONTACT -> "$who kişisine ${w.other?.displayName} için kayıtlı numarayı göndereyim mi?"
+            else -> "$who kişisi, doğru mu?"
+        }
+    }
+
+    /** What the page is about, as the object of a sentence. */
+    private fun pageName(p: PhonePage) = when (p) {
+        PhonePage.RINGTONE -> "ses ve zil sesi ayarları"
+        PhonePage.STORAGE -> "depolama alanı"
+        PhonePage.BATTERY_USE -> "pil kullanımı"
+        PhonePage.BATTERY_SAVER -> "pil tasarrufu"
+        PhonePage.UPDATE -> "yazılım güncelleme sayfası"
+        PhonePage.LANGUAGE -> "dil ayarları"
+        PhonePage.KEYBOARD -> "klavye ayarları"
+        PhonePage.FINGERPRINT -> "parmak izi ve güvenlik ayarları"
+        PhonePage.LOCK -> "ekran kilidi ve güvenlik ayarları"
+        PhonePage.PRIVACY -> "izin ve gizlilik ayarları"
+        PhonePage.APPS -> "yüklü uygulamalar"
+        PhonePage.NFC -> "NFC ayarı"
+        PhonePage.HOTSPOT -> "internet paylaşma ayarı"
+        PhonePage.WIFI_LIST -> "Wi-Fi ağları"
+        PhonePage.BLUETOOTH_LIST -> "Bluetooth cihazları"
+        PhonePage.DATA_USAGE -> "internet kullanımı"
+        PhonePage.NIGHT_LIGHT -> "göz konforu ayarı"
+        PhonePage.SCREEN_SAVER -> "ekran koruyucu ayarı"
+        PhonePage.DISPLAY -> "ekran ayarları"
+        PhonePage.DATE_TIME -> "tarih ve saat ayarı"
+        PhonePage.ACCESSIBILITY -> "erişilebilirlik ayarları"
+        PhonePage.ACCOUNTS -> "hesaplar"
+        PhonePage.DEFAULT_APPS -> "varsayılan uygulamalar"
+        PhonePage.CAST -> "ekranı yansıtma sayfası"
+        PhonePage.PRINT -> "yazıcı ayarları"
+        PhonePage.ABOUT -> "telefon bilgileri"
+        PhonePage.NOTIFICATIONS -> "bildirim ayarları"
+        PhonePage.EMERGENCY_INFO -> "acil durum bilgileri"
+        PhonePage.LOCATION -> "konum ayarları"
+        PhonePage.SIM -> "SIM kart ayarları"
+        PhonePage.APP_NOTIFICATIONS -> "bildirim ayarları"
+        PhonePage.APP_INFO -> "uygulama bilgileri"
+    }
+
+    /** What is left to the user there. */
+    private fun pageHint(p: PhonePage) = when (p) {
+        PhonePage.RINGTONE -> " Zil sesi satırına dokunup beğendiğinizi seçin."
+        PhonePage.WIFI_LIST -> " Bağlanmak istediğinize dokunun."
+        PhonePage.BLUETOOTH_LIST -> " Bağlamak istediğinize dokunun."
+        PhonePage.HOTSPOT, PhonePage.NFC, PhonePage.NIGHT_LIGHT, PhonePage.BATTERY_SAVER -> " Düğmesine dokunup açabilirsiniz."
+        PhonePage.APP_NOTIFICATIONS -> " Üstteki düğmeyle açıp kapatabilirsiniz."
+        PhonePage.APP_INFO -> " İzinler ve depolama buradan değişir."
+        PhonePage.CAST -> " Televizyonunuzun adına dokunun."
+        else -> ""
+    }
+
+    fun openingPage(p: PhonePage) = "${cap(pageName(p))} açılıyor."
+    fun confirmPage(p: PhonePage) = "${cap(pageName(p))} açılsın mı?"
+    fun pageOpen(p: PhonePage, app: tr.yasliasistan.core.decision.InstalledApp? = null) =
+        (if (app == null) cap(pageName(p)) else "${app.label} için ${pageName(p)}") + " ekranda." + pageHint(p)
+    fun openingAppPage(p: PhonePage, app: tr.yasliasistan.core.decision.InstalledApp) = "${app.label} için ${pageName(p)} açılıyor."
+
+    fun pressing(d: ScreenDeed) = when (d) {
+        ScreenDeed.LIKE -> "Beğeniyorum."
+        ScreenDeed.SUBSCRIBE -> "Abone oluyorum."
+        ScreenDeed.SHARE -> "Paylaşma seçeneklerini açıyorum."
+        ScreenDeed.FULL_SCREEN -> "Tam ekran yapıyorum."
+        ScreenDeed.SKIP_AD -> "Reklamı geçiyorum."
+        ScreenDeed.CAPTIONS -> "Altyazıya dokunuyorum."
+        ScreenDeed.WATCH_LATER -> "Daha sonra izlemek için kaydediyorum."
+        ScreenDeed.FAVOURITE -> "Favorilere ekliyorum."
+        ScreenDeed.DELETE -> "Siliyorum."
+        ScreenDeed.REFRESH -> "Sayfayı yeniliyorum."
+        ScreenDeed.NEW_TAB -> "Yeni sekme açıyorum."
+        ScreenDeed.SHUTTER -> "Çekiyorum."
+        ScreenDeed.SPEAKER -> "Hoparlöre dokunuyorum."
+        ScreenDeed.FLIP_CAMERA -> "Kamerayı çeviriyorum."
+    }
+
+    fun confirmPressing(d: ScreenDeed) = when (d) {
+        ScreenDeed.DELETE -> "Ekrandakini sileyim mi?"
+        ScreenDeed.LIKE -> "Beğeneyim mi?"
+        ScreenDeed.SUBSCRIBE -> "Kanala abone olayım mı?"
+        ScreenDeed.SHARE -> "Paylaşma seçeneklerini açayım mı?"
+        else -> "Bunu yapayım mı?"
+    }
+
+    fun pressed(d: ScreenDeed) = when (d) {
+        ScreenDeed.LIKE -> "Beğendim."
+        ScreenDeed.SUBSCRIBE -> "Abone oldum."
+        ScreenDeed.SHARE -> "Kiminle paylaşacağınızı seçin."
+        ScreenDeed.FULL_SCREEN -> "Tam ekran oldu."
+        ScreenDeed.SKIP_AD -> "Reklamı geçtim."
+        ScreenDeed.CAPTIONS -> "Altyazı düğmesine dokundum."
+        ScreenDeed.WATCH_LATER -> "Kaydettim."
+        ScreenDeed.FAVOURITE -> "Favorilere ekledim."
+        ScreenDeed.DELETE -> "Sildim."
+        ScreenDeed.REFRESH -> "Sayfayı yeniledim."
+        ScreenDeed.NEW_TAB -> "Yeni sekme açık."
+        ScreenDeed.SHUTTER -> "Çektim."
+        ScreenDeed.SPEAKER -> "Hoparlöre dokundum."
+        ScreenDeed.FLIP_CAMERA -> "Kamerayı çevirdim."
+    }
+
+    fun storage(s: PhoneFacts.Storage): String {
+        val free = s.freeBytes / 1_000_000_000.0
+        val total = s.totalBytes / 1_000_000_000.0
+        // Sold as 64, 128, 256: the system's own share is counted in.
+        val sold = generateSequence(8) { it * 2 }.first { it >= total * 0.98 }
+        val left = if (free < 10) String.format(java.util.Locale.forLanguageTag("tr"), "%.1f", free) else free.toInt().toString()
+        val tight = if (free < total * 0.1) " Yer azalmış, kullanmadığınız fotoğraf ve uygulamaları silebilirsiniz." else ""
+        return "$sold gigabaytın $left gigabaytı boş.$tight"
     }
 
     fun screenStep(s: SystemScreen, up: Boolean) = when (s) {

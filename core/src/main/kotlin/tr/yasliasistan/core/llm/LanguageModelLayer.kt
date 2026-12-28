@@ -579,8 +579,12 @@ class LanguageModelLayer(
             SafeLog.event(TAG, "job noted=$kept steps=${steps.size}")
         }
         returnsAfterRun = job.goesBack
-        return phrases.planDone()
+        // "Duvar kâğıdımı değiştir" ends at the page where one is chosen: that is not "istediğiniz oldu".
+        return if (!job.goesBack && leavesChoice(plan.command)) phrases.chooseYourself() else phrases.planDone()
     }
+
+    private fun leavesChoice(command: String): Boolean =
+        Regex("\\b(duvar kag\\w*|tema\\w*|arka plan\\w*|yazi tip\\w*|zil ses\\w*|melodi\\w*|profil (foto|resm)\\w*)( \\w+)? (degistir|sec|ayarla|koy)\\w*").containsMatchIn(TurkishText.normalize(command.substringBefore('\n')))
 
     private fun stuck(plan: Action.RunPlan, job: Job): String {
         unfinished = plan.command.substringBefore('\n') to clock()

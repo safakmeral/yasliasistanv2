@@ -55,13 +55,15 @@ class TalkProbeActivity : Activity() {
                 }
                 tts.shutdown()
                 val begin = SystemClock.elapsedRealtime()
-                var read = -1L
+                // For a moment two microphones are open (the hand-over after a call): each goes on where it was.
+                val places = java.util.concurrent.ConcurrentHashMap<Long, Long>()
                 MicSource.replacement = { frame ->
                     // Two readers one after another go on where the clock is, as with a real microphone.
                     val now = (SystemClock.elapsedRealtime() - begin) * RATE / 1000
-                    if (read < 0 || kotlin.math.abs(now - read) > RATE / 5) read = now
+                    val me = Thread.currentThread().id
+                    val read = places[me]?.takeIf { kotlin.math.abs(now - it) <= RATE / 5 } ?: now
                     for (i in frame.indices) frame[i] = sound.getOrElse((read + i).toInt()) { 0 }
-                    read += frame.size
+                    places[me] = read + frame.size
                 }
                 Log.i(TAG, "BEGIN")
                 main.postDelayed({ MicSource.replacement = null; Log.i(TAG, "END") }, total * 1000L)

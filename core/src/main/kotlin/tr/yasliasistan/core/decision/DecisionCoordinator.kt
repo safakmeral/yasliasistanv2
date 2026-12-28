@@ -295,7 +295,7 @@ class DecisionCoordinator(
             is ConversationContext.Prepared.Ready -> SourcedDecision(prepared.decision, DecisionSource.RULE) to prepared.reason
             is ConversationContext.Prepared.Decide ->
                 if (prepared.rewritten) {
-                    engine.resolveByRules(prepared.command)?.let { it to prepared.reason }
+                    byOwnWords(command, prepared)?.let { it to prepared.reason } ?: engine.resolveByRules(prepared.command)?.let { it to prepared.reason }
                         ?: (engine.resolve(command) to Reason.Direct)
                 } else {
                     engine.resolve(prepared.command) to prepared.reason
@@ -349,9 +349,13 @@ class DecisionCoordinator(
         val ctx = context ?: return engine.resolveByRules(command)?.let { it to Reason.Direct }
         return when (val prepared = ctx.prepare(command)) {
             is ConversationContext.Prepared.Ready -> SourcedDecision(prepared.decision, DecisionSource.RULE) to prepared.reason
-            is ConversationContext.Prepared.Decide -> engine.resolveByRules(prepared.command)?.let { it to prepared.reason }
+            is ConversationContext.Prepared.Decide -> (byOwnWords(command, prepared) ?: engine.resolveByRules(prepared.command))?.let { it to prepared.reason }
         }
     }
+
+    /** A phrase is learned because no rule knew it; a rule that came with a later version of the app knows better. */
+    private fun byOwnWords(command: Command, prepared: ConversationContext.Prepared.Decide): SourcedDecision? =
+        if (!prepared.learned) null else engine.resolveByRules(command)?.takeIf { (it.decision as? Decision.Act)?.certain == true }
 
     /**
      * G-24: no action in a bank / payment app. An action on one becomes the spoken refusal; bank apps

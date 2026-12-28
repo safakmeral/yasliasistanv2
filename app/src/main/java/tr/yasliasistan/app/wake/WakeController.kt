@@ -27,7 +27,14 @@ class WakeController(private val context: Context, onStop: () -> Boolean = { fal
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(AudioManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
-    private val listener = WakeListener(context, onStop, onWake)
+    /** The turn that runs was opened by "Liva", and whether anything was said in it. */
+    private var called = false
+    private var spoken = false
+    private val listener = WakeListener(context, onStop) {
+        called = true
+        spoken = false
+        onWake()
+    }
     private val scope = MainScope()
     private var battery = 100
     private var charging = false
@@ -49,8 +56,16 @@ class WakeController(private val context: Context, onStop: () -> Boolean = { fal
             if (field == value) return
             field = value
             // A little later when it becomes free, so the end of its own voice is not listened to.
-            if (value) update() else main.postDelayed(::update, AFTER_SESSION_MS)
+            if (value) return update()
+            if (called) listener.wasCall(spoken)
+            called = false
+            main.postDelayed(::update, AFTER_SESSION_MS)
         }
+
+    /** Words came and are being worked on. */
+    fun wordsHeard() {
+        spoken = true
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {

@@ -31,10 +31,26 @@ class CallTail(private val seconds: Int = 7) {
         heard = 0
     }
 
+    /** The sound since a call, still growing. */
+    class Live(private val tail: CallTail, private val from: Long, private val over: () -> Unit) {
+        fun take(): ShortArray = tail.since(from).also { over() }
+    }
+
     companion object {
         private const val RATE = WavAudio.WHISPER_RATE
         private const val FRESH_MS = 2_000L
         private var waiting: Pair<ShortArray, Long>? = null
+        private var live: Pair<Live, Long>? = null
+
+        /** The wake microphone goes on until the next one is open, so no word falls between the two. */
+        @Synchronized
+        fun offerLive(l: Live, nowMs: Long) {
+            live = l to nowMs
+        }
+
+        /** For the turn that opens now; its microphone takes the sound with [Live.take] once it is open itself. */
+        @Synchronized
+        fun takeLive(nowMs: Long): Live? = live?.also { live = null }?.takeIf { (_, at) -> nowMs - at <= FRESH_MS }?.first
 
         /** For the turn that opens now. */
         @Synchronized

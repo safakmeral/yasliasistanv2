@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import tr.yasliasistan.core.dialog.VoiceCommands
 import tr.yasliasistan.core.log.SafeLog
+import tr.yasliasistan.core.wake.CallGate
 import tr.yasliasistan.core.wake.WakePhrase
 import tr.yasliasistan.speech.ears.SmallEar
 import java.util.concurrent.Executors
@@ -13,9 +14,9 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Waits for "Liva" (B8, optional, off by default). The microphone stream is only measured for
- * loudness; a short spoken piece goes to the Turkish model inside the app ([SmallEar]; where that cannot run,
- * the small Whisper model) and is wiped right after.
+ * Waits for "Liva" (B8, optional, off by default). A model that knows only this word hears it in the running sound
+ * ([CallSpotter]), also from far away and through noise. Beside it a short spoken piece goes to the Turkish model
+ * inside the app ([SmallEar]; where that cannot run, the small Whisper model) and is wiped right after.
  * Nothing is stored, logged or sent. Main thread only; [onWake] comes on the main thread.
  */
 class WakeListener(
@@ -32,6 +33,10 @@ class WakeListener(
     private val decoding = AtomicBoolean(false)
     private var recorder: MicRecorder? = null
 
+    /** Closing, but its last sound is still wanted by the turn the call opens. */
+    private var handingOver: MicRecorder? = null
+    private val gate = CallGate()
+
     val modelReady: Boolean get() = SmallEar.available || (WhisperNative.isAvailable && models.find(MODEL.fileName) != null)
 
     val listening: Boolean get() = recorder != null
@@ -42,13 +47,28 @@ class WakeListener(
         val segments = WakeSegmenter()
         val tail = CallTail()
         var began = 0L
+        var spotter: CallSpotter? = null
+        var called = false
+        gate.reset()
         lateinit var own: MicRecorder
         own = MicRecorder(object : MicRecorder.Callbacks {
-            override fun onStarted() = SafeLog.event(TAG, "waiting for the call")
+            override fun onStarted() {
+                spotter = CallSpotters.create?.invoke()
+                SafeLog.event(TAG, "waiting for the call, spotter=${spotter != null}")
+            }
 
             override fun onFrame(frame: ShortArray, length: Int) {
                 val before = segments.speaking
                 tail.append(frame, length)
+                if (called) return // only the sound for the turn that opens now
+                val score = spotter?.hear(frame, length) ?: -1f
+                if (score >= 0 && gate.isCall(score, SystemClock.elapsedRealtime())) {
+                    called = true
+                    SafeLog.event(TAG, "called, score=${(score * 100).toInt()}")
+                    val from = tail.heard - AFTER_WORD
+                    main.post { if (recorder === own) woken(own, tail, from) }
+                    return
+                }
                 val clip = segments.onFrame(frame, length)
                 // The detector notices speech a few frames late.
                 if (!before && segments.speaking) began = tail.heard - LEAD
@@ -67,8 +87,13 @@ class WakeListener(
             override fun onClosed(error: MicRecorder.MicError?) {
                 segments.wipe()
                 tail.wipe()
+                spotter?.close()
+                spotter = null
                 SafeLog.event(TAG, "microphone closed error=$error")
-                main.post { if (recorder === own) recorder = null }
+                main.post {
+                    if (recorder === own) recorder = null
+                    if (handingOver === own) handingOver = null
+                }
             }
         })
         recorder = own
@@ -79,9 +104,20 @@ class WakeListener(
     }
 
     fun stop() {
-        recorder?.requestStop()
+        recorder?.takeIf { it !== handingOver }?.requestStop()
         recorder = null
         SmallEar.keep = false
+    }
+
+    /** Whether somebody went on after the last call; when nobody did, the next one has to be clearer for a while. */
+    fun wasCall(real: Boolean) = if (real) gate.wasCall() else gate.wasNoCall(SystemClock.elapsedRealtime())
+
+    private fun woken(own: MicRecorder, tail: CallTail, from: Long) {
+        handingOver = own
+        CallTail.offerLive(CallTail.Live(tail, from) { own.requestStop() }, SystemClock.elapsedRealtime())
+        // Nobody took it (another recognizer with its own microphone): it must not stay open beside that one.
+        main.postDelayed({ own.requestStop() }, HAND_OVER_MS)
+        onWake()
     }
 
     fun release() {
@@ -116,6 +152,10 @@ class WakeListener(
         /** The smallest model: this runs again and again while the screen is on. */
         val MODEL: WhisperModelSpec = WhisperModelCatalog.TINY
         private const val TAG = "WakeListener"
+
+        /** The word is over a moment before it is recognized; what follows it belongs to the command. */
+        private const val AFTER_WORD = MicRecorder.RATE * 15L / 100
+        private const val HAND_OVER_MS = 700L
 
         /** 300 ms before the detector noticed the voice. */
         private const val LEAD = MicRecorder.RATE * 3L / 10

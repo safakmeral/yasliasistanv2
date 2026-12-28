@@ -109,7 +109,7 @@ internal object ReachIntents {
 
     private fun isDownload(w: String) = w.startsWith("indirilen") || w.startsWith("indirdik") || w.startsWith("indirdig") || w.startsWith("indirmeler")
 
-    private val downloadGlue = Regex("^(klasor|dosya|belge|telefon)\\w*$|^(ac|acar|acsana|goster|gosterir|gir|bak|bakar|bul|bulur|nerede|nerde|var|neler|sey|seyler|seyleri|icine|icini|acabilir|gorebilir|gormek|bakmak|girmek|acmak)$")
+    private val downloadGlue = Regex("^(klasor|dosya|belge|telefon|pdf|evrak)\\w*$|^(ac|acar|acsana|goster|gosterir|gir|bak|bakar|bul|bulur|nerede|nerde|var|neler|sey|seyler|seyleri|icine|icini|acabilir|gorebilir|gormek|bakmak|girmek|acmak)$")
 
     private fun downloads(t: List<String>): Decision? =
         if (t.any(::isDownload) && t.all { isDownload(it) || Daily.isPolite(it) || downloadGlue.matches(it) }) {
@@ -129,7 +129,7 @@ internal object ReachIntents {
     private fun isTurnOn(w: String) = CommandWords.isVerbOf(w, "ac", "koy", "baslat") || w in setOf("acar", "acsana", "acabilir", "koyar", "koysana")
 
     /** Things that ring or play but are not on YouTube. */
-    private val notMedia = Regex("^(alarm|zil|telefon|saat|mesaj|kapi|korna|radyo|ses|galeri|foto|resim|resm|kamera|cektig|hatirlat|bildirim)\\w*$")
+    private val notMedia = Regex("^(alarm|zil|telefon|saat|mesaj|kapi|korna|radyo|ses|galeri|foto|resim|resm|kamera|cektig|hatirlat|bildirim|gecmis|indirdig|pdf|dosya|belge)\\w*$")
 
     /**
      * "Müslüm Gürses dinlemek istiyorum", "bana bir türkü çal", "YouTube'dan Neşet Ertaş aç": the song or
@@ -143,7 +143,7 @@ internal object ReachIntents {
         val watch = t.any(::isWatch)
         val media = t.any(::isSong) || t.any(::isVideo) || tube
         if (!hear && !watch && !(media && t.any(::isTurnOn))) return null
-        if (t.any(notMedia::matches) || t.size > MAX_LISTEN_WORDS || t.any { it.startsWith("durdur") || it.startsWith("kapat") }) return null
+        if (t.any(notMedia::matches) || t.size > MAX_LISTEN_WORDS || t.any { it.startsWith("durdur") || it.startsWith("kapat") || it.startsWith("gecmis") }) return null
         val said = SpokenWords.of(command.raw).words
         if (namesOtherApp(t, apps)) return null
         val q = playQuery(said)
@@ -262,7 +262,7 @@ internal object ReachIntents {
         if (t.none(::isPicture) || t.any(::isYouTube)) return null
         val web = t.any(::isWeb)
         val show = t.any { isSearchVerb(it) || CommandWords.isVerbOf(it, "ac", "cikar") || it == "gormek" || it == "goreyim" }
-        if (!show || t.size > 10 || t.any { it.startsWith("galeri") || it.startsWith("cek") || it.startsWith("telefon") || it.startsWith("album") || it.startsWith("whatsap") || it == "son" }) return null
+        if (!show || t.size > 10 || t.any { it.startsWith("galeri") || it.startsWith("cek") || it.startsWith("telefon") || it.startsWith("album") || it.startsWith("whatsap") || it == "son" || it.startsWith("silinen") || it.startsWith("sildig") || Regex("^(foto\\w*|resim\\w*)(lar|ler)(im|imi|imda|da|de|imde|imin)$").matches(it) }) return null
         val left = words.filterNot { w -> w.norm.split(' ').any { isPicture(it) || isWeb(it) || isSearchVerb(it) || CommandWords.isVerbOf(it, "ac", "cikar") || it == "gormek" || it == "goreyim" } }
             .dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
         // "Ayşe'nin resmini göster": a person's picture is on this phone, not on the internet.

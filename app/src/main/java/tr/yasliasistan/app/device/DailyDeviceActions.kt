@@ -11,6 +11,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
@@ -18,6 +19,7 @@ import android.provider.CalendarContract
 import android.provider.CallLog
 import android.provider.ContactsContract
 import android.provider.MediaStore
+import android.provider.Settings
 import tr.yasliasistan.app.accessibility.ScreenActions
 import tr.yasliasistan.app.emergency.EmergencyActivity
 import tr.yasliasistan.app.session.DeviceResult
@@ -39,9 +41,25 @@ class AndroidPhoneFacts(context: Context) : PhoneFacts {
 
     override fun district(): String? = DutyMemory.district(context)
 
+    override fun home(): String? = OwnWords.with(context).home()
+
     override fun duty(): List<String> = DutyMemory.lately()
 
     override fun sound(): PhoneFacts.Sound? = sound.state()
+
+    override fun storage(): PhoneFacts.Storage? = runCatching {
+        val s = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+        PhoneFacts.Storage(s.availableBytes, s.totalBytes)
+    }.getOrNull()
+
+    /** The name on the box when the phone tells it ("Galaxy A15"), else the maker's code. */
+    override fun model(): String? {
+        val maker = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.titlecase() }
+        val name = Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { n -> Regex("(?i)galaxy|redmi|xiaomi|poco|pixel|moto|oppo|realme|vivo|huawei|honor|nokia|tecno|infinix|casper|reeder|general mobile").containsMatchIn(n) && "'" !in n && "’" !in n }
+        return listOfNotNull(maker, name ?: Build.MODEL).joinToString(" ").trim().takeIf { it.isNotEmpty() }
+    }
+
+    override fun system(): String = "Android ${Build.VERSION.RELEASE}"
 
     override fun battery(): PhoneFacts.Battery? {
         val i = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
@@ -98,6 +116,13 @@ internal class DailyDeviceActions(private val context: Context) {
             Intent("android.intent.action.VIEW_DOWNLOADS").fresh(),
             failed = "Dosya uygulamasını açamadım.",
         )
+        is DailyAction.OpenPage -> PageTask(context).run(action)
+        is DailyAction.OpenSite -> start("${action.name} ekranda.", Intent(Intent.ACTION_VIEW, Uri.parse(action.url)), failed = "Bunu açacak bir uygulama bulamadım.")
+        is DailyAction.GoHome -> {
+            if (action.remember) OwnWords.with(context).rememberHome(action.address)
+            search(DailyAction.Search(SearchPlace.ROUTE, action.address))
+        }
+        is DailyAction.Note -> DeviceResult.Done(tr.yasliasistan.core.context.NoteBook(OwnWords.with(context)).run(action))
         DailyAction.ShowCalls -> start(
             "Aramalarınız ekranda.",
             Intent(Intent.ACTION_VIEW).setType(CallLog.Calls.CONTENT_TYPE).fresh(),
@@ -133,7 +158,8 @@ internal class DailyDeviceActions(private val context: Context) {
         // Several screen steps: AndroidDeviceActions.runAsync.
         is DailyAction.SetSwitch, is DailyAction.CallNumber, is DailyAction.Teach, is DailyAction.CancelAlarm, DailyAction.CancelTimer,
         is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage, is DailyAction.WriteComment,
-        is DailyAction.StoreJob, is DailyAction.RemoveApp, is DailyAction.FindPharmacy, is DailyAction.Restore -> DeviceResult.Failed(null)
+        is DailyAction.OpenThing, is DailyAction.ReadScreen, is DailyAction.LookUp, is DailyAction.WithPerson,
+        is DailyAction.Press, is DailyAction.StoreJob, is DailyAction.RemoveApp, is DailyAction.FindPharmacy, is DailyAction.Restore -> DeviceResult.Failed(null)
     }
 
     private fun alarm(a: DailyAction.SetAlarm): DeviceResult {
@@ -172,6 +198,12 @@ internal class DailyDeviceActions(private val context: Context) {
                 main.postDelayed({ ScreenActions.global?.invoke(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT) }, SCREENSHOT_DELAY_MS)
                 return DeviceResult.Done("Ekranın resmini çektim. Fotoğraflarınızda bulabilirsiniz.")
             }
+            PhoneMove.RECENTS -> AccessibilityService.GLOBAL_ACTION_RECENTS to "Son uygulamalarınız ekranda."
+            PhoneMove.LOCK -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN to "Kilitledim." else return DeviceResult.Failed("Bu telefonda kilitleyemiyorum, yandaki düğmeye bir kez basın.", final = true)
+            PhoneMove.POWER_MENU -> AccessibilityService.GLOBAL_ACTION_POWER_DIALOG to "Kapatmak ya da yeniden başlatmak için ekrandakine dokunun."
+            // The key of a headset: takes a ringing call, ends a running one. No permission is needed for it.
+            PhoneMove.ANSWER, PhoneMove.HANG_UP -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) AccessibilityService.GLOBAL_ACTION_KEYCODE_HEADSETHOOK to "" else return DeviceResult.Failed("Bu telefonda aramaya ben dokunamıyorum.", final = true)
+            PhoneMove.CLOSE_APPS, PhoneMove.PREVIOUS_APP, PhoneMove.CLEAR_NOTIFICATIONS -> return DeviceResult.Failed(null) // several steps: PressTask
         }
         return if (global(code)) DeviceResult.Done(done) else DeviceResult.Failed(null)
     }

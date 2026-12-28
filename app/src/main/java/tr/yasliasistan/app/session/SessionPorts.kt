@@ -62,5 +62,8 @@ interface SessionPorts {
 
 /** Runs decision work off the main thread and delivers its result back on the main thread. */
 interface Background {
+    /** A quick look that must not wait for the work that runs now (words said while the internet is being asked). */
+    fun <T> look(work: () -> T, deliver: (T) -> Unit) = run(work, deliver)
+
     fun <T> run(work: () -> T, deliver: (T) -> Unit)
 }

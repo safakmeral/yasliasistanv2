@@ -262,6 +262,11 @@ object ScreenActions {
     var pageTexts: (() -> List<String>)? = null
         internal set
 
+    /** What is written in front to be read, without buttons and the browser's own bars; null = no service. */
+    @Volatile
+    var readable: (() -> List<String>)? = null
+        internal set
+
     /** The site the browser in front shows, as its own address bar tells it ("eczaneler.gen.tr"); null = not known. */
     @Volatile
     var pageHost: (() -> String?)? = null

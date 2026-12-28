@@ -123,6 +123,25 @@ internal class ApprovedPressTask(
         press(PressTarget.Send(text, key), pkg, "Gönderdim.", "Mesajınız yazılı duruyor. Göndermek için Gönder düğmesine basın.", "Göndermedim.", done)
     }
 
+    /** The person's chat is opened and the user's place is sent from WhatsApp's own menu. */
+    fun location(number: String, name: String, pkg: String, live: Boolean, done: (DeviceResult) -> Unit) {
+        val digits = PhoneNumbers.forWhatsApp(number) ?: return done(DeviceResult.Failed("Bu kişinin numarası WhatsApp için uygun değil."))
+        if (!open(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=$digits")).setPackage(pkg))) return done(DeviceResult.Failed("WhatsApp'ı açamadım."))
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Done(PLACE_BY_HAND))
+        main.postDelayed({
+            runner.runTask(tr.yasliasistan.core.guide.LocationShare.steps(pkg, name.substringBefore(' '), live)) { outcome ->
+                SafeLog.event("ApprovedPress", "location $outcome")
+                done(
+                    when (outcome) {
+                        is TaskOutcome.Completed -> DeviceResult.Done(if (live) "Canlı konumunuzu gönderdim." else "Konumunuzu gönderdim.")
+                        is TaskOutcome.Stopped, is TaskOutcome.Declined -> DeviceResult.Failed("Göndermedim.")
+                        else -> DeviceResult.Done(PLACE_BY_HAND)
+                    },
+                )
+            }
+        }, OPEN_MS)
+    }
+
     private fun press(target: PressTarget, pkg: String?, ok: String, byHand: String, stopped: String, done: (DeviceResult) -> Unit) {
         val runner = ScreenActions.runner
         if (runner == null || pkg == null) return done(DeviceResult.Done(byHand))
@@ -156,6 +175,7 @@ internal class ApprovedPressTask(
         const val CALL_WAIT_MS = 4_000L
         const val CALL_POLL_MS = 200L
         const val CALLING = "Arıyorum."
+        const val PLACE_BY_HAND = "Konumu ben gönderemedim. Yazışmada ataç simgesine, sonra Konum'a dokunun."
         const val BY_HAND = "Numara hazır. Aramak için yeşil düğmeye basın."
     }
 }

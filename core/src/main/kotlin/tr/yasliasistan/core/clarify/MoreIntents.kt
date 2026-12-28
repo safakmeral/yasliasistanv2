@@ -1,0 +1,262 @@
+package tr.yasliasistan.core.clarify
+
+import tr.yasliasistan.core.decision.Command
+import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.Decision
+import tr.yasliasistan.core.decision.InstalledAppsSource
+import tr.yasliasistan.core.decision.PhoneMove
+import tr.yasliasistan.core.decision.PhonePage
+import tr.yasliasistan.core.decision.PhoneThing
+import tr.yasliasistan.core.decision.PhoneToggle
+import tr.yasliasistan.core.decision.SearchPlace
+import tr.yasliasistan.core.text.TurkishText
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/**
+ * The rest of what people ask of a phone every day (28.12.2026): the apps every phone has under some name, well-known
+ * sites, reading the page aloud, questions whose answer changes by the day, the time elsewhere. Each pattern covers the
+ * whole sentence, so a sentence with anything else in it goes on to the next layer.
+ */
+internal object MoreIntents {
+    private const val SHOW = "(ac|acar|acsana|goster|gosterir|goster(se)?ne|bak|bakar|bakalim|bakayim|gir|git|getir|baslat|oku|okur|neler|ne var|var mi|kontrol et|gormek istiyorum|gorebilir miyim)"
+    private val soft = setOf("lutfen", "bana", "hemen", "simdi", "misin", "misiniz", "musun", "musunuz", "hadi", "haydi", "bir", "acaba", "sana", "zahmet", "olmazsa")
+
+    private val things: List<Pair<PhoneThing, Regex>> = listOf(
+        PhoneThing.RECORDER to Regex("^(yeni )?ses (kayd\\w*|kaydet\\w*|kayit)( (cihazi\\w*|uygulamasi\\w*|al|yap|et|kaydet|$SHOW))*$|^sesimi kaydet\\w*$"),
+        PhoneThing.STOPWATCH to Regex("^kronometre\\w*( ($SHOW|calistir|kur|tut))?$"),
+        PhoneThing.WORLD_CLOCK to Regex("^dunya saat\\w*( $SHOW)?$"),
+        PhoneThing.CONTACTS to Regex("^(telefon )?(rehber|kisiler)(i|im|imi|e|ime|imde|de|imdeki|deki)?( (kisiler\\w*|kayitli\\w*))?( $SHOW)$"),
+        PhoneThing.MESSAGES to Regex("^(yeni |okunmamis |son )?((gelen|okunmamis|yeni) )?(sms|mesaj)(im|imi|lar|lari|larim|larimi|larima|i|ler|leri|lerim|lerimi)( (kutum\\w*|kutusu\\w*))?( $SHOW)?$|^(yeni |okunmamis )?mesaj(im)? (geldi mi|gelmis mi|var mi)$"),
+        PhoneThing.MAIL to Regex("^(yeni |son |okunmamis )?((gelen|okunmamis|yeni) )?(e ?posta|eposta|mail|e ?mail)\\w*( kutum\\w*| kutusu\\w*)?( $SHOW)$|^(yeni )?(e ?posta|mail)\\w* (geldi mi|gelmis mi|var mi)$"),
+        PhoneThing.FILES to Regex("^(belge|dosya|evrak|pdf)(ler|lar)(im|i|imi|ime|a|e)?( yoneticisi\\w*| uygulamasi\\w*)?( $SHOW)$|^dosya yonetici\\w* $SHOW$"),
+        PhoneThing.CALENDAR to Regex("^(bugun |bugunku |yarin |yarinki |bu hafta |bu haftaki |haftalik )?(takvim(im|imi|imde|de|e|ime)|randevu(lar|larim|larimi|lari|m var mi|m ne zaman)|etkinlik(lerim|lerimi|ler)|program(im|imi|imda)|plan(larim|larimi))( (bugun|yarin|bu hafta|hafta sonu))?( $SHOW)?$|^(bugun|yarin) (randevum|programim|isim) (var mi|ne|nedir)$"),
+        PhoneThing.STORE_UPDATES to Regex("^(butun |tum |hepsini )*uygulamalar(i|im|imi|in hepsini|in tumunu) (guncelle\\w*|yenile\\w*)( var mi)?$|^uygulama guncellemeler\\w*( $SHOW)?$"),
+        PhoneThing.TRAFFIC to Regex("^(yollarda |yolda |su an(da|ki)? )?trafik( durumu\\w*)?( (nasil|var mi|yogun mu|ne durumda|$SHOW))?$|^yollar (acik mi|nasil|kapali mi)$"),
+        PhoneThing.MY_PLACE to Regex("^(su an(da)? |ben )?(neredeyim|nerdeyim|konumum ne(resi)?|bulundugum yer\\w*( neresi)?|konumumu goster)( su an(da)?)?$|^burasi neresi$"),
+        PhoneThing.QR to Regex("^(qr|kare|kare ?kod|qr ?kod)( kod\\w*)?( (okut\\w*|oku|tara\\w*|ac))$|^(qr|kare) ?kod\\w* (okut\\w*|oku|tara\\w*|ac)$"),
+    )
+
+    private val pages: List<Pair<PhonePage, Regex>> = listOf(
+        PhonePage.UPDATE to Regex("^(yeni )?guncelleme (var mi|geldi mi|gelmis mi)( bak\\w*)?$"),
+        PhonePage.LOCK to Regex("^(ekran |telefon |telefonun |kilit |pin )?sifre(m|mi|sini|yi) (degistir\\w*|yenile\\w*)$|^(ekrana|telefona|telefonuma) sifre koy\\w*$"),
+        PhonePage.WIFI_LIST to Regex("^(su an(da)? )?hangi (wi ?fi\\w*|internet\\w*|aga|ag\\w*)( ye| e)? (bagliyim|bagliyiz|bagli)$"),
+        PhonePage.STORAGE to Regex("^(telefonun |telefonumun )?(on ?bellegi|onbellegi|cop dosyalari\\w*|gereksiz dosyalar\\w*) (temizle|sil)\\w*$|^(telefonu|telefonumu) (temizle|hizlandir)\\w*$|^(telefonda |telefonumda )?yer ac\\w*$"),
+    )
+
+    /** Places looked for around the user; the map knows where they are. */
+    private val near = Regex("^(bana |buraya |cevremdeki |yakinimdaki |yakindaki |etraftaki )?(en yakin )?(acik )?(hastane|eczane|market|bakkal|firin|benzinlik|benzin istasyonu|atm|bankamatik|banka|postane|ptt|karakol|cami|lokanta|restoran|kafe|otopark|durak|otobus duragi|taksi duragi|berber|kuafor|saglik ocagi|aile sagligi merkezi|dis hekimi|veteriner|park|otel|kargo|noter|nufus mudurlugu|belediye)\\w{0,3}( (nerede|nerde|neresi|hangisi|bul\\w*|goster\\w*|ara|var mi))?$")
+
+    private val readAloud = Regex("^(burada|ekranda|bu ekranda|su(nda|rada)|sayfada|bu sayfada) ne(ler)? (yaziyor|yazar|yazili|yaziyo|diyor|var)$|^(ekrani|sayfayi|yaziyi|yazilari|buradakini|ekrandakini|ekrandakileri|ekrandaki yaziyi|ekrandaki yazilari|bunu|sunu|haberi|bu yaziyi) (sesli )?(oku|okur|okusana|okuyuver|bana oku)$|^(ekranda )?ne yaziyor$")
+
+    // --- Questions whose answer changes by the day -----------------------------------------------
+
+    private val live = listOf(
+        // Money and prices.
+        Regex("\\b(dolar|euro|avro|sterlin|bitcoin|gram altin|ceyrek|ceyrek altin|altin|yarim altin|borsa|bist|benzin|mazot|motorin|lpg|doviz|kur|ekmek|emekli maasi|asgari ucret)\\w*( \\w+){0,3} (kac|ne kadar|ne oldu|nasil|kurus|kaca|kactan|dustu mu|artti mi|yukseldi mi|fiyat\\w*|kuru|ne durumda)\\b"),
+        Regex("\\b(kac|ne kadar) (lira|tl|dolar|euro|para)( \\w+){0,3} (dolar|euro|sterlin|altin|benzin)\\w*"),
+        Regex("\\b(altin|dolar|euro|doviz|benzin|motorin|mazot|akaryakit) (fiyat|kur)\\w*"),
+        // Prayer times.
+        Regex("\\b(ezan|iftar|sahur|imsak|namaz|cuma namazi|teravih)\\w*( \\w+){0,3} (kac|kacta|ne zaman|vakti|vakitleri|saati|saatleri|ne kadar var|okundu mu|okunuyor)\\b|\\b(ezan|namaz|iftar) (vakit|saat)\\w*|\\biftara (ne kadar|kac)"),
+        // Matches.
+        Regex("\\b(mac|derbi)\\w* (kac kac|kac|skor\\w*|sonuc\\w*|ne oldu|bitti mi|ne zaman|saat kacta|kacta|hangi kanalda|kim kazandi|nasil bitti)\\b|\\b(mac|lig) (skor|sonuc|puan)\\w*|\\bpuan durumu\\b|\\bkim (yendi|kazandi)\\b.*\\bmac"),
+        // News.
+        Regex("\\b(haber|gundem)\\w* (ne var|neler var|ne oldu)\\b|\\bson dakika\\b|\\b(bugun|dun) (dunyada|turkiyede|ulkede) (ne|neler) (oldu|oluyor)\\b|\\bdeprem (mi oldu|oldu mu|nerede oldu|kac siddetinde)\\b|\\bson deprem\\w*"),
+        // The day's own.
+        Regex("\\b(cekilis|milli piyango|sayisal loto|super loto)\\w* (sonuc\\w*|cikti mi|ne cikti)|\\belektrik (kesintisi|ne zaman gelecek)|\\bsu kesintisi\\b"),
+        Regex("\\b(bugun|bu aksam|bu gece) (televizyonda|tv de|kanal d de|atv de|trt de|show tv de|star tv de)? ?(hangi dizi|ne var televizyonda|hangi film)\\w*"),
+    )
+    private val sky = Regex("\\b(hava(si|lar)?( durumu)?|yagmur|kar|sicaklik|firtina|ruzgar|disarisi|disari)\\b")
+    private val skyAsks = Regex("\\b(nasil|kac derece|kac|olacak|yagacak|yagiyor|yagar|var mi|soguk mu|sicak mi|semsiye|gosteriyor|ne diyor|bak|bakar|soyle|soyler|ogren|ogrenir)\\b")
+
+    /** "internetten bak: …" (also the words the cloud uses to have the phone find an answer) and "… internetten öğren". */
+    private val toldFirst = Regex("^(?:bana |bir |lütfen )*(?:internetten|internete|google'?dan|google'?a) (?:bir )?(?:bak|öğren|bul|araştır|sor)(?:ar mısın|ır mısın|sana|ıver|uver)?[:,]? (.{4,})$", RegexOption.IGNORE_CASE)
+    private val toldLast = Regex("^(.{4,}?),? (?:internetten|google'?dan) (?:bir )?(?:bak|öğren|araştır)(?:ar mısın|ır mısın|sana|ıver)?$", RegexOption.IGNORE_CASE)
+
+    private fun lookUp(t: List<String>, raw: String): Decision? {
+        val told = raw.trim().trimEnd('.', '!', '?').let { r -> (toldFirst.find(r) ?: toldLast.find(r))?.groupValues?.get(1)?.trim() }
+        if (told != null && t.none { it.startsWith("resim") || it.startsWith("resm") || it.startsWith("video") || it.startsWith("fotograf") }) return Daily.act(DailyAction.LookUp(told.take(MAX_QUESTION)), DailyTexts.lookingUp(), DailyTexts.lookingUp())
+        if (t.size !in 2..12 || t.any { it.startsWith("alarm") || it.startsWith("hatirlat") || it.startsWith("uyandir") || CommandWords.isVerbOf(it, "ac", "ara", "goster") || it.startsWith("video") || it.startsWith("sarki") }) return null
+        val text = t.joinToString(" ")
+        val asks = live.any { it.containsMatchIn(text) } || (sky.containsMatchIn(text) && skyAsks.containsMatchIn(text) && t.none { it == "havasi" || it == "canim" } && t.size <= 9)
+        if (!asks) return null
+        val q = raw.trim().trimEnd('.', '!', '?').take(MAX_QUESTION)
+        return Daily.act(DailyAction.LookUp(q), DailyTexts.lookingUp(), DailyTexts.lookingUp())
+    }
+
+    // --- Sites -----------------------------------------------------------------------------------
+
+    private class Site(val name: String, val url: String, val words: Regex, /** Its own app, by the words of the label. */ val app: Regex? = null)
+
+    private val sites = listOf(
+        Site("e-Devlet", "https://www.turkiye.gov.tr", Regex("^e ?devlet\\w*( kapisi\\w*)?$"), Regex("^e ?devlet")),
+        Site("e-Nabız", "https://enabiz.gov.tr", Regex("^e ?nabi[zs]\\w*$|^tahlil sonuc\\w*$"), Regex("^e ?nabiz")),
+        Site("Hastane randevusu", "https://www.mhrs.gov.tr", Regex("^(mhrs\\w*|(hastane|doktor|hastaneden|doktordan) randevu\\w*|hastaneden randevu\\w*)$"), Regex("^mhrs|hastane randevu")),
+        Site("Haberler", "https://news.google.com/home?hl=tr&gl=TR&ceid=TR:tr", Regex("^(gunun |bugunku |son )?haber(ler|leri|lere)$|^gundem(i|e)?$")),
+        Site("Çeviri", "https://translate.google.com/?hl=tr", Regex("^(ceviri|translate|google ceviri|google translate)(yi|ye|i|e)?( uygulamasi\\w*)?$"), Regex("ceviri|translate")),
+    )
+    private val address = Regex("(?<![\\p{L}\\d.@])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:com|net|org|gov|edu|tr|tv|io|info|biz|co|app|me))(?![\\p{L}\\d@])")
+    private val siteVerbs = Regex("^(ac\\w*|gir\\w*|git\\w*|goster\\w*|al|alalim|almak|bak\\w*|istiyorum|sitesi\\w*|sayfasi\\w*|web|internet|adresi\\w*|siteye|i|yi|ye|e|a|ya|na|ne)$")
+
+    private fun site(command: Command, apps: InstalledAppsSource): Decision? {
+        val folded = command.raw.lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ç', 'c').replace('ö', 'o').replace('ü', 'u')
+            .let { s -> // "trt haber nokta com": a spoken address has no spaces in its name.
+                val dot = s.indexOf(" nokta ")
+                if (dot < 0) s else TurkishText.tokens(s.take(dot)).filterNot(Daily::isPolite).joinToString("") + s.drop(dot).replace(Regex("\\s+nokta\\s+"), ".")
+            }
+        address.find(folded)?.let { m ->
+            val rest = TurkishText.tokens(folded.removeRange(m.range))
+            if (rest.isEmpty() || (rest.size <= 5 && rest.all { siteVerbs.matches(it) || Daily.isPolite(it) })) return open(m.value, "https://${m.value}")
+        }
+        val rest = command.tokens.filterNot { Daily.isPolite(it) && it != "o" }
+        if (rest.size < 2 || !siteVerbs.matches(rest.last())) return null
+        val text = rest.dropLastWhile { siteVerbs.matches(it) }.joinToString(" ")
+        val s = sites.firstOrNull { it.words.matches(text) } ?: return null
+        s.app?.let { a -> apps.launchableApps().firstOrNull { a.containsMatchIn(TurkishText.normalize(it.label).replace('-', ' ')) } }
+            ?.let { return Daily.act(tr.yasliasistan.core.decision.Action.OpenApp(it), "${it.label} açılıyor.", "${it.label} açılsın mı?") }
+        return open(s.name, s.url)
+    }
+
+    private fun open(name: String, url: String) = Daily.act(DailyAction.OpenSite(name, url), "$name açılıyor.", "$name açılsın mı?")
+
+    // --- The way home ----------------------------------------------------------------------------
+
+    private val home = Regex("^(eve|evime|evimize)( (nasil|en kisa|hangi yoldan))?( (gid\\w*|don\\w*|git|gitmek|yol\\w*|donecegim|gotur\\w*))( (tarif\\w*|goster\\w*|ver\\w*|ac|istiyorum|bana|cikar))*$|^ev(im)?(in|e)? yol\\w* (tarif\\w*|goster\\w*|bul)( \\w+)?$")
+
+    private fun goHome(text: String, facts: PhoneFacts): Decision? {
+        if (!home.matches(text)) return null
+        val at = facts.home() ?: return Decision.Ask(DailyTexts.askHome(), ::homeAnswer, 0)
+        return Daily.act(DailyAction.GoHome(at), "Eve giden yolu açıyorum.", "Eve giden yol açılsın mı?")
+    }
+
+    private fun homeAnswer(a: Command): Decision? {
+        if (Daily.rejected(a)) return Daily.CANCELLED
+        val at = a.raw.trim().trimEnd('.', '!', '?')
+        return if (at.length < 4 || a.tokens.any { CommandWords.isVerbOf(it, "ac", "ara", "goster", "kapat") }) null
+        else Daily.act(DailyAction.GoHome(at.take(MAX_QUESTION), remember = true), "Eve giden yolu açıyorum.", "Eve giden yol açılsın mı?")
+    }
+
+    // --- The time elsewhere ----------------------------------------------------------------------
+
+    private val zones: List<Pair<Regex, String>> = listOf(
+        "londra|ingiltere" to "Europe/London", "berlin|almanya|munih|frankfurt|koln|hamburg" to "Europe/Berlin", "paris|fransa" to "Europe/Paris",
+        "amsterdam|hollanda" to "Europe/Amsterdam", "bruksel|belcika" to "Europe/Brussels", "viyana|avusturya" to "Europe/Vienna", "zurih|isvicre" to "Europe/Zurich",
+        "roma|italya|milano" to "Europe/Rome", "madrid|ispanya|barselona" to "Europe/Madrid", "atina|yunanistan" to "Europe/Athens", "sofya|bulgaristan" to "Europe/Sofia",
+        "stockholm|isvec" to "Europe/Stockholm", "oslo|norvec" to "Europe/Oslo", "kopenhag|danimarka" to "Europe/Copenhagen", "moskova|rusya" to "Europe/Moscow",
+        "kiev|ukrayna" to "Europe/Kiev", "baku|azerbaycan" to "Asia/Baku", "tahran|iran" to "Asia/Tehran", "dubai" to "Asia/Dubai", "mekke|medine|arabistan|riyad" to "Asia/Riyadh",
+        "kahire|misir" to "Africa/Cairo", "delhi|hindistan" to "Asia/Kolkata", "pekin|cin|sanghay" to "Asia/Shanghai", "tokyo|japonya" to "Asia/Tokyo", "seul|kore" to "Asia/Seoul",
+        "sidney|avustralya" to "Australia/Sydney", "new york|nevyork|amerika" to "America/New_York", "los angeles" to "America/Los_Angeles", "sikago|chicago" to "America/Chicago",
+        "toronto|kanada" to "America/Toronto", "brezilya|sao paulo" to "America/Sao_Paulo", "kibris|lefkosa" to "Asia/Nicosia",
+    ).map { (w, z) -> Regex("\\b($w)(da|de|ta|te|nda|nde)?\\b") to z }
+
+    private fun timeThere(text: String, raw: String, now: LocalDateTime): Decision? {
+        if (!Regex("\\bsaat(ler)? (su an(da)? )?kac\\b").containsMatchIn(text)) return null
+        val m = zones.firstNotNullOfOrNull { (r, z) -> r.find(text)?.let { it to z } } ?: return null
+        val rest = text.removeRange(m.first.range).split(' ').filter { it.isNotEmpty() && !Daily.isPolite(it) && it !in setOf("saat", "saatler", "kac", "su", "an", "anda", "da", "de", "ta", "te") }
+        if (rest.isNotEmpty()) return null
+        val there = now.atZone(ZoneId.systemDefault()).withZoneSameInstant(ZoneId.of(m.second))
+        val said = raw.trim().split(Regex("\\s+")).first { w -> m.first.value.split(' ').any { TurkishText.normalize(w).startsWith(it.take(3)) } }.trim('?', ',')
+        val day = there.toLocalDate().compareTo(now.toLocalDate()).let { if (it > 0) " Orada yarın oldu." else if (it < 0) " Orada daha dün." else "" }
+        return Decision.Say("${said.replaceFirstChar { it.titlecase(java.util.Locale.forLanguageTag("tr")) }} saat ${DailyTexts.time(there.hour, there.minute)}.$day")
+    }
+
+    // --- All together ----------------------------------------------------------------------------
+
+    fun decide(command: Command, apps: InstalledAppsSource, facts: PhoneFacts): Decision? {
+        val t = command.tokens
+        if (t.isEmpty() || t.size > 12) return null
+        val text = t.filterNot { it in soft }.joinToString(" ")
+        NoteIntents.decide(command)?.let { return it }
+        things.firstOrNull { it.second.matches(text) }?.first?.let { return thing(it) }
+        pages.firstOrNull { it.second.matches(text) }?.first?.let { return Daily.act(DailyAction.OpenPage(it), DailyTexts.openingPage(it), DailyTexts.confirmPage(it)) }
+        if (Regex("^(yeni |gelen |son )?bildirim(ler|leri|lerim|lerimi|i|im|imi)? (sesli )?(oku\\w*|ne diyor|ne yaziyor)$").matches(text)) return Daily.act(DailyAction.ReadScreen(notifications = true), "Bildirimlerinize bakıyorum.", "Bildirimlerinizi okuyayım mı?")
+        if (readAloud.matches(text)) return Daily.act(DailyAction.ReadScreen(), DailyTexts.readingScreen(), DailyTexts.readingScreen())
+        goHome(text, facts)?.let { return it }
+        timeThere(text, command.raw, facts.now())?.let { return it }
+        if (Regex("^(bu |su )?(uygulama|program|oyun|sayfa)(dan|yi|i|ni)? (cik\\w*|kapat\\w*)$|^bundan cik$|^cik( buradan)?$|^buradan cik\\w*$").matches(text)) return move(PhoneMove.HOME)
+        if (Regex("^(butun |tum )?bildirim(ler|leri|lerim|lerimi) (temizle|sil|kaldir|yok et)\\w*$").matches(text)) return move(PhoneMove.CLEAR_NOTIFICATIONS)
+        if (Regex("^ekrani (dondur|yan cevir|yatay yap|cevir)\\w*$").matches(text)) return DailyAction.SetSwitch(PhoneToggle.ROTATION, true).let { Daily.act(it, DailyTexts.switching(it), DailyTexts.confirmSwitch(it)) }
+        if (Regex("^(sayfanin |listenin )?en (uste|ustune|basa|basina|yukari|yukariya) (cik|git|don|gel|kaydir)\\w*$|^(sayfanin |listenin )?en (alta|altina|asagi|asagiya|asagisina|sona|sonuna) (in|git|gel|kaydir)\\w*$").matches(text)) {
+            return DailyAction.ScrollPage(down = Regex("\\b(alt\\w*|asagi\\w*|son\\w*)\\b").containsMatchIn(text), toEnd = true).let { Daily.act(it, DailyTexts.scrolling(it), DailyTexts.scrolling(it)) }
+        }
+        if (Regex("^(galeri\\w* |galeriden )?(en )?son (cektigim |cekilen )?(video|fotograf|resim|resm)\\w*( $SHOW)?$").matches(text)) return photos(true)
+        if (Regex("^(fotograf )?album(ler|leri|lerim|lerimi)( $SHOW)$").matches(text)) return photos(false)
+        if (Regex("^(son|en son) (arayani|arayan kisiyi|arayan numarayi) (ara|geri ara)\\w*$").matches(text)) return Daily.act(DailyAction.ShowCalls, DailyTexts.calls(), DailyTexts.confirmCalls())
+        if (Regex("^(bana )?(bir )?taksi (cagir\\w*|bul\\w*|lazim|ara|istiyorum)$").matches(text)) return map("taksi durağı")
+        near.matchEntire(text)?.let { if (it.groupValues[2].isNotEmpty() || it.groupValues[1].isNotEmpty() || it.groupValues[5].isNotEmpty()) return map((if (it.groupValues[2].isEmpty()) "" else "en yakın ") + placeName(command, it.groupValues[4])) }
+        site(command, apps)?.let { return it }
+        return lookUp(t, command.raw)
+    }
+
+    /** A letter by e-mail has no number to go to: the mail app is where it is written. */
+    fun mail(t: List<String>): Decision? =
+        if (t.size <= 6 && Regex("\\b(e ?posta|e ?mail|mail)\\w*\\b").containsMatchIn(t.joinToString(" ")) && t.any { CommandWords.isVerbOf(it, "gonder", "yaz", "at", "yolla") }) thing(PhoneThing.MAIL) else null
+
+    private fun placeName(command: Command, found: String): String =
+        SpokenWords.of(command.raw).words.filter { w -> found.split(' ').any { w.norm.startsWith(it) } }.joinToString(" ") { it.stem }.ifEmpty { found }
+
+    private fun thing(x: PhoneThing) = Daily.act(DailyAction.OpenThing(x), DailyTexts.openingThing(x), DailyTexts.openingThing(x))
+    private fun move(m: PhoneMove) = Daily.act(DailyAction.Move(m), DailyTexts.move(m), DailyTexts.confirmMove(m))
+    private fun photos(latest: Boolean) = Daily.act(DailyAction.ShowPhotos(latest), DailyTexts.photos(latest), DailyTexts.confirmPhotos())
+    private fun map(q: String) = DailyAction.Search(SearchPlace.MAP, q).let { Daily.act(it, DailyTexts.search(it), DailyTexts.confirmSearch(it)) }
+
+    private const val MAX_QUESTION = 160
+}
+
+/**
+ * "Not al: yarın kargo gelecek", "alışveriş listesine süt ve ekmek ekle", "listemde ne var". Kept by the assistant itself
+ * on the phone, so it works the same with or without a notes app and never goes to the internet.
+ */
+internal object NoteIntents {
+    private val takeNote = Regex("^(lütfen |bana |şunu |bir |bunu )*(not (al|et|yaz|düş|tut)\\w*|not defteri\\w* yaz|notlar(ım)?a (ekle|yaz))( bakalım| lütfen| misin| mısın)?\\s*[:,.]?\\s*(şunu |bunu )?(.*)$", RegexOption.IGNORE_CASE)
+    private val noteLast = Regex("^(.+?)( diye)? (not (al|et|yaz|düş|tut)|notlar(ım)?a (ekle|yaz))( lütfen| misin| mısın)?$", RegexOption.IGNORE_CASE)
+    private val show = Regex("(oku|okur|goster|gosterir|ac|acar|bak|bakar|neler var|ne var|ne vardi|neler|soyle|ne yaziyor|var mi|nedir)")
+    private val list = "(alisveris|market|pazar) (liste|not)"
+
+    fun decide(command: Command): Decision? {
+        val t = command.tokens
+        val text = t.filterNot { it in setOf("lutfen", "bana", "misin", "misiniz", "simdi", "hemen", "bir", "sesli") }.joinToString(" ")
+        val shopping = Regex("\\b$list\\w*").containsMatchIn(text)
+        // Reading, emptying.
+        if (Regex("^(benim )?(notlar(im|imi|imda|i)|(son |aldigim )+not(lar|um|umu|u)?(im|imi|i)?|($list)\\w*) $show$|^(($list)\\w*)$|^($list)\\w* $show$").matches(text)) return note(DailyAction.Note.Deed.READ, shopping)
+        if (Regex("^(butun |tum )?(notlar(im|imi|i)|($list)\\w*) (hepsini |tamamen |tumunu )?(sil|temizle|bosalt)\\w*$").matches(text)) return note(DailyAction.Note.Deed.CLEAR, shopping)
+        if (shopping) return shoppingList(command, text)
+        if (Regex("^(yeni not( (olustur|ac|yaz|al|ekle))?|not (al|yaz|tut|ekle|olustur)|not almak istiyorum|not alir)$").matches(text)) return ask(false)
+        val raw = command.raw.trim().trimEnd('.', '!')
+        val said = takeNote.matchEntire(raw)?.groupValues?.last()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: noteLast.matchEntire(raw)?.groupValues?.get(1)?.replace(Regex("^(şunu|bunu|lütfen|bana) ", RegexOption.IGNORE_CASE), "")?.trim()
+        return said?.let { note(DailyAction.Note.Deed.ADD, false, listOf(it.take(MAX_TEXT))) }
+    }
+
+    private fun shoppingList(command: Command, text: String): Decision? {
+        val add = Regex("\\b(ekle|yaz|koy|al)\\w{0,4}$").containsMatchIn(text)
+        val take = Regex("\\b(cikar|sil|kaldir|cikart)\\w{0,4}$").containsMatchIn(text)
+        if (Regex("^(yeni )?($list)\\w* (yap|hazirla|olustur|yapalim|ekle|yaz|baslat|cikar|tut)\\w*$").matches(text)) return ask(true)
+        if (!add && !take) return null
+        val words = SpokenWords.of(command.raw).words
+        val from = words.indexOfFirst { it.norm.startsWith("alisveris") || it.norm.startsWith("market") || it.norm.startsWith("pazar") }
+        val left = words.filterIndexed { i, w -> i != from && i != from + 1 && i != words.lastIndex && w.norm !in setOf("lutfen", "bana", "bir", "sunlari", "bunlari", "sunu", "bunu", "misin", "da", "de") }
+        // The commas are lost in single words, so they are read again from the sentence itself.
+        val items = split(left.joinToString(" ") { w -> if (Regex(Regex.escape(w.raw) + "\\s*,").containsMatchIn(command.raw)) w.raw + "," else w.raw })
+        if (items.isEmpty()) return ask(true)
+        return note(if (add) DailyAction.Note.Deed.ADD else DailyAction.Note.Deed.REMOVE, true, items)
+    }
+
+    fun split(text: String): List<String> = text.split(Regex("\\s*,\\s*|\\s+ve\\s+|\\s+bir de\\s+|\\s+ile\\s+", RegexOption.IGNORE_CASE)).map { it.trim().trim('.', ',', '!', '?').take(MAX_ITEM) }.filter { it.isNotEmpty() }
+
+    private fun ask(shopping: Boolean) = Decision.Ask(if (shopping) "Listeye ne yazayım?" else "Ne not edeyim?", { a ->
+        val said = a.raw.trim().trimEnd('.', '!')
+        when {
+            Daily.rejected(a) && a.tokens.size <= 3 -> Daily.CANCELLED
+            said.isEmpty() -> null
+            shopping -> note(DailyAction.Note.Deed.ADD, true, split(said.replace(Regex("\\s+(ekle|yaz|al)$", RegexOption.IGNORE_CASE), "")))
+            else -> note(DailyAction.Note.Deed.ADD, false, listOf(said.take(MAX_TEXT)))
+        }
+    }, 0)
+
+    private fun note(deed: DailyAction.Note.Deed, shopping: Boolean, items: List<String> = emptyList()) =
+        DailyAction.Note(deed, shopping, items).let { Daily.act(it, DailyTexts.noting(it), DailyTexts.confirmNote(it)) }
+
+    private const val MAX_TEXT = 500
+    private const val MAX_ITEM = 60
+}

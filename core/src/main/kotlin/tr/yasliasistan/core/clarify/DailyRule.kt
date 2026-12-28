@@ -31,8 +31,13 @@ class DailyRule(
         if (t.isEmpty()) return null
         ReachIntents.emergency(t)?.let { return it }
         CommentIntents.decide(command)?.let { return it }
+        MoreIntents.mail(t)?.let { return it }
         if (MessageWords.isToPerson(command.raw)) return null
         MathAnswer.of(command.raw)?.let { return Decision.Say(it) }
+        PageIntents.deed(t)?.let { return it }
+        PageIntents.move(t, facts.sound()?.inCall)?.let { return it }
+        PageIntents.fact(t, facts)?.let { return it }
+        MoreIntents.decide(command, apps, facts)?.let { return it }
         return MediaIntents.decide(t)
             ?: RestoreIntents.decide(t)
             ?: SoundIntents.decide(t, facts.sound())
@@ -42,6 +47,8 @@ class DailyRule(
             ?: PharmacyIntents.decide(command, facts)
             ?: StoreIntents.decide(command, apps)
             ?: PhoneIntents.decide(t)
+            ?: PageIntents.appPage(command, apps)
+            ?: PageIntents.page(t)
             ?: ReachIntents.decide(command, apps)
             ?: complaint(t)
     }

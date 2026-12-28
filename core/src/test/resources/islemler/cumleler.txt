@@ -1,0 +1,280 @@
+# Telefon: uygulama
+WhatsApp'ı aç	OPEN WhatsApp
+hesap makinesini aç	OPEN Hesap Makinesi
+Spotify'ı indir	STORE INSTALL Spotify
+uygulamaları güncelle	THING STORE_UPDATES
+Instagram'ı güncelle	STORE UPDATE Instagram
+Spotify'ı telefondan kaldır
+açık uygulamaları kapat	CLOSE_APPS
+bütün uygulamaları kapat	CLOSE_APPS
+son kullandığım uygulamaları göster	RECENTS
+az önceki uygulamaya dön	PREVIOUS_APP
+ana ekrana dön	HOME
+geri git	BACK
+uygulamadan çık	HOME
+bu uygulamayı kapat	HOME
+# Telefon: alarm ve saat
+sabah yediye alarm kur	ALARM 07:00
+yarım saat sonra beni uyandır	TIMER 1800
+alarmları kapat	?OFF ALL
+alarmlarımı göster	ALARMS
+on dakika say	TIMER 600
+sayacı kapat	TIMER OFF
+kronometreyi başlat	THING STOPWATCH
+Londra'da saat kaç	SAY Londra'da saat sabah 11:20.
+dünya saatini aç	THING WORLD_CLOCK
+saat kaç	SAY Saat öğleden sonra 2:20.
+bugün günlerden ne	SAY Bugün 25 Aralık 2026, cuma.
+yarın ayın kaçı	SAY Yarın 26 Aralık 2026, cumartesi.
+yılbaşına kaç gün kaldı	SAY 7 gün var. 1 Ocak 2027 cuma.
+# Telefon: hatırlatma, takvim, not
+akşam sekizde ilacımı hatırlat	ALARM 20:00 [ilacımı]
+yarın saat üçte doktor randevum var takvime ekle	EVENT doktor randevum var 2026-12-26T15:00
+bugün takvimimde ne var	THING CALENDAR
+yarınki randevularımı göster	THING CALENDAR
+not al süt ekmek yumurta alınacak	NOTE ADD süt ekmek yumurta alınacak
+notlarımı aç	NOTE READ
+yeni not oluştur	ASK Ne not edeyim?
+alışveriş listesi yap	ASK Listeye ne yazayım?
+# Telefon: arama ve rehber
+Mehmet'i ara	CALL_PERSON 3
+05550001122'yi ara	CALL 05550001122
+son aramalarımı göster	CALLS
+cevapsız aramalarımı göster	CALLS
+son arayanı ara	CALLS
+telefonu kapat	POWER_MENU
+çağrıyı reddet
+hoparlörü aç	PRESS SPEAKER
+rehberi aç	THING CONTACTS
+Zeynep'in numarası ne	PERSON SAY_NUMBER 6
+rehbere yeni kişi ekle	CONTACT null/null
+Mehmet'in numarasını sil
+bu numarayı engelle
+acil durum	EMERGENCY
+# Telefon: mesaj
+Mehmet'e mesaj at geç kalacağım	ASK WHICH_APP:Mesajlar|WhatsApp
+mesajlarımı oku	THING MESSAGES
+son gelen mesajı göster	THING MESSAGES
+mesajları aç	THING MESSAGES
+# Telefon: ses
+sesi aç	STEP UP
+sesi kıs	STEP DOWN
+sesi kapat	SILENT true
+telefonu sessize al	SILENT true
+telefonu titreşime al	VIBRATE
+zil sesini değiştir	PAGE RINGTONE
+bildirim sesini kapat	SILENT true
+alarm sesini yükselt	STEP UP ALARM
+# Telefon: ekran
+parlaklığı artır	BRIGHTNESS true null
+parlaklığı eski haline getir	RESTORE BRIGHTNESS
+otomatik parlaklığı aç	PAGE DISPLAY
+yazıları büyüt	TEXT_SIZE true null
+ekran görüntüsü al	SCREENSHOT
+ekranı kaydet video olarak
+ekran süresini uzat	PAGE DISPLAY
+ekranı döndür	ROTATION true
+karanlık modu aç	DARK_MODE true
+mavi ışık filtresini aç	PAGE NIGHT_LIGHT
+duvar kağıdını değiştir
+ekranı kilitle	LOCK
+ekran koruyucuyu aç	PAGE SCREEN_SAVER
+# Telefon: baglanti
+wifi'yi aç	WIFI true
+wifi şifremi göster	PAGE WIFI_LIST
+bluetooth'u aç	BLUETOOTH true
+bluetooth kulaklığımı bağla	PAGE BLUETOOTH_LIST
+mobil veriyi kapat	MOBILE_DATA false
+uçak modunu aç	AIRPLANE true
+interneti paylaş	PAGE HOTSPOT
+konumu aç	LOCATION true
+NFC'yi aç	PAGE NFC
+hangi wifi'ye bağlıyım	PAGE WIFI_LIST
+internet hızımı ölç
+# Telefon: bilgi ve bakim
+şarjım yüzde kaç	SAY Şarj yüzde 64.
+telefonumda ne kadar boş yer kaldı	SAY 128 gigabaytın 40 gigabaytı boş.
+telefonun modeli ne	SAY Telefonunuz Samsung Galaxy A15.
+telefon numaram ne	PAGE ABOUT
+android sürümüm ne	SAY Telefonunuzda Android 16 var.
+telefonu yeniden başlat	POWER_MENU
+telefonu kapat tamamen	POWER_MENU
+güncelleme var mı bak	PAGE UPDATE
+önbelleği temizle	PAGE STORAGE
+pil tasarrufunu aç	PAGE BATTERY_SAVER
+en çok pili ne yiyor	PAGE BATTERY_USE
+telefonumu bul
+telefon neden ısınıyor
+# Telefon: guvenlik ve hesap
+ekran kilidini değiştir	PAGE LOCK
+parmak izi ekle	PAGE FINGERPRINT
+şifremi değiştir	PAGE LOCK
+uygulama izinlerini göster	PAGE PRIVACY
+klavye dilini değiştir	PAGE KEYBOARD
+telefonun dilini değiştir	PAGE LANGUAGE
+# Telefon: bildirim
+bildirimleri göster	NOTIFICATIONS
+bildirimleri oku	ReadScreen
+bildirimleri temizle	CLEAR_NOTIFICATIONS
+WhatsApp bildirimlerini kapat	PAGE APP_NOTIFICATIONS WhatsApp
+rahatsız etmeyi aç	DO_NOT_DISTURB true
+# Telefon: dosya
+indirilenleri aç	DOWNLOADS
+dosyalarımı aç	THING FILES
+indirdiğim PDF'yi aç	DOWNLOADS
+belgelerimi göster	THING FILES
+# Telefon: arac
+feneri aç	TORCH true
+hesapla 25 kere 18	SAY 25 çarpı 18, 450 eder.
+yüz elli artı kırk beş kaç eder	SAY 150 artı 45, 195 eder.
+yüzde on sekizi kaç eder beş yüz liranın
+bir dolar kaç lira	LOOK_UP bir dolar kaç lira
+bugün hava nasıl	LOOK_UP bugün hava nasıl
+yarın yağmur yağacak mı	LOOK_UP yarın yağmur yağacak mı
+pusulayı aç
+ses kaydet	THING RECORDER
+ses kaydediciyi aç	THING RECORDER
+QR kod okut	THING QR
+bunu İngilizceye çevir
+elma İngilizce ne demek
+# Kamera ve galeri
+kamerayı aç	CAMERA
+fotoğraf çek	CAMERA
+selfie çek	CAMERA
+video çek	VIDEO
+galeriyi aç	PHOTOS
+son çektiğim fotoğrafı göster	LAST_PHOTO
+son videoyu göster	LAST_PHOTO
+bu fotoğrafı paylaş	PRESS SHARE
+bu fotoğrafı sil	PRESS DELETE
+bu fotoğrafı duvar kağıdı yap
+fotoğraflarda köpek ara
+silinen fotoğraflarımı bul
+favorilere ekle	PRESS FAVOURITE
+albümleri göster	PHOTOS
+# WhatsApp
+Mehmet'e WhatsApp'tan yaz geliyorum	MESSAGE 3 WA Geliyorum
+Mehmet'i WhatsApp'tan ara	CALL_PERSON 3
+Mehmet'i WhatsApp'tan görüntülü ara	CALL_PERSON 3
+Mehmet'e fotoğraf gönder	SendPhoto
+Mehmet'e konumumu gönder	PERSON SEND_LOCATION 3
+Mehmet'e canlı konum gönder	PERSON SEND_LIVE_LOCATION 3
+Mehmet'e Zeynep'in numarasını gönder	PERSON SEND_CONTACT 3 <- 6
+Mehmet'e sesli mesaj gönder	PERSON VOICE_MESSAGE 3
+Mehmet'in mesajlarını aç	PERSON OPEN_CHAT 3
+WhatsApp'ta kim yazmış
+WhatsApp durumlarını göster
+WhatsApp durumuma fotoğraf koy
+aile grubuna yaz akşam geliyoruz
+Mehmet'i WhatsApp'ta engelle
+WhatsApp'ta Mehmet'i sessize al
+son mesajı sil
+WhatsApp profil fotoğrafımı değiştir
+# YouTube ve muzik
+Müslüm Gürses aç	PLAY Müslüm Gürses
+YouTube'da yemek tarifi ara	YOUTUBE yemek tarifi
+videoyu durdur	MEDIA PAUSE
+sıradaki şarkıya geç	MEDIA NEXT
+videoyu tam ekran yap	PRESS FULL_SCREEN
+videoyu beğen	PRESS LIKE
+bu kanala abone ol	PRESS SUBSCRIBE
+yoruma çok güzel yaz	COMMENT Çok güzel
+videoyu paylaş	PRESS SHARE
+videoyu on saniye ileri al
+reklamı geç	PRESS SKIP_AD
+videoyu başa sar
+video hızını artır
+altyazıyı aç	PRESS CAPTIONS
+izleme geçmişimi aç	?PLAY izleme geçmişimi
+daha sonra izle listeme ekle	PRESS WATCH_LATER
+radyo aç	OPEN Radyo
+# Internet
+Google'da mercimek çorbası ara	WEB mercimek çorbası
+Google'dan gül resmi göster	IMAGES gül
+hava durumuna bak	LOOK_UP hava durumuna bak
+haberleri aç	SITE https://news.google.com/home?hl=tr&gl=TR&ceid=TR:tr
+hurriyet.com.tr'yi aç	SITE https://hurriyet.com.tr
+yeni sekme aç	PRESS NEW_TAB
+sayfayı yenile	PRESS REFRESH
+geçmişi temizle
+bu sayfayı favorilere ekle	PRESS FAVOURITE
+sayfada ara fiyat
+sayfayı aşağı kaydır	SCROLL DOWN
+en üste çık	SCROLL UP END
+bu resmi indir
+# Harita ve ulasim
+eve nasıl giderim	HOME_WAY
+Kadıköy'e yol tarifi ver	ROUTE Kadıköy
+en yakın benzinlik nerede	MAP en yakın benzinlik
+en yakın hastane	MAP en yakın hastane
+en yakın nöbetçi eczane	PHARMACY Keşan
+neredeyim	THING MY_PLACE
+otobüs saatleri
+trafik nasıl	THING TRAFFIC
+taksi çağır	MAP taksi durağı
+arabamı nereye park ettim
+# E-posta ve diger
+e-postalarımı aç	THING MAIL
+Mehmet'e e-posta gönder	THING MAIL
+yeni gelen mailleri göster	THING MAIL
+e-devlete gir	SITE https://www.turkiye.gov.tr
+e-nabız aç	SITE https://enabiz.gov.tr
+maç kaç kaç	LOOK_UP maç kaç kaç
+Atatürk kaç yılında doğdu
+2003 kaç sene önceydi	SAY 2003, 23 yıl önceydi.
+Türkiye'nin başkenti neresi
+bana fıkra anlat
+bugün ne pişireyim
+dolar kaç lira oldu	LOOK_UP dolar kaç lira oldu
+ezan saat kaçta	LOOK_UP ezan saat kaçta
+iftara ne kadar kaldı	LOOK_UP iftara ne kadar kaldı
+burada ne yazıyor	ReadScreen
+ekranda ne var	ReadScreen
+ekranı oku	ReadScreen
+sen kimsin	SAY Adım Levi. Telefonda size yardım ederim. Bana “Liva” diye seslenin.
+neler yapabilirsin	SAY Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açar, uygulama indiririm. Sorularınızı yanıtlarım. Sesi, ekranı, yazıları ve internet ayarlarını değiştiririm. Bilmediğim bir işi de söyleyin, yolunu bulmaya çalışırım. Hangisini yapayım?
+# Ek cumleler
+not al: yarın kargo gelecek	NOTE ADD yarın kargo gelecek
+şunu not et kapıcıya para verilecek	NOTE ADD kapıcıya para verilecek
+notlarımı oku	NOTE READ
+notlarımı sil	NOTE CLEAR
+alışveriş listesine süt, ekmek ve yumurta ekle	NOTE ADD SHOPPING süt|ekmek|yumurta
+alışveriş listesine domates yaz	NOTE ADD SHOPPING domates
+alışveriş listesinden sütü çıkar	NOTE REMOVE SHOPPING sütü
+alışveriş listemi oku	NOTE READ SHOPPING
+alışveriş listemde ne var	NOTE READ SHOPPING
+alışveriş listesini temizle	NOTE CLEAR SHOPPING
+Mehmet'in telefon numarasını söyle	PERSON SAY_NUMBER 3
+Mehmet'in numarasını Zeynep'e gönder	PERSON SEND_CONTACT 6 <- 3
+konumumu Mehmet'e at	PERSON SEND_LOCATION 3
+WhatsApp'tan Mehmet'e canlı konumumu gönder	PERSON SEND_LIVE_LOCATION 3
+Mehmet'in numarası kaç	PERSON SAY_NUMBER 3
+Mehmet'in sohbetini aç	PERSON OPEN_CHAT 3
+euro ne kadar	LOOK_UP euro ne kadar
+gram altın kaç para	LOOK_UP gram altın kaç para
+bugün haberlerde ne var	LOOK_UP bugün haberlerde ne var
+son dakika haberleri	LOOK_UP son dakika haberleri
+yarın hava nasıl olacak	LOOK_UP yarın hava nasıl olacak
+Berlin'de saat kaç	SAY Berlin'de saat öğlen 12:20.
+hastaneden randevu almak istiyorum	SITE https://www.mhrs.gov.tr
+trt haber nokta com'u aç
+e-devleti aç	SITE https://www.turkiye.gov.tr
+çeviriyi aç	SITE https://translate.google.com/?hl=tr
+en yakın market nerede	MAP en yakın market
+bana en yakın atm'yi bul	MAP en yakın atm
+sayfanın en altına in	SCROLL DOWN END
+mesajım var mı	THING MESSAGES
+şifre koy
+saat kaçta geleceksin	-
+Mehmet nerede	-
+hava çok güzel	-
+haberim yok	-
+not defteri aldım	-
+liste uzun	-
+konum	-
+bugün altın gibi bir gün	-
+para lazım	-
+internetten bak: son galatasaray maçı kaç kaç bitti	LOOK_UP son galatasaray maçı kaç kaç bitti
+müze yarın kaçta açılıyor internetten öğren	LOOK_UP müze yarın kaçta açılıyor
+google'a sor dünyanın en uzun nehri hangisi	LOOK_UP dünyanın en uzun nehri hangisi
+galeride en son çektiğim fotoğrafı aç	LAST_PHOTO

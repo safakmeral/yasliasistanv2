@@ -24,6 +24,7 @@ class AssistantApp : Application() {
         AppCloud.init(this)
         // The Turkish recognizer inside the app; loaded when somebody speaks for the first time.
         tr.yasliasistan.speech.ears.SmallEar.init(this)
+        tr.yasliasistan.speech.whisper.CallSpotters.create = { tr.yasliasistan.app.wake.LivaSpotter.open(this) }
         // G-08: start the voice engine now so the first sentence is not delayed by engine start-up.
         AssistantVoice.init(this)
         tr.yasliasistan.app.session.WorkerFailures.install()

@@ -304,7 +304,7 @@ internal object PhoneIntents {
         return Daily.act(DailyAction.OpenCamera(video), DailyTexts.camera(video), DailyTexts.confirmCamera())
     }
 
-    private val photoGlue = setOf("en", "son", "sonuncu", "cektigim", "cektigimiz", "cekilen", "yeni", "telefondaki", "telefonumdaki", "galeri", "galeriyi", "galeriye", "galerimi", "albumu", "album", "bakayim", "bakmak", "gormek", "goreyim", "gorelim", "dunku", "eski", "olan")
+    private val photoGlue = setOf("en", "son", "sonuncu", "cektigim", "cektigimiz", "cekilen", "yeni", "telefondaki", "telefonumdaki", "telefonda", "telefonumda", "albumu", "album", "albumde", "resimlerde", "bakayim", "bakmak", "gormek", "goreyim", "gorelim", "dunku", "eski", "olan")
 
     private fun photos(text: String): Decision? {
         val t = text.split(' ')
@@ -313,7 +313,7 @@ internal object PhoneIntents {
         if (!gallery && !photo) return null
         val asks = t.any { CommandWords.isVerbOf(it, "ac", "goster", "bak", "gir") || it in setOf("bakayim", "bakmak", "gormek", "goreyim", "gorelim", "bakalim") }
         if (!asks) return null
-        val ok = t.all { CommandWords.isPhotoNoun(it) || it in photoGlue || Daily.isPolite(it) || CommandWords.isVerbOf(it, "ac", "goster", "bak", "gir") }
+        val ok = t.all { CommandWords.isPhotoNoun(it) || it.startsWith("galeri") || it in photoGlue || Daily.isPolite(it) || CommandWords.isVerbOf(it, "ac", "goster", "bak", "gir") }
         if (!ok) return null
         val latest = "son" in t || "sonuncu" in t
         return Daily.act(DailyAction.ShowPhotos(latest), DailyTexts.photos(latest), DailyTexts.confirmPhotos())

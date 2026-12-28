@@ -31,10 +31,12 @@ class WakeProbeActivity : Activity() {
     private val timer = Handler(Looper.getMainLooper())
     private lateinit var tts: TextToSpeech
     private var second = false
+    private var before = false
     private val written = LinkedBlockingQueue<Boolean>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        before = WakeSettings.on.value
         WakeSettings.set(false)
         second = intent.getBooleanExtra("second", false) // tones the matcher was not tuned on
         tts = TextToSpeech(applicationContext) { Handler(Looper.getMainLooper()).post { Thread(::measure).start() } }
@@ -69,6 +71,7 @@ class WakeProbeActivity : Activity() {
         Log.i(TAG, "RESULT other=${OTHER.size} sentences ${ms / 1000} s wrong=$wrong")
         whisper.unload()
         tts.shutdown()
+        WakeSettings.set(before)
     }
 
     private fun check(whisper: WhisperTranscriber, text: String, tone: Pair<Float, Float>, length: (Long) -> Unit = {}): Boolean {

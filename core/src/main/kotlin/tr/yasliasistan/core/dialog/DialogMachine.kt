@@ -195,7 +195,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
         when {
             event is DialogEvent.SpeechFinished && event.utteranceId == s.utteranceId ->
                 if (s.followUp) startFollowUp(out) else state = DialogState.Idle
-            !s.followUp -> Unit
+            !s.followUp && event !is DialogEvent.NewCommand -> Unit
             event is DialogEvent.Heard && VoiceCommands.match(event.text) == VoiceCommand.STOP -> {
                 // "Dur": quiet at once, and no "Durdum" on top of it.
                 out += DialogEffect.CancelSpeech
@@ -204,7 +204,7 @@ class DialogMachine(private val timings: DialogTimings = DialogTimings()) {
             event is DialogEvent.NewCommand -> {
                 out += DialogEffect.CancelSpeech
                 out += DialogEffect.SessionStarted
-                fromFollowUp = true
+                fromFollowUp = s.followUp
                 onCommand(event.text, out)
             }
             event is DialogEvent.Heard || event == DialogEvent.ListenFailed -> listenForCommands(out)

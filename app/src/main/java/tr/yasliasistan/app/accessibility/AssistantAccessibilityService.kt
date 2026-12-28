@@ -231,6 +231,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.global = ::performGlobalAction
         ScreenActions.floating = { pkg -> windows.any { it.isInPictureInPictureMode && it.root?.packageName?.toString() == pkg } }
         ScreenActions.pageTexts = ::pageTexts
+        ScreenActions.readable = ::readable
         ScreenActions.pageHost = ::pageHost
         TypedCommands.register(this)
         val wakes = tr.yasliasistan.app.wake.WakeController(this, ::stopLesson, ::onBubbleTapped).also { wake = it }
@@ -418,6 +419,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         override fun render(state: OverlayState) {
             // "Liva" works again as soon as the last word is said, not when the panel closes.
             // During a lesson it stays open over our voice too: "dur" must work there.
+            if (state.phase == tr.yasliasistan.app.overlay.Phase.THINKING) wake?.wordsHeard()
             wake?.assistantBusy = state.stopVisible || state.cloudBusy || (AssistantVoice.busy && !lessonRunning)
             if (state.stopVisible) AssistantVoice.keepAwake()
             overlay?.render(state)
@@ -589,6 +591,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.global = null
         ScreenActions.floating = null
         ScreenActions.pageTexts = null
+        ScreenActions.readable = null
         ScreenActions.pageHost = null
         ScreenActions.guide = null
         ScreenActions.reader = null
@@ -642,6 +645,30 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         return out
     }
 
+    /** For reading aloud: written words, not the names of buttons; of a web page only the page. */
+    private fun readable(): List<String> {
+        val root = rootInActiveWindow ?: return emptyList()
+        var left = MAX_PAGE_NODES
+        fun page(n: android.view.accessibility.AccessibilityNodeInfo, depth: Int): android.view.accessibility.AccessibilityNodeInfo? {
+            if (left-- <= 0 || depth > MAX_PAGE_DEPTH) return null
+            if (tr.yasliasistan.core.screen.isWebContent(n.className?.toString().orEmpty().substringAfterLast('.'))) return n
+            for (i in 0 until n.childCount) n.getChild(i)?.let { c -> page(c, depth + 1)?.let { return it } }
+            return null
+        }
+        val out = ArrayList<String>()
+        fun walk(n: android.view.accessibility.AccessibilityNodeInfo, depth: Int) {
+            if (left-- <= 0 || depth > MAX_PAGE_DEPTH || n.isPassword || n.isEditable || !n.isVisibleToUser) return
+            val text = n.text?.toString()?.trim().orEmpty()
+            val button = n.className?.toString().orEmpty().endsWith("Button") || (n.isClickable && text.count { it == ' ' } < MIN_LINK_WORDS)
+            if (text.isNotEmpty() && !button) out += text
+            for (i in 0 until n.childCount) n.getChild(i)?.let { walk(it, depth + 1) }
+        }
+        val start = page(root, 0) ?: root
+        left = MAX_PAGE_NODES
+        walk(start, 0)
+        return out
+    }
+
     /** The address bar lies outside the page itself; whichever browser it is, it shows the name of the site. */
     private fun pageHost(): String? {
         var left = MAX_BAR_NODES
@@ -658,3 +685,4 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 private const val MAX_PAGE_NODES = 4_000
 private const val MAX_PAGE_DEPTH = 60
 private const val MAX_BAR_NODES = 200
+private const val MIN_LINK_WORDS = 3

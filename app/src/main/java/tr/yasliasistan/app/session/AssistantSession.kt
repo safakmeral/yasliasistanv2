@@ -77,7 +77,8 @@ class AssistantSession(
     var taskActive: Boolean = false
         private set
     private val dialog = DialogSession(DialogMachine(DialogTimings(followUpMs = followUpMs, announceAfterMs = announceAfterMs)), scheduler, ::perform).also { it.observer = metrics }
-    private val microphone: Microphone = microphoneFactory(VoiceEvents())
+    private val voice = VoiceEvents()
+    private val microphone: Microphone = microphoneFactory(voice)
 
     private val speech = SpeechTracker()
     private var micOpen = false
@@ -153,8 +154,12 @@ class AssistantSession(
         }
         metrics.commandReceived(spoken = false)
         guesses = emptyList()
-        heard = text.trim()
         val state = dialog.state
+        // Written while a job runs: the same as said meanwhile, so it is not lost.
+        if (state is DialogState.Processing || state is DialogState.Working) {
+            return if (VoiceCommands.match(text) == VoiceCommand.STOP) onStopPressed() else voice.onOtherWords(text.trim(), sure = true)
+        }
+        heard = text.trim()
         val free = state == DialogState.Idle || state == DialogState.Listening || state == DialogState.FollowUp || state is DialogState.Done
         val ofThePhone = free && (decisions.stopsSound(WakePhrase.after(text) ?: text) || (state != DialogState.Idle && state != DialogState.Listening && decisions.takesBack(text)))
         send(DialogEvent.TextEntered(text, command = ofThePhone))
@@ -524,7 +529,7 @@ class AssistantSession(
             val state = dialog.state
             val working = state is DialogState.Working
             if (working && ports.steer(words, working = true) != null) return send(DialogEvent.ListenFailed)
-            background.run(
+            background.look(
                 work = { Triple(decisions.isCertainCommand(words, state is DialogState.Processing), working && decisions.goesOn(words), decisions.takesBack(words)) },
                 deliver = { (known, goesOn, takesBack) ->
                     send(

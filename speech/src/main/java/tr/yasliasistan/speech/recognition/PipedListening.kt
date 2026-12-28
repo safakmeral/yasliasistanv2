@@ -92,6 +92,7 @@ internal class PipedListening(
         private var attempt: Attempt? = null
         private var replays = 0
         private var lastVoicePost = 0L
+        private var carried: CallTail.Live? = null
 
         @Volatile
         private var voiceFrames = 0
@@ -162,6 +163,7 @@ internal class PipedListening(
                 SafeLog.event(TAG, "goes on after the call with ${it.size / (MicRecorder.RATE / 1000)} ms")
                 it.fill(0)
             }
+            if (!config.duringSpeech) carried = CallTail.takeLive(SystemClock.elapsedRealtime())
             recorder.start()
             // Device finding: a recognizer opened right after the last one was closed can get stuck.
             val rest = lastClosedAt + REST_MS - SystemClock.elapsedRealtime()
@@ -178,6 +180,16 @@ internal class PipedListening(
         // --- recorder thread ---
 
         override fun onStarted() {
+            carried?.take()?.let { before ->
+                carried = null
+                val piece = ShortArray(MicRecorder.FRAME)
+                for (start in 0..before.size - piece.size step piece.size) {
+                    before.copyInto(piece, 0, start, start + piece.size)
+                    onFrame(piece, piece.size)
+                }
+                SafeLog.event(TAG, "the wake microphone handed over ${before.size / (MicRecorder.RATE / 1000)} ms")
+                before.fill(0)
+            }
             handler.post { turn.onOpen() }
         }
 

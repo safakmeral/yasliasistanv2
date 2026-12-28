@@ -7,7 +7,9 @@ import tr.yasliasistan.core.action.TargetMatch
 import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.PersonDeed
 import tr.yasliasistan.core.decision.PhoneToggle
+import tr.yasliasistan.core.decision.ScreenDeed
 import tr.yasliasistan.core.masking.PersonalApps
 import tr.yasliasistan.core.screen.ScreenAlert
 import tr.yasliasistan.core.screen.ScreenAlerts
@@ -132,6 +134,16 @@ class RiskClassifier : RiskAssessor {
      */
     private fun daily(action: DailyAction): RiskAssessment = when (action) {
         is DailyAction.RemoveApp -> high(RiskReason.BASELINE)
+        // What is deleted may be gone for good; everything else here is pressed once more to undo it.
+        is DailyAction.Press -> if (action.deed == ScreenDeed.DELETE) high(RiskReason.BASELINE) else low()
+        // A running call ends, and the menu that switches the phone off: the first is asked for only during a call.
+        is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.OpenSite, is DailyAction.ReadScreen, is DailyAction.LookUp, is DailyAction.GoHome -> low()
+        // Notes cannot be brought back once they are gone.
+        is DailyAction.Note -> if (action.deed == DailyAction.Note.Deed.CLEAR) high(RiskReason.BASELINE) else low()
+        is DailyAction.WithPerson -> when (action.deed) {
+            PersonDeed.OPEN_CHAT, PersonDeed.VOICE_MESSAGE, PersonDeed.SAY_NUMBER, PersonDeed.SHOW_CARD -> low()
+            PersonDeed.SEND_LOCATION, PersonDeed.SEND_LIVE_LOCATION, PersonDeed.SEND_CONTACT -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
+        }
         is DailyAction.CallNumber, is DailyAction.WriteComment -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
         is DailyAction.SetSwitch -> when {
             action.toggle == PhoneToggle.AIRPLANE && action.on -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))

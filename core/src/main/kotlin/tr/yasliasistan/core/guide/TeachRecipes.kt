@@ -121,6 +121,13 @@ class TeachRecipes(private val apps: HelperApps) {
                 PhoneMove.BACK -> "Ekranın en altındaki ok düğmesine dokunun. Düğme yoksa parmağınızı ekranın kenarından içeri doğru kaydırın."
                 PhoneMove.NOTIFICATIONS -> "Parmağınızı ekranın sol üst köşesinden aşağı çekin. Bildirimleriniz orada görünür."
                 PhoneMove.SCREENSHOT -> "Yandaki açma düğmesi ile ses kısma düğmesine aynı anda basıp hemen bırakın."
+                PhoneMove.RECENTS, PhoneMove.PREVIOUS_APP -> "Ekranın en altındaki üç çizgili düğmeye dokunun. Açık uygulamalarınız yan yana görünür, istediğinize dokunun."
+                PhoneMove.CLOSE_APPS -> "Ekranın en altındaki üç çizgili düğmeye dokunun, sonra Tümünü kapat yazısına basın."
+                PhoneMove.LOCK -> "Yandaki açma düğmesine bir kez basın."
+                PhoneMove.POWER_MENU -> "Yandaki açma düğmesi ile ses kısma düğmesine birlikte basılı tutun. Çıkan ekrandan Gücü kapat ya da Yeniden başlat'ı seçin."
+                PhoneMove.ANSWER -> "Yeşil telefon düğmesini kaydırın."
+                PhoneMove.HANG_UP -> "Kırmızı telefon düğmesine dokunun."
+                PhoneMove.CLEAR_NOTIFICATIONS -> "Parmağınızı ekranın üstünden aşağı çekin, sonra Temizle yazısına dokunun."
             },
         )
         is DailyAction.OpenCamera -> open(HelperApp.CAMERA, if (a.video) "Video için kırmızı düğmeye dokunun." else "Çekmek için büyük yuvarlak düğmeye dokunun.")
@@ -135,6 +142,11 @@ class TeachRecipes(private val apps: HelperApps) {
         is DailyAction.Play -> topic(TeachTopic.YOUTUBE_SEARCH)
         is DailyAction.StoreJob -> Lesson.Tell("Play Store'u açın, üstteki arama kutusuna uygulamanın adını yazın. Çıkan uygulamanın yanındaki Yükle düğmesine dokunun.")
         is DailyAction.RemoveApp -> Lesson.Tell("Uygulamanın simgesine parmağınızı basılı tutun, çıkan listede Kaldır yazısına dokunun.")
+        is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.GoHome, is DailyAction.WithPerson -> Lesson.Unknown
+        is DailyAction.OpenSite, is DailyAction.LookUp -> topic(TeachTopic.WEB_SEARCH)
+        is DailyAction.ReadScreen -> Lesson.Tell("Bana “ekranı oku” demeniz yeterli.")
+        is DailyAction.Note -> Lesson.Tell("Bana “not al” deyip aklınızdakini söyleyin. “Notlarımı oku” derseniz okurum.")
+        is DailyAction.Press -> Lesson.Tell("Ekrandaki düğmeler arasında buna ait olanı arayın. İsterseniz bana söyleyin, ben basayım.")
         is DailyAction.FindPharmacy -> topic(TeachTopic.WEB_SEARCH)
         is DailyAction.Restore -> Lesson.Tell("Ekranın üstünden parmağınızı aşağı çekin. Parlaklık çubuğu orada durur; sesi yandaki düğmelerle, yazıları Ayarlar'da Ekran bölümünden değiştirirsiniz.")
         is DailyAction.PressMedia -> Lesson.Tell("Ekranın üstünden parmağınızı aşağı çekin. Çalanın yanındaki durdurma ve ileri düğmeleri orada durur.")

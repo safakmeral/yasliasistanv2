@@ -275,6 +275,7 @@
     <string name="clarify_text_size_open">Yazı boyutu ayarını açıyorum.</string>
     <string name="clarify_text_size">Ekran ayarlarını açıyorum. Yazı boyutunu \"Yazı tipi boyutu\" bölümünden değiştirebilirsiniz.</string>
     <string name="device_dialer_opened">Arama ekranı açıldı. Aramak için yeşil düğmeye basın.</string>
+    <string name="device_card_opened">Kişinin bilgileri ekranda.</string>
     <string name="device_message_opened">Mesaj ekranı açıldı. Mesajınızı yazıp kendiniz gönderin.</string>
     <string name="home_cloud_title">İnternetten yardım kapalı</string>
     <string name="home_cloud_body">Gizlilik metni değişti ya da henüz karar vermediniz. Bu izin olmadan yalnız bildiğim işleri yaparım.</string>

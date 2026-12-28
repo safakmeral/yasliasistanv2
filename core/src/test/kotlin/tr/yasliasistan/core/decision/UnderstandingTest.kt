@@ -120,6 +120,14 @@ class UnderstandingTest {
         assertEquals(Action.OpenApp(settings), d.takeAction(2))
     }
 
+    /** Phone, 28.12.2026: "galeride en son çektiğim fotoğrafı aç" was once explained as "galeriyi aç"; the later rule knows it better. */
+    @Test
+    fun aLaterRuleGoesBeforeAnOldExplanation() {
+        PhraseBook(store).learn(Command("galeride en son çektiğim fotoğrafı aç"), tr.yasliasistan.core.context.Meaning.Same("galeriyi aç"))
+        assertEquals(DailyAction.ShowPhotos(latest = true), does("galeride en son çektiğim fotoğrafı aç"))
+        assertTrue(asked.isEmpty())
+    }
+
     @Test
     fun oneMisunderstandingDoesNotEndTheTalkButATelevisionDoes() {
         assertTrue((say("abuk sabuk bir laf") as DialogEvent.Replied).followUp)

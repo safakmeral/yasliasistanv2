@@ -7,7 +7,23 @@ enum class PhoneToggle { WIFI, BLUETOOTH, DARK_MODE, AIRPLANE, LOCATION, MOBILE_
 enum class SoundTarget { MEDIA, RING, ALARM, CALL, ASSISTANT }
 
 /** Accessibility global actions a user can ask for. */
-enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT }
+enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT, RECENTS, CLOSE_APPS, PREVIOUS_APP, LOCK, POWER_MENU, ANSWER, HANG_UP, CLEAR_NOTIFICATIONS }
+
+/** Pages every Android phone opens by itself when asked; nothing on them is changed by the assistant. */
+enum class PhonePage {
+    RINGTONE, STORAGE, BATTERY_USE, BATTERY_SAVER, UPDATE, LANGUAGE, KEYBOARD, FINGERPRINT, LOCK, PRIVACY, APPS, NFC, HOTSPOT, WIFI_LIST, BLUETOOTH_LIST,
+    DATA_USAGE, NIGHT_LIGHT, SCREEN_SAVER, DISPLAY, DATE_TIME, ACCESSIBILITY, ACCOUNTS, DEFAULT_APPS, CAST, PRINT, ABOUT, NOTIFICATIONS, EMERGENCY_INFO,
+    LOCATION, SIM, APP_NOTIFICATIONS, APP_INFO,
+}
+
+/** Things every phone has under some name: an app of that kind or a page of the map. */
+enum class PhoneThing { RECORDER, STOPWATCH, WORLD_CLOCK, CONTACTS, MESSAGES, MAIL, FILES, CALENDAR, STORE_UPDATES, TRAFFIC, MY_PLACE, QR }
+
+/** What is done with a saved person besides calling and writing. */
+enum class PersonDeed { OPEN_CHAT, VOICE_MESSAGE, SAY_NUMBER, SHOW_CARD, SEND_LOCATION, SEND_LIVE_LOCATION, SEND_CONTACT }
+
+/** A button of what is open in front, by what it does; its name differs between apps. */
+enum class ScreenDeed { LIKE, SUBSCRIBE, SHARE, FULL_SCREEN, SKIP_AD, CAPTIONS, WATCH_LATER, FAVOURITE, DELETE, REFRESH, NEW_TAB, SHUTTER, SPEAKER, FLIP_CAMERA }
 
 /** The keys of whatever plays now (the phone's own media keys). */
 enum class MediaKey { PAUSE, PLAY, NEXT, PREVIOUS }
@@ -92,7 +108,7 @@ sealed interface DailyAction : Action {
     }
 
     /** The page in front moves on: [down] shows what is further down. */
-    data class ScrollPage(val down: Boolean) : DailyAction {
+    data class ScrollPage(val down: Boolean, val toEnd: Boolean = false) : DailyAction {
         override val spokenName get() = "sayfa"
     }
 
@@ -205,6 +221,63 @@ sealed interface DailyAction : Action {
     /** Back to the level it had before the last change. */
     data class Restore(val what: Restorable) : DailyAction {
         override val spokenName get() = what.name
+    }
+
+    /** One of the phone's own pages; [app] = that app's page. */
+    data class OpenPage(val page: PhonePage, val app: InstalledApp? = null) : DailyAction {
+        override val spokenName get() = page.name
+        override fun toString() = "OpenPage($page)"
+    }
+
+    /** Presses a button of the app in front. */
+    data class Press(val deed: ScreenDeed) : DailyAction {
+        override val spokenName get() = deed.name
+    }
+
+    data class OpenThing(val thing: PhoneThing) : DailyAction {
+        override val spokenName get() = thing.name
+    }
+
+    /** A site in the user's own browser. */
+    data class OpenSite(val name: String, val url: String) : DailyAction {
+        override val spokenName get() = name
+        override fun toString() = "OpenSite"
+    }
+
+    /** What stands on the page in front is read aloud; nothing of it leaves the phone. */
+    data class ReadScreen(/** The notifications are opened first. */ val notifications: Boolean = false) : DailyAction {
+        override val spokenName get() = "sayfa"
+    }
+
+    /** A question whose answer changes by the day: searched in the browser, and the answer is said. */
+    data class LookUp(val question: String) : DailyAction {
+        override val spokenName get() = "arama"
+        override fun toString() = "LookUp"
+    }
+
+    /** The way home. The address is kept on the phone only; [remember]: it was just said. */
+    data class GoHome(val address: String, val remember: Boolean = false) : DailyAction {
+        override val spokenName get() = "ev"
+        override fun toString() = "GoHome(remember=$remember)"
+    }
+
+    /** The user's notes or shopping list, kept by the assistant on the phone. */
+    data class Note(val deed: Deed, val shopping: Boolean, val items: List<String> = emptyList()) : DailyAction {
+        enum class Deed { ADD, READ, REMOVE, CLEAR }
+
+        override val spokenName get() = if (shopping) "alışveriş listesi" else "not"
+        override fun toString() = "Note($deed, shopping=$shopping, items=${items.size})"
+    }
+
+    /** [deed] with a saved person; [other] = whose number is passed on. */
+    data class WithPerson(
+        val deed: PersonDeed,
+        val contact: tr.yasliasistan.core.masking.ContactName,
+        val channel: MessageChannel? = null,
+        val other: tr.yasliasistan.core.masking.ContactName? = null,
+    ) : DailyAction {
+        override val spokenName get() = contact.displayName
+        override fun toString() = "WithPerson($deed)"
     }
 
     /** The phone's "İndirilenler" folder. */

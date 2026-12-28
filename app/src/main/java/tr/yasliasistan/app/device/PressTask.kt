@@ -1,0 +1,84 @@
+package tr.yasliasistan.app.device
+
+import android.accessibilityservice.AccessibilityService
+import android.os.Handler
+import android.os.Looper
+import tr.yasliasistan.app.accessibility.ScreenActions
+import tr.yasliasistan.app.session.DeviceResult
+import tr.yasliasistan.core.action.ScreenAction
+import tr.yasliasistan.core.action.StepPlanner
+import tr.yasliasistan.core.action.TaskOutcome
+import tr.yasliasistan.core.action.TaskStep
+import tr.yasliasistan.core.clarify.DailyTexts
+import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.PhoneMove
+import tr.yasliasistan.core.decision.ScreenDeed
+import tr.yasliasistan.core.guide.DeedButton
+import tr.yasliasistan.core.guide.LabelTap
+import tr.yasliasistan.core.log.SafeLog
+
+/** Presses one button of the app in front ("beğen", "tam ekran yap"); [onMissing] when the page shows no such button. */
+internal class PressTask {
+    private val main = Handler(Looper.getMainLooper())
+
+    fun run(a: DailyAction.Press, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        val button = DeedButton(a.deed)
+        fun press(last: Boolean) {
+            val step = TaskStep(button, explore = null, name = "düğme", verify = false, approved = true, told = false, patienceMs = if (last) 1_500 else 400)
+            runner.runTask(listOf(step)) { outcome ->
+                SafeLog.event(TAG, "press ${a.deed}: $outcome already=${button.already}")
+                when {
+                    outcome is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
+                    outcome is TaskOutcome.Completed -> done(DeviceResult.Done(if (button.already) "Bu zaten yapılmış." else DailyTexts.pressed(a.deed)))
+                    !last && DeedButton.hidesButtons(a.deed) -> runner.runTask(listOf(TaskStep(Picture, explore = null, verify = false, approved = true, told = false))) { press(last = true) }
+                    !last -> press(last = true)
+                    else -> onMissing()
+                }
+            }
+        }
+        press(last = false)
+    }
+
+    /** A video hides its buttons until it is touched: the biggest picture in the upper half. */
+    private object Picture : StepPlanner {
+        override fun plan(screen: tr.yasliasistan.core.screen.ScreenSnapshot): ScreenAction? {
+            val bottom = screen.elements.maxOfOrNull { it.bounds.bottom } ?: return null
+            return screen.elements.filter { it.clickable && it.packageName != "com.android.systemui" && it.bounds.top < bottom / 3 && it.bounds.height > bottom / 8 }
+                .maxByOrNull { it.bounds.width.toLong() * it.bounds.height }?.let { ScreenAction.Tap(tr.yasliasistan.core.action.ElementRef.of(it)) }
+        }
+    }
+
+    /** Everything the list of open apps offers to end at once; the assistant itself goes on. */
+    fun closeApps(done: (DeviceResult) -> Unit) {
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        ScreenActions.global?.invoke(AccessibilityService.GLOBAL_ACTION_RECENTS)
+        val all = LabelTap(listOf("Tümünü kapat", "Tümünü temizle", "Hepsini kapat", "Hepsini temizle", "Temizle", "Close all", "Clear all"))
+        main.postDelayed({
+            runner.runTask(listOf(TaskStep(all, explore = tr.yasliasistan.core.action.ScrollDirection.LEFT, name = "Tümünü kapat", verify = false, approved = true, told = false, patienceMs = 2_000))) { outcome ->
+                SafeLog.event(TAG, "close apps: $outcome")
+                if (outcome is TaskOutcome.Completed) done(DeviceResult.Done("Açık uygulamaları kapattım."))
+                else {
+                    ScreenActions.global?.invoke(AccessibilityService.GLOBAL_ACTION_HOME)
+                    done(DeviceResult.Done("Kapatılacak açık uygulama yok."))
+                }
+            }
+        }, OPEN_MS)
+    }
+
+    /** The list of open apps opened twice goes back to the one before. */
+    fun previousApp(done: (DeviceResult) -> Unit) {
+        val global = ScreenActions.global ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        global(AccessibilityService.GLOBAL_ACTION_RECENTS)
+        main.postDelayed({
+            global(AccessibilityService.GLOBAL_ACTION_RECENTS)
+            done(DeviceResult.Done("Önceki uygulamaya döndüm."))
+        }, SWITCH_MS)
+    }
+
+    companion object {
+        private const val TAG = "PressTask"
+        private const val OPEN_MS = 700L
+        private const val SWITCH_MS = 450L
+    }
+}

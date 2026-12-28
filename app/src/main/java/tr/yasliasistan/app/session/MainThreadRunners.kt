@@ -45,7 +45,13 @@ object WorkerFailures {
  */
 class WorkerThread : Background {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "assistant-decide") }
+    private val looker: ExecutorService = Executors.newSingleThreadExecutor { r -> Thread(r, "assistant-look") }
     private val main = Handler(Looper.getMainLooper())
+
+    override fun <T> look(work: () -> T, deliver: (T) -> Unit) = looker.execute {
+        val result = work()
+        main.post { deliver(result) }
+    }
 
     override fun <T> run(work: () -> T, deliver: (T) -> Unit) {
         executor.execute {
@@ -56,5 +62,8 @@ class WorkerThread : Background {
 
     fun execute(task: () -> Unit) = executor.execute(task)
 
-    fun shutdown() = executor.shutdownNow()
+    fun shutdown() {
+        looker.shutdownNow()
+        executor.shutdownNow()
+    }
 }

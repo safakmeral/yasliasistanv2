@@ -17,6 +17,61 @@ import tr.yasliasistan.core.decision.SoundTarget
 import tr.yasliasistan.core.decision.rules.OpenAppRule
 import java.time.LocalDateTime
 
+/** What a decision comes down to, short enough for a table. */
+internal fun code(d: Decision?): String = when (d) {
+    null -> "-"
+    is Decision.Say -> "SAY " + d.text
+    is Decision.Ask -> "ASK " + d.text
+    is Decision.Choose -> "CHOOSE"
+    Decision.CannotDo, is Decision.Means -> "CANNOT"
+    is Decision.Act -> (if (d.certain) "" else "?") + action(d.action)
+}
+
+internal fun action(a: Action): String = when (a) {
+    is DailyAction.SetAlarm -> "ALARM %02d:%02d".format(a.hour, a.minute) + (if (a.weekdays.isEmpty()) "" else " " + a.weekdays.sorted().joinToString("")) + (a.label?.let { " [$it]" } ?: "")
+    DailyAction.ShowAlarms -> "ALARMS"
+    is DailyAction.StartTimer -> "TIMER ${a.seconds}" + (a.label?.let { " [$it]" } ?: "")
+    is DailyAction.CancelAlarm -> if (a.all) "OFF ALL" else if (a.hour == null) "OFF" else "OFF %02d:%02d".format(a.hour, a.minute)
+    DailyAction.CancelTimer -> "TIMER OFF"
+    is DailyAction.Torch -> "TORCH ${a.on}"
+    is DailyAction.Silence -> if (a.vibrate) "VIBRATE" else "SILENT ${a.on}"
+    is DailyAction.SetVolumeLevel -> "VOLUME ${a.percent}" + if (a.target == SoundTarget.MEDIA) "" else " ${a.target}"
+    is DailyAction.SetSwitch -> "${a.toggle} ${a.on}"
+    is DailyAction.CallNumber -> "CALL ${a.number}"
+    is DailyAction.AddContact -> "CONTACT ${a.name}/${a.number}"
+    DailyAction.ShowCalls -> "CALLS"
+    is DailyAction.Move -> a.move.name
+    is DailyAction.OpenCamera -> if (a.video) "VIDEO" else "CAMERA"
+    is DailyAction.ShowPhotos -> if (a.latest) "LAST_PHOTO" else "PHOTOS"
+    is DailyAction.Search -> "${a.place} ${a.query}"
+    is DailyAction.Play -> "PLAY ${a.query}"
+    DailyAction.ShowDownloads -> "DOWNLOADS"
+    DailyAction.Emergency -> "EMERGENCY"
+    is DailyAction.Teach -> "TEACH " + action(a.task!!)
+    is Action.OpenApp -> "OPEN ${a.app.label}"
+    is Action.CallContact -> "CALL_PERSON ${a.contact.id}"
+    is Action.MessageContact -> "MESSAGE ${a.contact.id} ${if (a.channel is MessageChannel.Sms) "SMS" else "WA"} ${a.text}"
+    is Action.OpenSystemScreen -> "${a.screen} ${a.raise} ${a.percent}"
+    is Action.AdjustVolume -> "STEP ${a.change}" + if (a.target == SoundTarget.MEDIA) "" else " ${a.target}"
+    is DailyAction.OpenPage -> "PAGE ${a.page}" + (a.app?.let { " ${it.label}" } ?: "")
+    is DailyAction.Press -> "PRESS ${a.deed}"
+    is DailyAction.OpenThing -> "THING ${a.thing}"
+    is DailyAction.OpenSite -> "SITE ${a.url}"
+    is DailyAction.LookUp -> "LOOK_UP ${a.question}"
+    is DailyAction.GoHome -> "HOME_WAY"
+    is DailyAction.Note -> "NOTE ${a.deed}${if (a.shopping) " SHOPPING" else ""} ${a.items.joinToString("|")}".trim()
+    is DailyAction.WithPerson -> "PERSON ${a.deed} ${a.contact.id}" + (a.other?.let { " <- ${it.id}" } ?: "")
+    is DailyAction.StoreJob -> "STORE ${a.deed} ${a.name}"
+    is DailyAction.RemoveApp -> "REMOVE ${a.app.label}"
+    is DailyAction.PressMedia -> "MEDIA ${a.key}"
+    is DailyAction.FindPharmacy -> "PHARMACY ${a.place}"
+    is DailyAction.Restore -> "RESTORE ${a.what}"
+    is DailyAction.ScrollPage -> "SCROLL ${if (a.down) "DOWN" else "UP"}${if (a.toEnd) " END" else ""}"
+    is DailyAction.WriteComment -> "COMMENT ${a.text}"
+    is DailyAction.AddEvent -> "EVENT ${a.title} ${a.start}"
+    else -> a::class.simpleName!!
+}
+
 /**
  * B2: every everyday job in at least 8 phrasings (indirect sentences and recognizer slips included),
  * and sentences that must not trigger one. All names and numbers are made up.
@@ -46,44 +101,6 @@ class DailyRuleTest {
     )
 
     private fun decide(text: String): Decision? = Command(text).let { c -> rules.firstNotNullOfOrNull { it.apply(c) } }
-
-    private fun code(d: Decision?): String = when (d) {
-        null -> "-"
-        is Decision.Say -> "SAY " + d.text
-        is Decision.Ask -> "ASK " + d.text
-        is Decision.Choose -> "CHOOSE"
-        Decision.CannotDo, is Decision.Means -> "CANNOT"
-        is Decision.Act -> (if (d.certain) "" else "?") + action(d.action)
-    }
-
-    private fun action(a: Action): String = when (a) {
-        is DailyAction.SetAlarm -> "ALARM %02d:%02d".format(a.hour, a.minute) + (if (a.weekdays.isEmpty()) "" else " " + a.weekdays.sorted().joinToString("")) + (a.label?.let { " [$it]" } ?: "")
-        DailyAction.ShowAlarms -> "ALARMS"
-        is DailyAction.StartTimer -> "TIMER ${a.seconds}" + (a.label?.let { " [$it]" } ?: "")
-        is DailyAction.CancelAlarm -> if (a.all) "OFF ALL" else if (a.hour == null) "OFF" else "OFF %02d:%02d".format(a.hour, a.minute)
-        DailyAction.CancelTimer -> "TIMER OFF"
-        is DailyAction.Torch -> "TORCH ${a.on}"
-        is DailyAction.Silence -> if (a.vibrate) "VIBRATE" else "SILENT ${a.on}"
-        is DailyAction.SetVolumeLevel -> "VOLUME ${a.percent}" + if (a.target == SoundTarget.MEDIA) "" else " ${a.target}"
-        is DailyAction.SetSwitch -> "${a.toggle} ${a.on}"
-        is DailyAction.CallNumber -> "CALL ${a.number}"
-        is DailyAction.AddContact -> "CONTACT ${a.name}/${a.number}"
-        DailyAction.ShowCalls -> "CALLS"
-        is DailyAction.Move -> a.move.name
-        is DailyAction.OpenCamera -> if (a.video) "VIDEO" else "CAMERA"
-        is DailyAction.ShowPhotos -> if (a.latest) "LAST_PHOTO" else "PHOTOS"
-        is DailyAction.Search -> "${a.place} ${a.query}"
-        is DailyAction.Play -> "PLAY ${a.query}"
-        DailyAction.ShowDownloads -> "DOWNLOADS"
-        DailyAction.Emergency -> "EMERGENCY"
-        is DailyAction.Teach -> "TEACH " + action(a.task!!)
-        is Action.OpenApp -> "OPEN ${a.app.label}"
-        is Action.CallContact -> "CALL_PERSON ${a.contact.id}"
-        is Action.MessageContact -> "MESSAGE ${a.contact.id} ${if (a.channel is MessageChannel.Sms) "SMS" else "WA"} ${a.text}"
-        is Action.OpenSystemScreen -> "${a.screen} ${a.raise} ${a.percent}"
-        is Action.AdjustVolume -> "STEP ${a.change}" + if (a.target == SoundTarget.MEDIA) "" else " ${a.target}"
-        else -> a::class.simpleName!!
-    }
 
     private fun check(expected: String, vararg said: String) = said.mapNotNull { s ->
         code(decide(s)).takeIf { it != expected }?.let { "\"$s\" -> $it, expected $expected" }
@@ -201,13 +218,14 @@ class DailyRuleTest {
 
     @Test
     fun weatherWithoutAnApp() {
-        group(
-            "WEB hava durumu",
-            "hava durumu", "bugün hava nasıl", "hava nasıl", "hava durumunu göster", "yağmur yağacak mı", "dışarısı soğuk mu", "hava kaç derece", "bugün hava durumu nasıl",
+        all(
+            check("WEB hava durumu", "hava durumu", "hava durumunu göster"),
+            // A question gets an answer, not a page to read.
+            listOf("bugün hava nasıl", "hava nasıl", "yağmur yağacak mı", "dışarısı soğuk mu", "hava kaç derece", "bugün hava durumu nasıl", "Ankara'da hava nasıl", "yarın kar yağacak mı")
+                .flatMap { check("LOOK_UP $it", it) },
         )
-        assertEquals("WEB Ankara'da hava nasıl", code(decide("Ankara'da hava nasıl?")))
         apps = apps + Apps.weather
-        assertEquals("OPEN Hava Durumu", code(decide("bugün hava nasıl")))
+        assertEquals("OPEN Hava Durumu", code(decide("hava durumunu göster")))
     }
 
     // --- Phone -----------------------------------------------------------------------------------
@@ -395,7 +413,8 @@ class DailyRuleTest {
         check("WEB mercimek çorbası tarifi", "internette mercimek çorbası tarifi ara", "Google'da mercimek çorbası tarifi ara", "internetten mercimek çorbası tarifi bul", "mercimek çorbası tarifi ara internetten", "google'a mercimek çorbası tarifi yaz", "netten mercimek çorbası tarifi araştır", "internette mercimek çorbası tarifi arar mısın", "lütfen internetten mercimek çorbası tarifi bak"),
         check("ROUTE Taksim", "Taksim'e yol tarifi ver", "Taksim'e nasıl giderim", "Taksim'e nasıl gidilir", "Taksim'e giden yolu göster", "Taksim'e yol tarifi", "haritada Taksim'e yol tarifi al", "Taksim'e gitmek istiyorum", "beni Taksim'e nasıl gidebilirim"),
         check("ROUTE hastane", "hastaneye nasıl giderim"),
-        check("ROUTE ev", "eve nasıl giderim"),
+        // Where home is, is asked once and kept on the phone.
+        check("ASK " + DailyTexts.askHome(), "eve nasıl giderim", "eve gitmek istiyorum", "eve yol tarifi ver"),
         check("MAP en yakın eczane", "en yakın eczane nerede", "en yakın eczaneyi bul".replace("eczaneyi", "eczane"), "haritada en yakın eczane ara"),
         check("ASK Hangi ilçedesiniz?", "nöbetçi eczane nerede"),
         check("OPEN YouTube", "YouTube'u aç"),
@@ -435,9 +454,9 @@ class DailyRuleTest {
             "bugün çok yoruldum", "bugün hangi ilacı içeceğim", "bugün pazara gittim", "yarın doktora gideceğim", "yarın sabah erken kalktım",
             "torunum yarın geliyor", "ayın on beşinde maaş yatacak", "günler geçmiyor", "tarih dersi çalıştım",
             "alarm sesi çok kötüydü", "komşunun alarmı çalıyor", "evin alarmı bozuk", "zaman ne çabuk geçti", "hatırlamıyorum",
-            "fenerbahçe maçı kaç kaç", "fenerbahçe kazandı mı", "deniz feneri çok güzeldi", "ışıklar çok güzeldi", "karanlıktan korkarım",
+            "fenerbahçe kazandı mı", "deniz feneri çok güzeldi", "ışıklar çok güzeldi", "karanlıktan korkarım",
             "uçak kaçta kalkıyor", "uçak bileti ne kadar", "uçak modeli yaptım", "konumumu Ayşe'ye söyle", "konumuz bu değil", "veri tabanı nedir",
-            "kapıyı aç", "kapıyı kapat", "televizyonu aç", "televizyonun sesi", "ocağı kapat", "pencereyi kapatmayı unuttum", "telefonu kapat",
+            "kapıyı aç", "kapıyı kapat", "televizyonu aç", "televizyonun sesi", "ocağı kapat", "pencereyi kapatmayı unuttum",
             "beni rahatsız etti", "rahatsızım biraz", "çok sessiz bir ev", "sessiz sinema oynadık", "geri kalan parayı verdim", "gerisi önemli değil",
             "geri zekalı", "ana yemek ne", "annemi özledim", "ekran kırıldı", "ekranım çatladı", "bildirim yapmam lazım belediyeye",
             "resim yapmayı severim", "fotoğraf makinesi aldım", "fotoğraf albümü nerede", "video kaset vardı eskiden", "kamera kaç lira",

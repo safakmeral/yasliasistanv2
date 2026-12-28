@@ -54,6 +54,9 @@ class ClarificationEngine(
 
     fun clarify(command: Command): Result {
         val tokens = command.tokens
+        // "Fotoğraflarda köpek ara", "sayfada fiyat ara": looked for on the phone, nobody is called.
+        if (tokens.any { it in setOf("fotograflarda", "fotograflarimda", "resimlerde", "galeride", "sayfada", "dosyalarda", "notlarda", "ayarlarda") }) return Result.Unresolved
+        personDeed(command)?.let { return it }
         dictated(command)?.let { return forPerson(it) }
         when (val person = PersonIntent.parse(tokens)) {
             null -> Unit
@@ -170,9 +173,28 @@ class ClarificationEngine(
         announcement = phrases.openingContactsPermission(),
     )
 
+    /** "Ayşe'ye konumumu gönder", "Mehmet'in numarası ne": more than one person or no message, so it is read before the messages. */
+    private fun personDeed(command: Command): Result? {
+        val said = PersonDeeds.parse(command) ?: return null
+        val other = said.other?.let { (contacts.find(it.joinToString(" ")) as? ContactLookup.Matched)?.match as? ContactMatch.One ?: return Result.Resolved(Decision.Say(phrases.stillNotFound())) }
+        if (said.person.isNotEmpty() && contacts.hasPermission() && hasExtraWords(said.person)) return null
+        return forPerson(PersonIntent(PersonIntent.Kind.MESSAGE, said.person, PersonIntent.channelOf(command.tokens), deed = said.deed, other = other?.contact))
+    }
+
     private fun act(intent: PersonIntent, contact: ContactName, exact: Boolean): Decision {
         val name = contact.displayName
         unfinished = null
+        intent.deed?.let { deed ->
+            val whatsApp = whatsApps().firstOrNull()?.let(MessageChannel::WhatsApp)
+            val channel = when (deed) {
+                tr.yasliasistan.core.decision.PersonDeed.SAY_NUMBER, tr.yasliasistan.core.decision.PersonDeed.SHOW_CARD -> null
+                // A place on the map is something only WhatsApp sends.
+                tr.yasliasistan.core.decision.PersonDeed.SEND_LOCATION, tr.yasliasistan.core.decision.PersonDeed.SEND_LIVE_LOCATION -> whatsApp ?: return Decision.Say(phrases.appNotInstalled(WHATSAPP_LABEL))
+                else -> if (intent.channel == ChannelRequest.SMS) MessageChannel.Sms else whatsApp ?: MessageChannel.Sms
+            }
+            val a = tr.yasliasistan.core.decision.DailyAction.WithPerson(deed, contact, channel, intent.other)
+            return Decision.Act(a, certain = exact, readback = DailyTexts.confirmWithPerson(a, channel?.let(::labelOf)), announcement = DailyTexts.withPerson(a))
+        }
         if (intent.kind == PersonIntent.Kind.CALL && intent.channel.isWhatsApp) {
             val app = (channelOptions(intent.channel).firstOrNull() as? MessageChannel.WhatsApp)?.app ?: return Decision.Say(phrases.appNotInstalled(WHATSAPP_LABEL))
             return Decision.Act(

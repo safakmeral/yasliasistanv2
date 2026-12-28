@@ -22,17 +22,48 @@ import tr.yasliasistan.speech.whisper.WavAudio
 class FileProbeActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
 
+    /** The user's own "Liva" switch comes back when the probe is over. */
+    private var before = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        before = WakeSettings.on.value
         WakeSettings.set(false)
         val files = getExternalFilesDir("probe")!!.listFiles().orEmpty().filter { it.extension == "wav" }.sortedBy(File::getName)
+        if (intent.getBooleanExtra("spot", false)) return finish().also { Thread { spot(files) }.start() }
         val engine = SelectedSpeechEngine(applicationContext)
         engine.checkAvailability { next(engine, files, 0) }
         finish()
     }
 
+    /** Every file through the "Liva" spotter as fast as it goes: the best score and the time one 80 ms step takes. */
+    private fun spot(files: List<File>) {
+        for (file in files) {
+            val s = LivaSpotter.open(applicationContext) ?: return run { Log.i(TAG, "no spotter") }
+            val voice = WavAudio.toWhisperInput(WavAudio.parse(file.readBytes()))
+            val frame = ShortArray(480)
+            var best = 0f
+            var at = 0
+            val began = android.os.SystemClock.elapsedRealtimeNanos()
+            for (i in 0..voice.size - 480 step 480) {
+                for (k in 0 until 480) frame[k] = (voice[i + k] * 32768).toInt().coerceIn(-32768, 32767).toShort()
+                val p = s.hear(frame, 480)
+                if (p > best) { best = p; at = i }
+            }
+            val steps = voice.size / 1280
+            Log.i(TAG, "SPOT ${file.name} best=%.3f at=%.2f step=%.1f ms".format(java.util.Locale.ROOT, best, at / 16000f, (android.os.SystemClock.elapsedRealtimeNanos() - began) / 1e6 / steps))
+            s.close()
+        }
+        ended()
+    }
+
+    private fun ended() {
+        WakeSettings.set(before)
+        Log.i(TAG, "END")
+    }
+
     private fun next(engine: SelectedSpeechEngine, files: List<File>, i: Int) {
-        val file = files.getOrNull(i) ?: return run { MicSource.replacement = null; engine.release(); Log.i(TAG, "END") }
+        val file = files.getOrNull(i) ?: return run { MicSource.replacement = null; engine.release(); ended() }
         val voice = WavAudio.toWhisperInput(WavAudio.parse(file.readBytes()))
         val end = LEAD + voice.size
         var at = 0

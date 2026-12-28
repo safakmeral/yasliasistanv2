@@ -57,6 +57,8 @@ class TeachRule(
         is Decision.Act -> when (val a = d.action) {
             is Action.OpenSystemScreen -> Decision.Act(a.copy(guide = true), certain = true, readback = DailyTexts.confirmTeach(), announcement = DailyTexts.teach())
             Action.RequestContactsPermission -> d
+            // No ready lesson for these: the way is asked for with the user's own words.
+            is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.WithPerson, is DailyAction.GoHome -> teach(DailyAction.Teach(goal = job.raw))
             else -> teach(DailyAction.Teach(a))
         }
         is Decision.Choose -> d.options.firstOrNull()?.let { teach(DailyAction.Teach(it)) } ?: Decision.Say(DailyTexts.cannotTeach())

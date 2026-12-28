@@ -34,5 +34,16 @@ object PhoneNumbers {
         return intl.takeIf { it.length in 8..15 }
     }
 
+    /** In the groups people say and write: "0532 111 22 33". */
+    fun spoken(number: String): String {
+        val d = digits(number)
+        val home = when {
+            d.length == 12 && d.startsWith("90") -> "0" + d.drop(2)
+            d.length == 10 && !number.trim().startsWith("+") -> "0$d"
+            else -> d
+        }
+        return if (home.length == 11 && home.startsWith("0")) "${home.take(4)} ${home.substring(4, 7)} ${home.substring(7, 9)} ${home.substring(9)}" else number.trim()
+    }
+
     private fun digits(s: String) = s.filter(Char::isDigit)
 }

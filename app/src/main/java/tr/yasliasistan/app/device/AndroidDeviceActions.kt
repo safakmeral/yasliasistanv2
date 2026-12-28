@@ -16,6 +16,7 @@ import tr.yasliasistan.core.clarify.PhoneNumbers
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.AppFix
 import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.PersonDeed
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.app.accessibility.ScreenActions
@@ -59,6 +60,7 @@ class AndroidDeviceActions(
     private val sliders = SliderTask(this.context)
     private val press = ApprovedPressTask(this.context)
     private val store = StoreTask(this.context)
+    private val things = ThingTask(this.context)
     private val lessons = TeachTask(this.context) { CloudRouteAsker(AppCloud.client, masking) }
 
     override fun run(action: Action): DeviceResult = when (action) {
@@ -111,10 +113,22 @@ class AndroidDeviceActions(
             DailyAction.CancelTimer -> clock.cancelTimer(done)
             is DailyAction.ExtendTimer -> clock.extendTimer(action, daily::run, done)
             is DailyAction.MoveAlarm -> clock.moveAlarm(action, daily::run, done)
-            is DailyAction.ScrollPage -> scroll(action, done)
+            is DailyAction.ScrollPage -> if (action.toEnd) things.toEnd(action, done) else scroll(action, done)
+            is DailyAction.OpenThing -> things.run(action, done)
+            is DailyAction.ShowPhotos -> run(action).let { if (action.latest && it is DeviceResult.Done) things.newestPhoto(it, done) else done(it) }
+            is DailyAction.ReadScreen -> things.readScreen(action.notifications, done)
+            is DailyAction.LookUp -> LookUpTask(context, masking) { daily.run(it) }.run(action, done)
+            is DailyAction.WithPerson -> withPerson(action, done)
             is DailyAction.PressMedia -> if (action.key == tr.yasliasistan.core.decision.MediaKey.PAUSE) sound.pause(done) else done(run(action))
             is DailyAction.WriteComment -> CommentTask(context, findWay).run(action, done)
             is DailyAction.Play -> PlayTask(context).run(action, done, onMissing = { done(daily.run(action)) })
+            is DailyAction.Press -> PressTask().run(action, done, onMissing = { done(DeviceResult.Failed(null)) })
+            is DailyAction.Move -> when (action.move) {
+                tr.yasliasistan.core.decision.PhoneMove.CLOSE_APPS -> PressTask().closeApps(done)
+                tr.yasliasistan.core.decision.PhoneMove.PREVIOUS_APP -> PressTask().previousApp(done)
+                tr.yasliasistan.core.decision.PhoneMove.CLEAR_NOTIFICATIONS -> things.clearNotifications(done)
+                else -> done(run(action))
+            }
             is DailyAction.StoreJob -> store.run(action, done)
             is DailyAction.RemoveApp -> done(store.remove(action))
             is DailyAction.FindPharmacy -> PharmacyTask(context, daily::run).run(action, done)
@@ -137,6 +151,35 @@ class AndroidDeviceActions(
                 }
             }
             else -> done(run(action))
+        }
+    }
+
+    private fun withPerson(a: DailyAction.WithPerson, done: (DeviceResult) -> Unit) {
+        val name = a.contact.displayName
+        fun numberOf(c: ContactName) = PhoneNumbers.pick(phoneEntries(c))
+        val number = numberOf(a.contact) ?: return done(DeviceResult.Failed(context.getString(R.string.device_no_number)))
+        when (a.deed) {
+            PersonDeed.SAY_NUMBER -> done(DeviceResult.Done("$name: ${PhoneNumbers.spoken(number)}"))
+            PersonDeed.SHOW_CARD -> done(open(Intent(Intent.ACTION_VIEW, Uri.withAppendedPath(android.provider.ContactsContract.Contacts.CONTENT_URI, a.contact.id)), R.string.device_card_opened))
+            PersonDeed.OPEN_CHAT, PersonDeed.VOICE_MESSAGE -> {
+                val opened = message(number, a.channel ?: MessageChannel.Sms)
+                done(
+                    when {
+                        opened !is DeviceResult.Done -> opened
+                        a.deed == PersonDeed.OPEN_CHAT -> DeviceResult.Done("$name ile yazışmanız ekranda.")
+                        else -> DeviceResult.Done("Sağ alttaki mikrofona parmağınızı basılı tutup konuşun. Bırakınca gider.")
+                    },
+                )
+            }
+            PersonDeed.SEND_CONTACT -> {
+                val other = a.other ?: return done(DeviceResult.Failed(null))
+                val passed = numberOf(other) ?: return done(DeviceResult.Failed("${other.displayName} için kayıtlı numara bulamadım."))
+                press.message(number, name, a.channel ?: MessageChannel.Sms, "${other.displayName}: ${PhoneNumbers.spoken(passed)}", done)
+            }
+            PersonDeed.SEND_LOCATION, PersonDeed.SEND_LIVE_LOCATION -> {
+                val app = (a.channel as? MessageChannel.WhatsApp)?.app ?: return done(DeviceResult.Failed(null))
+                press.location(number, name, app.packageName, a.deed == PersonDeed.SEND_LIVE_LOCATION, done)
+            }
         }
     }
 
