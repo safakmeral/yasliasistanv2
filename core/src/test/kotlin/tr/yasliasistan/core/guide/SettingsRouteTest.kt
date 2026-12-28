@@ -126,28 +126,24 @@ class SettingsRouteTest {
     private val settingsMain = screen(row("Bağlantılar", 295), ekranRow, row("Pil", 1355), searchBox, pkg = set)
     private val title = el("Ekran", Bounds(169, 152, 328, 234), role = ElementRole.TEXT, clickable = false, pkg = set)
     private fun displayPart(n: Int) = screen(title, row("Ayar $n", 400), row("Başka $n", 700), pkg = set)
-    /** A name no route item stands for (U-5: "Yazı boyutu ve stili" now matches the route by itself). */
-    private val fontRowOther = row("Metin görünümü", 900)
     private val fontBar = el("2", Bounds(163, 2016, 917, 2106), null, role = ElementRole.SLIDER, clickable = false, pkg = set)
         .copy(viewId = "$set:id/font_size_seek_bar")
     private val fontPage = screen(el("Yazı boyutu ve stili", Bounds(169, 152, 676, 234), role = ElementRole.TEXT, clickable = false, pkg = set), fontBar, pkg = set)
 
-    private fun guide(asked: MutableList<ScreenSnapshot>, answer: String?, goal: MutableList<List<String>?>): GuideExecutor {
+    private fun guide(goal: MutableList<List<String>?>): GuideExecutor {
         val route = SettingsRoutes.stepsOf(RouteGoal.TEXT_SIZE, listOf("Ekran", "Yazı tipi ve boyutu"))
         return GuideExecutor(
             route, Texts, screenSize = { 1080 to 2340 },
             searchWords = { if (it.inPackage == set) RouteGoal.TEXT_SIZE.searchWord else null },
             settingsViaShade = false,
-            stepAsker = { s -> asked += s; answer },
             onGoal = { goal += it },
         )
     }
 
     @Test
     fun `route labels are shown only when on the screen, and the goal reports the labels tapped`() {
-        val asked = mutableListOf<ScreenSnapshot>()
         val goal = mutableListOf<List<String>?>()
-        val g = guide(asked, null, goal)
+        val g = guide(goal)
         assertEquals("TAP:Ekran", g.onScreen(settingsMain, 0).say)
         val display = screen(title, row("Yazı tipi ve boyutu", 900), pkg = set)
         val next = g.onTap(UserTap(set, ekranRow.bounds, "Ekran", null), display, 1_000)
@@ -155,14 +151,12 @@ class SettingsRouteTest {
         val font = row("Yazı tipi ve boyutu", 900)
         assertEquals("SLIDE:TEXT_SIZE", g.onTap(UserTap(set, font.bounds, font.label, null), fontPage, 2_000).say)
         assertEquals(listOf(listOf("Ekran", "Yazı tipi ve boyutu")), goal)
-        assertTrue("no model question on the way", asked.isEmpty())
     }
 
     @Test
-    fun `missing label - scroll first, then the Settings search, then one model question`() {
-        val asked = mutableListOf<ScreenSnapshot>()
+    fun `missing label - scroll first, then the Settings search`() {
         val goal = mutableListOf<List<String>?>()
-        val g = guide(asked, "Metin görünümü", goal)
+        val g = guide(goal)
         g.onScreen(settingsMain, 0)
         g.onTap(UserTap(set, ekranRow.bounds, "Ekran", null), displayPart(0), 1_000)
         // 1) scroll
@@ -171,33 +165,10 @@ class SettingsRouteTest {
         g.onScreen(displayPart(2), 3_000)
         // 2) the Settings search
         assertEquals("SEARCH_BACK", g.onScreen(displayPart(3), 4_000).say)
-        assertTrue("no model question before the search", asked.isEmpty())
-        // 3) the search did not lead there: one masked question about this screen
-        val withOther = screen(title, row("Ayar 4", 400), fontRowOther, pkg = set)
-        val shown = g.onScreen(withOther, 60_000)
-        assertEquals(1, asked.size)
-        assertEquals("TAP:Metin görünümü", shown.say)
-        assertEquals(fontRowOther.bounds, shown.ring)
-        // The same page is not asked again.
-        g.onScreen(withOther, 60_600)
-        assertEquals(1, asked.size)
     }
 
     @Test
-    fun `a model answer that is not on the screen is not shown`() {
-        val asked = mutableListOf<ScreenSnapshot>()
-        val g = guide(asked, "Uydurma ayar", mutableListOf())
-        g.onScreen(settingsMain, 0)
-        g.onTap(UserTap(set, ekranRow.bounds, "Ekran", null), displayPart(0), 1_000)
-        (0..3).forEach { g.onScreen(displayPart(it), 1_000L + it * 1_000) }
-        val out = g.onScreen(displayPart(5), 60_000)
-        assertEquals(1, asked.size)
-        assertFalse(out.say?.contains("Uydurma") == true)
-        assertNull(out.ring)
-    }
-
-    @Test
-    fun `without the cloud the guide never asks and keeps scrolling`() {
+    fun `the offline route starts at the display page`() {
         val g = GuideExecutor(
             SettingsRoutes.offline(RouteGoal.TEXT_SIZE), Texts, screenSize = { 1080 to 2340 },
             searchWords = GuideRecipes::searchWord, settingsViaShade = false,

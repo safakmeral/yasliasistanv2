@@ -1,10 +1,8 @@
 package tr.yasliasistan.core.contacts
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tr.yasliasistan.core.masking.ContactName
 
 /** G-36: permission path, the sentences after a lookup, the answer to "which one?", and speed. */
 class ContactFinderTest {
@@ -20,21 +18,12 @@ class ContactFinderTest {
         override fun book(): ContactBook = book.also { bookCalls++ }
     }
 
-    private object Phrases : ContactPhrases {
-        override fun permissionReason() = "REASON"
-        override fun noPermission() = "NO_PERMISSION"
-        override fun chooseContact(names: List<String>) = "CHOOSE:" + names.joinToString("|")
-        override fun tooManyContacts(count: Int) = "TOO_MANY:$count"
-        override fun contactNotFound() = "NOT_FOUND"
-    }
-
     @Test
     fun withoutPermissionTheBookIsNeverRead() {
         val access = FakeAccess(granted = false, book = book)
         val lookup = ContactFinder(access).find("Mehmet'i ara")
         assertEquals(ContactLookup.NoPermission, lookup)
         assertEquals(0, access.bookCalls)
-        assertEquals("NO_PERMISSION", ContactPrompts.questionFor(lookup, Phrases))
     }
 
     @Test
@@ -47,23 +36,14 @@ class ContactFinderTest {
     }
 
     @Test
-    fun singleMatchAsksNothing() {
-        val lookup = ContactFinder(FakeAccess(true, book)).find("mehmete mesaj yaz")
-        assertNull(ContactPrompts.questionFor(lookup, Phrases))
-    }
-
-    @Test
-    fun severalMatchesReadNames() {
-        val lookup = ContactFinder(FakeAccess(true, book)).find("Ayşe'yi ara")
-        assertEquals("CHOOSE:Ayşe Örnek|Ayşe Deneme", ContactPrompts.questionFor(lookup, Phrases))
-    }
-
-    @Test
-    fun noMatchAndTooManyAskOneQuestion() {
+    fun oneSeveralNoneAndTooMany() {
         val finder = ContactFinder(FakeAccess(true, book))
-        assertEquals("NOT_FOUND", ContactPrompts.questionFor(finder.find("Gülsüm'ü ara"), Phrases))
+        fun match(f: ContactFinder, said: String) = (f.find(said) as ContactLookup.Matched).match
+        assertEquals(mehmetTest, (match(finder, "mehmete mesaj yaz") as ContactMatch.One).contact)
+        assertEquals(listOf(ayseOrnek, ayseDeneme), (match(finder, "Ayşe'yi ara") as ContactMatch.Several).options)
+        assertEquals(ContactMatch.None, match(finder, "Gülsüm'ü ara"))
         val many = ContactBook.of((1..4).map { ContactName("a$it", "Ali Soyad$it") })
-        assertEquals("TOO_MANY:4", ContactPrompts.questionFor(ContactFinder(FakeAccess(true, many)).find("Ali"), Phrases))
+        assertEquals(4, (match(ContactFinder(FakeAccess(true, many)), "Ali") as ContactMatch.TooMany).count)
     }
 
     @Test
@@ -77,13 +57,6 @@ class ContactFinderTest {
         assertEquals(ContactChoice.Result.Rejected, ContactChoice.resolve("hayır vazgeç", options))
         assertEquals(ContactChoice.Result.NotAnAnswer, ContactChoice.resolve("Ayşe", options))
         assertEquals(ContactChoice.Result.NotAnAnswer, ContactChoice.resolve("üçüncü", options))
-    }
-
-    @Test
-    fun maskingIndexComesFromTheSameSnapshot() {
-        assertTrue(!book.maskingIndex.isEmpty)
-        assertTrue(ContactBook.EMPTY.maskingIndex.isEmpty)
-        assertEquals(3, book.size)
     }
 
     /** NFG-23 / brief: matching stays in milliseconds even with a 2000-person address book. */

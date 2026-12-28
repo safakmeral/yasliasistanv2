@@ -25,9 +25,6 @@ object AppConsents {
     /** Current status of every purpose, for the consent screen and the home screen. */
     val status: StateFlow<Map<ConsentPurpose, ConsentStatus>> = mutableStatus.asStateFlow()
 
-    /** Returns false (no cloud call) until init and a granted, current-version consent. */
-    val cloudGate = CloudTransferGate { ::manager.isInitialized && manager.cloudTransferAllowed() }
-
     private val observers = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
     fun init(context: Context) {

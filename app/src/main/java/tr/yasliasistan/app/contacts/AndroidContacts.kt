@@ -11,8 +11,8 @@ import androidx.core.content.ContextCompat
 import tr.yasliasistan.core.contacts.ContactAccess
 import tr.yasliasistan.core.contacts.ContactBook
 import tr.yasliasistan.core.log.SafeLog
-import tr.yasliasistan.core.masking.ContactName
-import tr.yasliasistan.core.masking.ContactNameSource
+import tr.yasliasistan.core.contacts.ContactName
+import tr.yasliasistan.core.contacts.ContactNameSource
 
 /**
  * Reads only id + display name from the phone's address book (PLAN G-36, data minimization:

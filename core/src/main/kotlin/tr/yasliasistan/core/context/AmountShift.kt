@@ -39,7 +39,7 @@ internal object AmountShift {
         else -> null
     }
 
-    fun of(command: Command, last: Action?, soft: Set<String>): Decision.Act? {
+    fun of(command: Command, last: Action?): Decision.Act? {
         val direction = direction(last) ?: return null
         val t = Daily.joined(command).tokens
         if (t.size > MAX_WORDS) return null
@@ -51,8 +51,8 @@ internal object AmountShift {
         val words = spoken.filterIndexed { i, w -> i !in used && w.isNotEmpty() }
         val up = words.any { isMore(it) && it != "fazla" }
         val down = words.any { isLess(it) && it != "az" }
-        val amount = spoken.any { it == "daha" || it == "tik" || it == "biraz" || it in soft || it in FollowUpCommands.amounts }
-        if (words.any { !isMore(it) && !isLess(it) && it !in glue && it !in soft && it !in FollowUpCommands.amounts && it != "daha" && !Daily.isPolite(it) }) return null
+        val amount = spoken.any { it == "daha" || it == "tik" || it == "biraz" || it in FollowUpCommands.amounts }
+        if (words.any { !isMore(it) && !isLess(it) && it !in glue && it !in FollowUpCommands.amounts && it != "daha" && !Daily.isPolite(it) }) return null
         if (up && down) return null
         val by = time?.seconds
         return when {
@@ -61,7 +61,7 @@ internal object AmountShift {
             time != null -> null
             up || down -> step(last, up)
             // "Bi tık daha": on in the same direction.
-            amount && (spoken.any { it == "daha" || it == "tik" || it in soft }) -> step(last, direction)
+            amount && (spoken.any { it == "daha" || it == "tik" }) -> step(last, direction)
             else -> null
         }
     }

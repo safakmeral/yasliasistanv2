@@ -59,13 +59,11 @@ internal object GuideTask {
     private val taps = LinkedBlockingQueue<UserTap>()
 
     /**
-     * What a guide follows. U-4: [searchWords] for the Settings search, [stepAsker] (masked screen
-     * question, null without the cloud) and [onGoal] (route labels when the goal control appeared).
+     * What a guide follows. U-4: [searchWords] for the Settings search and [onGoal] (route labels when the goal control appeared).
      */
     class Setup(
         val steps: List<TaskStep>,
         val searchWords: (TaskStep) -> String? = { null },
-        val stepAsker: ((ScreenSnapshot) -> String?)? = null,
         val onGoal: (List<String>?) -> Unit = {},
         /** G-42: built-in task name for the detail level (FG-35); null = always full detail. */
         val key: String? = null,
@@ -231,7 +229,6 @@ internal object GuideTask {
                 screenSize = { metrics.widthPixels to metrics.heightPixels },
                 map = GuideMemory.launcherMap(),
                 searchWords = s.searchWords,
-                stepAsker = s.stepAsker,
                 alreadyLine = s.already,
                 onGoal = s.onGoal,
                 bottomBar = { ScreenActions.guide?.bottomBar() ?: 0 },

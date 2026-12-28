@@ -151,13 +151,6 @@ class ConversationContextTest {
         assertTrue(h.modelInputs.isEmpty())
     }
 
-    @Test
-    fun explainLastIsTheEntryPointForTheFixedCommand() {
-        h.sayAndRun("sesi aç")
-        assertEquals("ASKED => VOLUME_DONE:true", h.coordinator.explainLast())
-        assertEquals("UNDO_NOTE", h.coordinator.explainLast())
-    }
-
     // --- Wiring ---
 
     @Test
@@ -165,10 +158,5 @@ class ConversationContextTest {
         val base = Harness()
         val coordinator = DecisionCoordinator(DecisionEngine(RuleLayer(listOf(ClarificationRule(base.engine)))), BothPhrases)
         assertEquals(DialogEvent.Replied(1, "NOTHING", expectsAnswer = false), coordinator.decide(1, "neden"))
-    }
-
-    @Test
-    fun contextIsOffWithPlainPhrases() {
-        assertEquals(null, Harness().coordinator.explainLast())
     }
 }

@@ -26,7 +26,7 @@ internal class PersonIntent(
     /** Something else than calling or writing is wanted with the person. */
     val deed: tr.yasliasistan.core.decision.PersonDeed? = null,
     /** The person whose number is passed on. */
-    val other: tr.yasliasistan.core.masking.ContactName? = null,
+    val other: tr.yasliasistan.core.contacts.ContactName? = null,
 ) {
 
     enum class Kind { CALL, MESSAGE, PHOTO }

@@ -52,12 +52,6 @@ class GuideExecutor(
     private val searchWords: (TaskStep) -> String? = { null },
     /** U-4 (B): Settings is opened from the notification panel's gear, not from the launcher. */
     private val settingsViaShade: Boolean = true,
-    /**
-     * U-4 last fallback: the step's item was found neither by scrolling nor by the Settings search;
-     * one masked question about this screen gives the label to tap now (null = no answer, no cloud).
-     * Called on the guide's worker thread; at most [MAX_MODEL_ASKS] times, once per page.
-     */
-    private val stepAsker: ((ScreenSnapshot) -> String?)? = null,
     /** B3: said at the end instead of the congratulations when the user had nothing to do. */
     private val alreadyLine: String? = null,
     /** U-4: the goal's control is on the screen; [taken] = route labels really tapped (null = search used). */
@@ -140,16 +134,9 @@ class GuideExecutor(
     var wasInSettings = false
         private set
 
-    /** U-4: steps whose Settings search was already tried (the model is asked next). */
+    /** U-4: steps whose Settings search was already tried. */
     private val searchTried = HashSet<Int>()
     private var searchUsed = false
-
-    /** U-4: an item the model named for this screen, shown before step [Improvised.step]. */
-    private class Improvised(val step: Int, val tap: LabelTap, val label: String)
-
-    private var improvised: Improvised? = null
-    private var modelAsks = 0
-    private val askedPages = HashSet<Int>()
 
     /** U-4: route labels the user really tapped (or whose page was reached), in order. */
     private val taken = ArrayList<String>()
@@ -177,7 +164,6 @@ class GuideExecutor(
         val judged = target != null && tap.packageName != null && tap.packageName == shownPackage
         if (judged && hits(tap, target!!)) {
             took(cue.label)
-            if (cue.key.kind == IMPROVISED) improvised = null
             if (cue.key.kind == SHADE && cue.target != null) gearTappedAt = now
             // A launcher move (folder, page), the panel's gear, the search box or the slider is not a
             // step of its own: the screen tells what comes next.
@@ -258,11 +244,6 @@ class GuideExecutor(
         if (GuideRecipes.isSettings(front)) wasInSettings = true
         searchMode?.let { m -> searchCue(m, screen, front, now)?.let { return it } }
         locate(screen, page)
-        improvised?.let { imp ->
-            val a = if (imp.step == index && GuideRecipes.isSettings(front)) imp.tap.plan(screen) as? ScreenAction.Tap else null
-            if (a != null) return target(a, screen, IMPROVISED, imp.label)
-            improvised = null
-        }
         repeat(steps.size + 1) {
             val step = steps.getOrNull(index) ?: return finish()
             val raw = step.planner.plan(screen)
@@ -552,8 +533,7 @@ class GuideExecutor(
 
     /**
      * U-4 (C): the step's item was not found after scrolling through [SEARCH_AFTER_PAGES] list parts
-     * (or [SEARCH_AFTER_MS]): the Settings search is used instead, when the step has a search word;
-     * once the search was tried (or there is none), the model is asked about this screen.
+     * (or [SEARCH_AFTER_MS]): the Settings search is used instead, when the step has a search word.
      */
     private fun startSearch(step: TaskStep, page: Int, now: Long, screen: ScreenSnapshot): Cue? {
         if (!GuideRecipes.isSettings(step.inPackage)) return null
@@ -561,24 +541,12 @@ class GuideExecutor(
         val pages = explorePages.getOrPut(index) { HashSet() }.also { it += page }
         if (pages.size < SEARCH_AFTER_PAGES && now - since < SEARCH_AFTER_MS) return null
         val word = searchWords(step)
-        if (word == null || index in searchTried) return askModel(screen, page)
+        if (word == null || index in searchTried) return null
         searchTried += index
         searchUsed = true
         val mode = SearchMode(word, index, now)
         searchMode = mode
         return searchCue(mode, screen, screen.frontPackage(), now)
-    }
-
-    /** U-4 last fallback: one masked question about this screen; the answer is checked on the screen. */
-    private fun askModel(screen: ScreenSnapshot, page: Int): Cue? {
-        val asker = stepAsker ?: return null
-        if (modelAsks >= MAX_MODEL_ASKS || !askedPages.add(page)) return null
-        modelAsks++
-        val label = asker(screen) ?: return null
-        val tap = LabelTap(listOf(label))
-        val action = tap.plan(screen) as? ScreenAction.Tap ?: return null
-        improvised = Improvised(index, tap, label)
-        return target(action, screen, IMPROVISED, label)
     }
 
     /** U-5: route items of steps [from] until [until] were passed (the user went that way). */
@@ -619,9 +587,8 @@ class GuideExecutor(
             }
         }
         if (now - m.since > SEARCH_GIVE_UP_MS) {
-            // The search did not lead there either: the model is asked about this screen next.
             searchMode = null
-            return askModel(screen, page(screen))
+            return null
         }
         screen.elements.firstOrNull { it.editable && !it.secret && GuideRecipes.isSettings(it.packageName) }?.let { field ->
             return Cue(Key(SEARCH, m.from), texts.searchType(m.word), ring = field.bounds, page = 1)
@@ -763,10 +730,8 @@ class GuideExecutor(
         const val VALUE = "value"
         const val SEARCH = "search"
         const val BETWEEN = "between"
-        const val IMPROVISED = "improvised"
-        val NOT_STEPS = setOf(LAUNCHER, SHADE, SLIDER, VALUE, SEARCH, IMPROVISED)
+        val NOT_STEPS = setOf(LAUNCHER, SHADE, SLIDER, VALUE, SEARCH)
         const val SEARCH_GIVE_UP_MS = 40_000L
-        const val MAX_MODEL_ASKS = 3
         const val SHADE_GIVE_UP_MS = 45_000L
         const val GEAR_OPEN_MS = 4_000L
         const val ROUTE_NAME_MAX = 40

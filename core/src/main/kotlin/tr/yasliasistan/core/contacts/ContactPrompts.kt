@@ -1,7 +1,6 @@
 package tr.yasliasistan.core.contacts
 
 import tr.yasliasistan.core.dialog.ConfirmationParser
-import tr.yasliasistan.core.masking.ContactName
 import tr.yasliasistan.core.text.TurkishText
 
 /**
@@ -23,19 +22,6 @@ interface ContactPhrases {
 
     /** "Rehberde bu adla kimseyi bulamadım. Adını bir daha söyler misiniz?" */
     fun contactNotFound(): String
-}
-
-/** What to say after a lookup; null means no question is needed (FG-101: one match, no question). */
-object ContactPrompts {
-    fun questionFor(lookup: ContactLookup, phrases: ContactPhrases): String? = when (lookup) {
-        ContactLookup.NoPermission -> phrases.noPermission()
-        is ContactLookup.Matched -> when (val m = lookup.match) {
-            is ContactMatch.One -> null
-            is ContactMatch.Several -> phrases.chooseContact(m.options.map { it.displayName })
-            is ContactMatch.TooMany -> phrases.tooManyContacts(m.count)
-            ContactMatch.None -> phrases.contactNotFound()
-        }
-    }
 }
 
 /** Reads the answer to "Hangisi: A ya da B?" ("ikincisi", "Demir olan", "Ayşe Demir", "hayır"). */

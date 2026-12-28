@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tr.yasliasistan.core.masking.ContactName
 
 /** G-36 / FG-101: one match -> never a question; several -> names; all names below are made up. */
 class ContactMatcherTest {

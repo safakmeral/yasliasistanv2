@@ -16,8 +16,7 @@ import tr.yasliasistan.core.decision.PhoneToggle
 import tr.yasliasistan.core.decision.SoundTarget
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.core.decision.VolumeChange
-import tr.yasliasistan.core.llm.NoteStore
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /** 27.12.2026: short sentences that only make sense after the job before them. */
 class FollowUpCommandsTest {
@@ -26,7 +25,7 @@ class FollowUpCommandsTest {
     private val bigger = Action.OpenSystemScreen(SystemScreen.TEXT_SIZE, raise = true)
     private val smaller = bigger.copy(raise = false)
 
-    private fun after(last: Action, said: String, soft: Set<String> = emptySet()) = FollowUpCommands.of(Command(said), last, soft)?.action
+    private fun after(last: Action, said: String) = FollowUpCommands.of(Command(said), last)?.action
 
     @Test
     fun onceMoreGoesTheSameWayWhateverTheJobWas() {
@@ -146,18 +145,6 @@ class FollowUpCommandsTest {
     }
 
     @Test
-    fun oddAnswersAreRememberedOnlyWhenTheyMeanOneThing() {
-        val store = Store()
-        val book = PhraseBook(store)
-        assertTrue(book.learnAnswer(Command("fıstık gibi"), yes = true))
-        book.learn(Command("telefon çok bağırıyor"), Meaning.Same("sesi kıs"))
-        assertEquals(true, PhraseBook(store).answer(Command("Fıstık gibi!")))
-        assertFalse(book.learnAnswer(Command("fıstık gibi"), yes = false)) // once so, once so: nothing is certain
-        assertNull(book.answer(Command("fıstık gibi")))
-        for (said in listOf("kapalı kalsın", "annemi ara", "evet", "onu", "saat 5", "biraz daha", "ben şimdi ne diyeyim sana")) assertFalse(said, book.learnAnswer(Command(said), yes = true))
-    }
-
-    @Test
     fun oneMoreAlarmBesideTheFirst() {
         val eight = DailyAction.SetAlarm(20, 0)
         fun next(said: String, last: Action = eight) = AlarmShift.of(Command(said), last)?.action
@@ -193,54 +180,5 @@ class FollowUpCommandsTest {
     fun theSameWordsToSomebodyElse() {
         assertEquals("Mehmet'e WhatsApp'tan Yola çıktım diye mesaj yaz", MessageFollowUp.toAnother(Command("aynısını Mehmet'e de gönder"), sent)?.raw)
         assertNull(MessageFollowUp.toAnother(Command("aynısını gönder"), sent))
-    }
-
-    // --- Learning --------------------------------------------------------------------------------
-
-    private class Store : NoteStore {
-        var text: String? = null
-        override fun load() = text
-        override fun save(text: String) { this.text = text }
-    }
-
-    @Test
-    fun aWordOfAmountLearnedForTheTextIsKnownForTheSoundToo() {
-        val store = Store()
-        val book = PhraseBook(store)
-        assertNull(after(bigger, "fiske daha büyüt", book.softWords()))
-        assertTrue(book.learn(Command("fiske daha büyüt"), Meaning.Related(Relation.AGAIN)))
-        val later = PhraseBook(store) // the app was closed meanwhile
-        assertEquals(louder, after(quieter, "bi fiske aç", later.softWords()))
-        assertEquals(quieter, after(quieter, "bi fiske daha", later.softWords()))
-    }
-
-    @Test
-    fun aWholePhraseIsLearnedAndForgottenAgain() {
-        val book = PhraseBook(Store())
-        book.learn(Command("şöyle bir coştur bakalım"), Meaning.Related(Relation.AGAIN))
-        book.learn(Command("telefon çok bağırıyor"), Meaning.Same("sesi kıs"))
-        assertEquals(Meaning.Related(Relation.AGAIN), book.find(Command("bakalım bir coştur şöyle")))
-        assertEquals(Meaning.Same("sesi kıs"), book.find(Command("Telefon çok bağırıyor ya")))
-        assertTrue(book.forgetLast())
-        assertNull(book.find(Command("telefon çok bağırıyor")))
-        assertFalse(book.forgetLast())
-    }
-
-    @Test
-    fun whatIsTrueOnlyTodayIsNotLearned() {
-        val book = PhraseBook(Store())
-        assertFalse(book.learn(Command("onu da büyüt"), Meaning.Same("yazıları büyüt")))
-        assertFalse(book.learn(Command("evet"), Meaning.Related(Relation.AGAIN)))
-        assertFalse(book.learn(Command("saat 5'e bişi yap"), Meaning.Same("saat 5'e alarm kur")))
-    }
-
-    @Test
-    fun theTalkKeepsNoMessageTexts() {
-        val log = TalkLog({ 0L }, 1000)
-        log.said("Ayşe'ye annem hastanede diye yaz")
-        log.reword(Decision.Act(sent, true, "?", "!"))
-        log.done("Mesajı gönderdim.")
-        log.said("şunu da yaz")
-        assertEquals(listOf(TalkLog.Exchange("Ayşe Yılmaz kişisine WhatsApp mesajı yaz", "Mesajı gönderdim.")), log.before())
     }
 }

@@ -311,9 +311,9 @@ sealed interface DailyAction : Action {
     /** [deed] with a saved person; [other] = whose number is passed on. */
     data class WithPerson(
         val deed: PersonDeed,
-        val contact: tr.yasliasistan.core.masking.ContactName,
+        val contact: tr.yasliasistan.core.contacts.ContactName,
         val channel: MessageChannel? = null,
-        val other: tr.yasliasistan.core.masking.ContactName? = null,
+        val other: tr.yasliasistan.core.contacts.ContactName? = null,
     ) : DailyAction {
         override val spokenName get() = contact.displayName
         override fun toString() = "WithPerson($deed)"

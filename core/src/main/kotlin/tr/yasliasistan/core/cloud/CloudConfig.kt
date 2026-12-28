@@ -10,15 +10,11 @@ import java.net.URI
  */
 class ProxyAddress private constructor(val host: String) {
 
-    /** The single endpoint of the contract (proxy/README.md). */
-    val endpoint: String get() = "https://$host$ENDPOINT_PATH"
-
     override fun toString() = "ProxyAddress($host)"
     override fun equals(other: Any?) = other is ProxyAddress && other.host == host
     override fun hashCode() = host.hashCode()
 
     companion object {
-        const val ENDPOINT_PATH = "/v1/generate"
         private const val ALLOWED_SUFFIX = ".workers.dev"
         private val LABEL = Regex("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
 

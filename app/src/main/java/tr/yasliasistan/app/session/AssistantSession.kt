@@ -82,7 +82,6 @@ class AssistantSession(
 
     private val speech = SpeechTracker()
     private var micOpen = false
-    private var cloudBusy = false
     private var typing = false
     private var closed = false
 
@@ -138,13 +137,6 @@ class AssistantSession(
 
     /** "Evet" / "Hayır" buttons of the confirmation question (FG-07; UD-1 Ö-3). */
     fun onConfirmTapped(yes: Boolean) = send(DialogEvent.ConfirmTapped(yes))
-
-    /** G-34 (NFG-58): a cloud request started/finished; the bubble shows it. Main thread. */
-    fun onCloudBusy(busy: Boolean) {
-        if (closed || cloudBusy == busy) return
-        cloudBusy = busy
-        render()
-    }
 
     /** Asked while the user still has the word: the sentence is known and harmless. Any thread. */
     fun knowsWhole(text: String): Boolean =
@@ -338,7 +330,6 @@ class AssistantSession(
             val finish = { outcome: DeviceResult ->
                 val ok = outcome is DeviceResult.Done
                 if (outcome is DeviceResult.Done && outcome.back) bringBackSoon(from)
-                decisions.finished((outcome as? DeviceResult.Done)?.text ?: (outcome as? DeviceResult.Failed)?.text)
                 metrics.executionFinished(success = ok, error = if (ok) null else ErrorCode.DEVICE_ACTION_FAILED)
                 send(
                     when (outcome) {
@@ -347,22 +338,8 @@ class AssistantSession(
                     },
                 )
             }
-            // The phone's own way failed: the cloud is asked for another one before the user is told "yapamadım".
-            val orAnotherWay = { outcome: DeviceResult ->
-                if (outcome is DeviceResult.Failed && !outcome.final && dialog.state == DialogState.Working(requestId)) {
-                    background.run(work = { runCatching { decisions.rescue(taken) }.getOrNull() }, deliver = { other ->
-                        when {
-                            dialog.state != DialogState.Working(requestId) -> finish(outcome)
-                            other == null -> finish(outcome)
-                            else -> devices.runAsync(other, finish)
-                        }
-                    })
-                } else {
-                    finish(outcome)
-                }
-            }
             try {
-                devices.runAsync(taken, orAnotherWay)
+                devices.runAsync(taken, finish)
             } catch (e: RuntimeException) {
                 SafeLog.event("Session", "action failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
                 finish(DeviceResult.Failed(null))
@@ -373,7 +350,6 @@ class AssistantSession(
         val result = when {
             action != null ->
                 if (ports.launch(action.app)) {
-                    decisions.finished(texts.appOpened(action.spokenName))
                     DialogEvent.ExecutionSucceeded(requestId, texts.appOpened(action.spokenName), followUp = FollowUps.after(action))
                 } else {
                     error = ErrorCode.APP_LAUNCH_FAILED
@@ -482,7 +458,6 @@ class AssistantSession(
                 listening = micOpen,
                 typeVisible = !typing && state.acceptsInput(),
                 confirmVisible = !typing && state.asksYesNo(),
-                cloudBusy = cloudBusy,
                 phase = if (typing) Phase.IDLE else phase(state),
                 heard = heard,
                 said = said,
@@ -535,11 +510,8 @@ class AssistantSession(
             val working = state is DialogState.Working
             if (working && ports.steer(words, working = true) != null) return send(DialogEvent.ListenFailed)
             background.look(
-                work = { Triple(decisions.isCertainCommand(words, state is DialogState.Processing), working && decisions.goesOn(words), decisions.takesBack(words)) to if (working) decisions.meanwhile(words) else null },
-                deliver = { (judged, meanwhile) ->
-                    val (known, goesOn, takesBack) = judged
-                    // Steps are being done on the screen: only a clear new command ends them, other words help them on.
-                    if (meanwhile == DecisionCoordinator.Meanwhile.FOR_THE_JOB && ports.hint(words)) return@look send(DialogEvent.ListenFailed)
+                work = { Triple(decisions.isCertainCommand(words, state is DialogState.Processing), working && decisions.goesOn(words), decisions.takesBack(words)) },
+                deliver = { (known, goesOn, takesBack) ->
                     send(
                         when {
                             takesBack -> DialogEvent.NewCommand(words)
@@ -660,7 +632,7 @@ internal const val COMMAND_LISTEN_DELAY_MS = 40L
 internal object FollowUps {
     /** Not after a call, the camera, or a page where the user goes on by hand. After a song it listens on (27.12.2026). */
     fun after(action: Action): Boolean = when (action) {
-        is Action.CallContact, is Action.SendPhoto, Action.RequestContactsPermission, is Action.OpenFix,
+        is Action.CallContact, is Action.SendPhoto, Action.RequestContactsPermission,
         is DailyAction.CallNumber, is DailyAction.OpenCamera, is DailyAction.Teach, DailyAction.Emergency -> false
         is Action.OpenSystemScreen -> !action.guide
         else -> true

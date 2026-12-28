@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import tr.yasliasistan.core.contacts.ContactMatch
 import tr.yasliasistan.core.contacts.ContactMatcher
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /** What was really said to the phone on 26.12.2026 (names changed where needed). */
 class PersonByVoiceTest {

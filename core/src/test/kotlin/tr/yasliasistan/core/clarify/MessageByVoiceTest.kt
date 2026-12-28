@@ -12,7 +12,7 @@ import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.RuleLayer
 import tr.yasliasistan.core.decision.rules.OpenAppRule
 import tr.yasliasistan.core.dialog.DialogEvent
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /** The user never has to type or start over: whatever is missing is asked for (user test, 26.12.2026). */
 class MessageByVoiceTest {

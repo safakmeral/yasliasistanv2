@@ -14,7 +14,7 @@ androidxTestRunner = "1.6.2"
 # G-18: Room (allow-listed with KSP); KSP version must match the Kotlin version.
 room = "2.7.2"
 ksp = "2.2.20-2.0.4"
-# G-43: ONNX Runtime Android (MIT) for the on-device embedding model; native libs are 16 KB aligned.
+# G-43: ONNX Runtime Android (MIT) for the "Liva" wake word model; native libs are 16 KB aligned.
 onnxruntime = "1.31.1"
 # G-35: JSON tree parsing/writing for the proxy contract (allow-listed; no compiler plugin needed).
 kotlinxSerialization = "1.6.3"

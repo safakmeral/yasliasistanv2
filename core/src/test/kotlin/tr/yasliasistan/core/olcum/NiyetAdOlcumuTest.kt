@@ -28,7 +28,7 @@ import tr.yasliasistan.core.dialog.VoiceCommand
 import tr.yasliasistan.core.dialog.VoiceCommands
 import tr.yasliasistan.core.guide.GuideCommand
 import tr.yasliasistan.core.guide.GuideCommands
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.text.TurkishText
 import java.io.File
 import java.util.Locale
@@ -185,7 +185,6 @@ class NiyetAdOlcumuTest {
         is Action.SendPhoto -> "FOTO:" + action.contact.id + if (action.guide) ":REHBER" else ""
         is Action.AdjustVolume -> "SES:" + action.change
         is Action.OpenSystemScreen -> "EKRAN:" + action.screen + if (action.guide) ":REHBER" else ""
-        is Action.RunPlan, is Action.OpenFix -> "PLAN"
         Action.RequestContactsPermission -> "IZIN"
         is DailyAction -> "GUNLUK"
     }

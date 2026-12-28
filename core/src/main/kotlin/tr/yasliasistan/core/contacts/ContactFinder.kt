@@ -1,8 +1,5 @@
 package tr.yasliasistan.core.contacts
 
-import tr.yasliasistan.core.masking.ContactIndex
-import tr.yasliasistan.core.masking.ContactName
-import tr.yasliasistan.core.masking.ContactNameSource
 
 /**
  * One in-memory snapshot of the address book (PLAN G-36). The person matcher and the masking
@@ -11,9 +8,6 @@ import tr.yasliasistan.core.masking.ContactNameSource
  */
 class ContactBook private constructor(contacts: List<ContactName>) {
     val matcher: ContactMatcher = ContactMatcher.build(contacts)
-
-    /** Masking index for G-31/G-32, built only when masking first needs it. */
-    val maskingIndex: ContactIndex by lazy { ContactIndex.build(contacts) }
 
     val size: Int get() = matcher.size
 

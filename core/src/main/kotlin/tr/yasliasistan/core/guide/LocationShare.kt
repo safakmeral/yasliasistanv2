@@ -35,9 +35,6 @@ object LocationShare {
         else listOf(step("Ekle", attach), step("Konum", place), step("Mevcut konumu gönder", here))
     }
 
-    /** The page still shows the button that sends: nothing went out. */
-    fun stillAsking(s: ScreenSnapshot, pkg: String): Boolean = find(s, pkg, here) != null
-
     private fun find(s: ScreenSnapshot, pkg: String, what: Regex): ScreenElement? = s.elements
         .filter { it.packageName == pkg && it.enabled && !it.editable && !it.secret && it.label != null }
         .filter { what.containsMatchIn(TurkishText.normalize(it.label!!.substringBefore('\n')).trim()) }

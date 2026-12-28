@@ -248,9 +248,6 @@ class AppIconSearch(
     var place: FolderPlace? = remembered
         private set
 
-    /** True when [place] differs from what was remembered (the caller saves or clears it). */
-    val placeChanged: Boolean get() = place != remembered
-
     private fun forgetMemory() {
         if (memory != null && mapped != null) mapMiss = true
         if (memory != null && place == remembered) place = null

@@ -21,7 +21,7 @@ import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.guide.PhotoGuideScreens
 import tr.yasliasistan.core.guide.SendButtonLocator
 import tr.yasliasistan.core.log.SafeLog
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.text.TurkishText
 

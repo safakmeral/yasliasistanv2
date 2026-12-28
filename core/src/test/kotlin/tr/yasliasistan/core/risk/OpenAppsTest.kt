@@ -32,12 +32,9 @@ class OpenAppsTest {
     @Test
     fun appsWithPeopleOrPrivateThingsAreNeverOnTheList() {
         for (p in listOf("com.whatsapp", "com.samsung.android.dialer", "com.google.android.gm", "com.google.android.apps.photos", "com.sec.android.gallery3d", "com.google.android.apps.maps",
-            "com.samsung.android.app.notes", "com.sec.android.app.myfiles", "com.android.settings", "com.android.chrome", null)) assertFalse("$p", OpenApps.contains(p) || OpenApps.isPublic(p))
-        // The store's texts are public, but its buttons may cost money: nothing is relaxed there.
-        assertTrue(OpenApps.isPublic("com.android.vending"))
+            "com.samsung.android.app.notes", "com.sec.android.app.myfiles", "com.android.settings", "com.android.chrome", null)) assertFalse("$p", OpenApps.contains(p))
+        // The store's buttons may cost money: nothing is relaxed there.
         assertFalse(OpenApps.contains("com.android.vending"))
         for (l in listOf("Ekle", "Kaydet", null)) assertTrue("$l", touch(l, "com.whatsapp") >= Risk.MEDIUM)
-        // Alarm names are the user's own words ("ilacımı"): no question there, but they are not sent openly.
-        assertFalse(OpenApps.isPublic(clock))
     }
 }

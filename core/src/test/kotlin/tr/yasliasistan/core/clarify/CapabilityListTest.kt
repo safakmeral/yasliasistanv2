@@ -66,7 +66,6 @@ class CapabilityListTest {
         val wrong = Topics.all.flatMap { it.says + it.withName }.filter { it !in cloud }.map { it to code(Command(it).let { c -> all.firstNotNullOfOrNull { r -> r.apply(c) } }) }
             .filter { (_, got) -> got == "-" }
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
-        assertTrue(cloud.all { tr.yasliasistan.core.llm.Asking.aboutTheWorld(it) })
         // What runs on a tap asks nothing back.
         val asks = Topics.all.flatMap { it.says }.filter { s -> code(Command(s).let { c -> all.firstNotNullOfOrNull { r -> r.apply(c) } }).startsWith("ASK") }
         assertTrue(asks.joinToString("\n"), asks.isEmpty())

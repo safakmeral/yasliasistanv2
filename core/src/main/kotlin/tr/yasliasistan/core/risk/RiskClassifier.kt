@@ -10,7 +10,6 @@ import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.PersonDeed
 import tr.yasliasistan.core.decision.PhoneToggle
 import tr.yasliasistan.core.decision.ScreenDeed
-import tr.yasliasistan.core.masking.PersonalApps
 import tr.yasliasistan.core.screen.ScreenAlert
 import tr.yasliasistan.core.screen.ScreenAlerts
 import tr.yasliasistan.core.screen.ScreenElement
@@ -112,13 +111,12 @@ class RiskClassifier : RiskAssessor {
     fun classify(action: Action): RiskAssessment = when (action) {
         is Action.OpenApp ->
             if (BankBlock.isBlocked(action.app.packageName, action.app.label)) high(RiskReason.BANK_APP) else low()
-        is Action.AdjustVolume, is Action.OpenSystemScreen, is Action.OpenFix, Action.RequestContactsPermission -> low()
+        is Action.AdjustVolume, is Action.OpenSystemScreen, Action.RequestContactsPermission -> low()
         is Action.CallContact, is Action.MessageContact -> RiskAssessment(Risk.MEDIUM, setOf(RiskReason.BASELINE))
         is DailyAction -> daily(action)
         // The user asked for the job, so a sure plan starts at once: every step of it is rated again on the
         // live screen, and a step that sends, calls, saves or deletes still waits for its own yes. An
         // unsure plan is read back first (FG-82).
-        is Action.RunPlan -> if (action.plan.confident) low() else RiskAssessment(Risk.MEDIUM, setOf(RiskReason.UNCERTAIN))
         // "Sen yap": the assistant itself presses Send (High, SAPMALAR 18.11.2026); "Ben yapayım": the user does (Medium).
         is Action.SendPhoto -> when {
             BankBlock.isBlocked(action.app.packageName, action.app.label) -> high(RiskReason.BANK_APP)

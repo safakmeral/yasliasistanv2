@@ -8,7 +8,7 @@ import tr.yasliasistan.core.log.SafeLog
  * "Tüm verilerimi sil" (KVKK data subject right, FG/NFG data rights): removes everything the app
  * keeps about the user on this phone in one step:
  * - the measurement log (only numbers and codes, 30 days),
- * - the masked copies of cloud requests (7 days),
+ * - the masked copies of cloud requests that earlier versions kept (7 days),
  * - all consent records (every consent is withdrawn; the app asks again),
  * - the saved proxy address and access code,
  * - the user's own list of allowed apps (back to the default one),
@@ -18,11 +18,7 @@ import tr.yasliasistan.core.log.SafeLog
  */
 object DeleteAllData {
     fun run(done: () -> Unit = {}) {
-        try {
-            AppCloud.auditCopies.clear()
-        } catch (e: UninitializedPropertyAccessException) {
-            SafeLog.event(TAG, "no audit store yet")
-        }
+        AppCloud.clearOldCopies()
         AppCloud.forgetSetup()
         // A running guide or task must not keep working with data that was just deleted.
         tr.yasliasistan.app.device.PhotoGuideTask.stop()

@@ -42,7 +42,7 @@ class EdgeGlowView(context: Context) : View(context) {
         override fun run() {
             if (!ticking) return
             val now = SystemClock.uptimeMillis()
-            val busy = look == BubbleLook.CLOUD || look == BubbleLook.THINKING || look == BubbleLook.WORKING
+            val busy = look == BubbleLook.THINKING || look == BubbleLook.WORKING
             angle = (angle + (now - lastAt).coerceAtMost(100) * (if (busy) 0.24f else 0.05f)) % 360
             lastAt = now
             strength = if (look == BubbleLook.LISTENING || look == BubbleLook.ASKING) 0.8f + 0.2f * kotlin.math.sin(now / 320f) else 0.75f

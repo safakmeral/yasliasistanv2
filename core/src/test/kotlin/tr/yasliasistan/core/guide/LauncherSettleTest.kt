@@ -92,7 +92,6 @@ class LauncherSettleTest {
         val s = AppIconSearch("WhatsApp", false, remembered = remembered)
         val move = s.next(view(home(1, 3, folder(0, 0, dx = -20))))
         assertTrue(move is Move.OpenFolder && move.remembered)
-        assertFalse(s.placeChanged)
     }
 
     @Test
@@ -110,7 +109,6 @@ class LauncherSettleTest {
         val s = AppIconSearch("WhatsApp", false, remembered = remembered)
         val first = s.next(view(home(3, 3)))
         assertEquals(first, s.next(view(home(null, 3))))
-        assertFalse(s.placeChanged)
     }
 
     @Test
@@ -119,7 +117,6 @@ class LauncherSettleTest {
         val s = AppIconSearch("WhatsApp", false, remembered = middle)
         var last: Move? = null
         repeat(20) { i -> last = s.next(view(home(if (i % 2 == 0) 1 else 3, 3))) }
-        assertTrue("remembered page dropped after the turnarounds", s.placeChanged)
         assertNull(s.place)
         assertFalse("the page search stopped", last is Move.SwipePage)
     }

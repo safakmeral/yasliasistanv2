@@ -66,19 +66,6 @@ object Defaults {
      */
     const val STEP_BUDGET: Int = 25
 
-    /**
-     * G-38: most language-model calls one confirmed "Sen yap" task may make after its first plan
-     * (new plan on the fresh screen after a mismatch or a finished part). Also bounded by [STEP_BUDGET].
-     * G-38K (device, 01.12.2026): the model plans one page at a time and the last call only says
-     * "done", so "Bluetooth'u kapat" (Settings, Bağlantılar, switch, Samsung's "Kapat" dialog, done)
-     * needs 4 new plans; with 3 it reached the goal but ended with "the step limit was reached".
-     * Final plan B5: 5 -> 12, with [LLM_TASK_MAX_MS] on top.
-     */
-    const val LLM_MAX_REPLANS: Int = 12
-
-    /** B5: a language-model task makes no new plan after this long; the user is told where it stopped. */
-    const val LLM_TASK_MAX_MS: Long = 3 * 60_000L
-
     /** V-18 / FG-36: idle time in a "Ben yapayım" guide before help is offered (adjustable). */
     const val GUIDE_IDLE_HELP_MS: Long = 20_000
 
@@ -88,18 +75,4 @@ object Defaults {
     /** V-15 / NFG-59: metric records older than this are deleted automatically. */
     const val METRICS_RETENTION_DAYS: Int = 30
 
-    /** V-15 / FG-91: masked audit copies of cloud requests are kept this long on the device. */
-    const val CLOUD_AUDIT_RETENTION_DAYS: Int = 7
-
-    /** G-34 (speed principle): connecting to the proxy must be quick, or we fall back at once. */
-    const val CLOUD_CONNECT_TIMEOUT_MS: Int = 5_000
-
-    /** G-34: the proxy's whole model chain stops at 15 s (proxy/src/config.js); a small margin on top. */
-    const val CLOUD_READ_TIMEOUT_MS: Int = 17_000
-
-    /**
-     * G-34 (see docs/SAPMALAR.md): after the proxy says every free quota is used up, the assistant
-     * stays on the device this long without calling it again (no repeated 15 s waits).
-     */
-    const val CLOUD_QUOTA_PAUSE_MS: Long = 15 * 60_000L
 }

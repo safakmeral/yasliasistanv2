@@ -58,14 +58,8 @@ import tr.yasliasistan.core.context.ConversationContext
 import tr.yasliasistan.core.metrics.ScreenMetrics
 import tr.yasliasistan.core.Defaults
 import tr.yasliasistan.app.cloud.AppCloud
-import tr.yasliasistan.app.cloud.CloudResourceTexts
 import tr.yasliasistan.core.action.TaskOutcome
 import tr.yasliasistan.core.decision.Action
-import tr.yasliasistan.core.llm.CloudReadyLayer
-import tr.yasliasistan.core.llm.LanguageModelLayer
-import tr.yasliasistan.core.llm.PlanExecutor
-import tr.yasliasistan.core.masking.MaskingSession
-import tr.yasliasistan.core.masking.ScreenScope
 import tr.yasliasistan.core.risk.AppPolicy
 import tr.yasliasistan.core.risk.BlockingStepConfirmer
 import tr.yasliasistan.core.risk.StepConfirmer
@@ -96,7 +90,6 @@ object AccessibilityServiceStatus {
 class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, TypedCommands.Listener {
 
     private var overlay: OverlayController? = null
-    private val appWords by lazy { tr.yasliasistan.app.device.AppWords(applicationContext) }
     private var captionJob: Job? = null
     private var pagesJob: Job? = null
     private var writingJob: Job? = null
@@ -121,9 +114,6 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
     /** G-26: the open step question of "Sen yap" (Evet/Hayır answer it while it is pending). */
     private var stepConfirmer: BlockingStepConfirmer? = null
-
-    /** G-38: language-model layer; [runPlan] runs its confirmed plans. */
-    private var planLayer: LanguageModelLayer? = null
 
     /** G-21: touch dot and scroll arrow of "Sen yap" steps. */
     private var touchTrace: TouchTraceOverlay? = null
@@ -261,34 +251,22 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         // G-42 (FG-39): "sen yap" right after it ended a Settings guide does the rest first.
         val jobs = listOf(DailyRule(AndroidPhoneFacts(this), apps), ClarificationRule(clarify), OpenAppRule(apps))
         // B3: "öğret" reads the job with the same rules and shows it instead.
-        val rules = RuleLayer(listOf(tr.yasliasistan.core.decision.rules.LockedPhoneRule(::phoneLocked, getString(tr.yasliasistan.app.R.string.phone_locked), jobs.first()), Rule(::guideHandover), TeachRule(jobs) { planLayer?.takeUnfinished() }) + jobs)
+        val rules = RuleLayer(listOf(tr.yasliasistan.core.decision.rules.LockedPhoneRule(::phoneLocked, getString(tr.yasliasistan.app.R.string.phone_locked), jobs.first()), Rule(::guideHandover), TeachRule(jobs)) + jobs)
         // G-39 context, shared with the fixed "neden" command of G-17.
-        val conversation = ConversationContext(texts, book = tr.yasliasistan.core.context.PhraseBook(tr.yasliasistan.app.device.GuideMemory.phrases), soundOn = tr.yasliasistan.app.device.SoundControl(this)::sounds)
-        // G-38: language model last (NFG-24); silent like before when no proxy or no consent (no call).
-        val model = languageModel(apps, contacts, conversation.talk::before).also { planLayer = it }
-        val engine = DecisionEngine(rules, languageModel = CloudReadyLayer(AppCloud.client, model, local = model::local, offerConsent = {
-            Decision.Act(
-                Action.OpenFix(tr.yasliasistan.core.decision.AppFix.CLOUD_CONSENT),
-                certain = false,
-                readback = getString(tr.yasliasistan.app.R.string.cloud_offer_consent),
-                announcement = getString(tr.yasliasistan.app.R.string.cloud_opening_fix),
-            )
-        }, withoutConsent = { Decision.Say(getString(tr.yasliasistan.app.R.string.cloud_no_consent)) }))
-        val decisions = DecisionCoordinator(engine, texts, context = conversation, apps = AssistantAppPolicy, repair = tr.yasliasistan.core.clarify.CommandRepair(finder::isNameWord), cloud = model)
+        val conversation = ConversationContext(texts, soundOn = tr.yasliasistan.app.device.SoundControl(this)::sounds)
+        val decisions = DecisionCoordinator(DecisionEngine(rules), texts, context = conversation, apps = AssistantAppPolicy, repair = tr.yasliasistan.core.clarify.CommandRepair(finder::isNameWord))
         val worker = WorkerThread().also { worker = it }
         val ears = SelectedSpeechEngine(this)
         // The first sentence after the phone was switched on should be as quick as the tenth.
         Thread({
             SystemClock.sleep(WARM_UP_AFTER_MS)
             val began = SystemClock.elapsedRealtime()
-            appWords.prepare(listOf(appInFront(), "com.android.settings", "com.google.android.youtube", "com.android.chrome", "com.android.vending"))
             runCatching {
                 decisions.isWholeAndHarmless("bu cümle yalnızca bir ısınma turu için söylendi")
-                model.warmUp()
             }
             SafeLog.event(TAG, "warmed up in ${SystemClock.elapsedRealtime() - began} ms")
         }, "warm-up").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
-        val devices = AndroidDeviceActions(this, plans = ::runPlan, findWay = ::findWay, masking = { MaskingSession(contacts.book().maskingIndex) })
+        val devices = AndroidDeviceActions(this, findWay = ::findWay)
         brain = tr.yasliasistan.app.brain.Brain(
             this, apps, rules = RuleLayer(jobs), devices = devices, runner = { screenActions }, screen = { screenReader?.snapshot() },
             host = BrainHost(),
@@ -324,43 +302,6 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
     private fun phoneLocked() = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == true
 
     /**
-     * G-38: the model layer. The executor and the step confirmer are created after the session in
-     * [onServiceConnected], so they are looked up when a plan runs; without them no step is done.
-     */
-    private fun languageModel(apps: CachedAppsSource, contacts: AndroidContactAccess, talk: () -> List<tr.yasliasistan.core.context.TalkLog.Exchange>) = LanguageModelLayer(
-        client = AppCloud.client,
-        phrases = CloudResourceTexts(this),
-        newMasking = { MaskingSession(contacts.book().maskingIndex) },
-        // U-5: the model plans on a screen that stopped moving (a sliding page gives stale bounds).
-        screen = {
-            val began = SystemClock.elapsedRealtime()
-            tr.yasliasistan.core.screen.StableScreen.read(                { screenReader?.snapshot() }, SystemClock::sleep,
-                screenWidth = resources.displayMetrics.widthPixels, // G-38K: a page still sliding in is off the screen
-            ).also { SafeLog.event(TAG, "page read in ${SystemClock.elapsedRealtime() - began} ms, ${it?.elements?.size} elements") }
-        },
-        scope = {
-            val (allowed, hidden) = apps.launchableApps().partition { AssistantAppPolicy.verdict(it.packageName, it.label) == tr.yasliasistan.core.risk.AppVerdict.ALLOWED }
-            // Parts of Settings without a launcher icon are read too; dropped, the model got an empty page there.
-            val packages = allowed.mapTo(HashSet()) { it.packageName } + AppPolicy.SETTINGS_PARTS.filter(AssistantAppPolicy::allows)
-            // The names of these apps go along as a list anyway; on a page that lists apps they are no secret either.
-            val names = allowed.mapTo(HashSet()) { it.label.trim() }
-            ScreenScope(allowedPackages = packages, hiddenAppNames = hidden.map { it.label }, alsoAllowed = AssistantAppPolicy::allows, makers = { pkg, text -> text.trim() in names || appWords.has(pkg, text) })
-        },
-        installedApps = apps::launchableApps,
-        front = ::appInFront,
-        device = tr.yasliasistan.app.device.PhoneInfo.current().describe(),
-        notes = tr.yasliasistan.core.llm.PlanNotes(tr.yasliasistan.app.device.GuideMemory.planNotes),
-        executor = PlanExecutor { steps, budget ->
-            // The help ends with the choosing: what is done with the photos (and asked about) is the waiting task's business.
-            if (choosingPhotos && !tr.yasliasistan.app.device.PhotoPick.waiting) TaskOutcome.Stopped(0)
-            else screenActions?.planExecutor?.run(steps, budget) ?: TaskOutcome.Stopped(0)
-        },
-        confirmer = StepConfirmer { request -> stepConfirmer?.confirm(request) ?: false },
-        talk = talk,
-        pause = SystemClock::sleep,
-    )
-
-    /**
      * G-42 (FG-39): "sen yap" said during a Settings guide: the same goal in "Sen yap" mode (an existing
      * Low-risk action); the task runner takes only the steps the user had not done yet.
      */
@@ -383,51 +324,12 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         )
     }
 
-    /** G-38: a confirmed plan runs on the "assistant-act" thread; [done] gets the sentence to say. */
-    private fun runPlan(plan: Action.RunPlan, done: (tr.yasliasistan.app.session.DeviceResult) -> Unit): Boolean {
-        val layer = planLayer ?: return false
-        val runner = screenActions ?: return false
-        runner.runPlan(work = { layer.run(plan) }, stopped = CloudResourceTexts(this)::planStopped) {
-            done(tr.yasliasistan.app.session.DeviceResult.Done(it, back = layer.returnsAfterRun))
-        }
-        return true
-    }
+    /** A job of our own is stuck on the way: the agent takes it to [goal]. */
+    private fun findWay(goal: String, done: () -> Unit) = brain?.takeTo(goal, done) ?: done()
 
-    /** A job of our own is stuck on the way: the cloud (or the note of an earlier time) takes it to [goal]. */
-    private fun findWay(goal: String, done: () -> Unit) {
-        val layer = planLayer ?: return done()
-        val runner = screenActions ?: return done()
-        val command = Command(goal)
-        worker?.run(
-            work = { runCatching { layer.local(command) ?: layer.plan(command) }.getOrNull() },
-            deliver = { d ->
-                val plan = (d as? Decision.Act)?.action as? Action.RunPlan
-                if (plan == null) done() else runner.runPlan(work = { layer.run(plan) }, stopped = { "" }) { done() }
-            },
-        ) ?: done()
-    }
-
-    /** A plan runs only to help with choosing photos. */
-    @Volatile
-    private var choosingPhotos = false
-
-    /** "En üsttekini seç" while the photos are chosen: the cloud does that one thing on the page in front. */
-    private fun helpWithPhotos(words: String) {
-        val layer = planLayer ?: return
-        val runner = screenActions ?: return
-        worker?.run(
-            work = { runCatching { layer.plan(Command("Göndermek için fotoğraf seçme sayfasındayım. $words. Seçim bitince Bitti ya da Ekle düğmesine dokun.")) }.getOrNull() },
-            deliver = { d ->
-                val plan = (d as? Decision.Act)?.action as? Action.RunPlan
-                if (plan != null && tr.yasliasistan.app.device.PhotoPick.waiting) runner.runPlan(work = {
-                    choosingPhotos = true
-                    try { layer.run(plan) } finally { choosingPhotos = false }
-                }, stopped = { "" }) {
-                    if (tr.yasliasistan.app.device.PhotoPick.waiting && it.isNotEmpty()) AssistantVoice.sayNow(it)
-                }
-            },
-        )
-    }
+    /** "En üsttekini seç" while the photos are chosen: the agent does that one thing on the page in front. */
+    private fun helpWithPhotos(words: String) =
+        findWay("Göndermek için fotoğraf seçme sayfası açık. $words. Seçim bitince Bitti ya da Ekle düğmesine dokun; gönderme.") {}
 
     /** The app in the big window; the launcher counts too. */
     private fun appInFront(): String? = runCatching {
@@ -450,12 +352,12 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             // "Liva" works again as soon as the last word is said, not when the panel closes.
             // During a lesson it stays open over our voice too: "dur" must work there.
             if (state.phase == tr.yasliasistan.app.overlay.Phase.THINKING) wake?.wordsHeard()
-            wake?.assistantBusy = state.stopVisible || state.cloudBusy || (AssistantVoice.busy && !lessonRunning)
+            wake?.assistantBusy = state.stopVisible || (AssistantVoice.busy && !lessonRunning)
             if (state.stopVisible) AssistantVoice.keepAwake()
             overlay?.render(state)
         }
 
-        override fun launch(app: InstalledApp): Boolean = launchApp(app).also { appWords.prepare(listOf(app.packageName)) }
+        override fun launch(app: InstalledApp): Boolean = launchApp(app)
 
         override fun openTyping() = startOwnActivity(TypeCommandActivity::class.java)
 
@@ -467,8 +369,6 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         override fun stopScreenActions() {
             tr.yasliasistan.app.device.PhotoPick.forget()
             screenActions?.stop()
-            planLayer?.giveUp()
-            AppCloud.giveUp()
         }
 
         override fun retellSteps() {
@@ -488,15 +388,13 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
                     return ""
                 }
                 // FG-39: "ben yapayım" during "Sen yap": the task stops and the rest is shown as a guide.
-                if (planLayer?.busy != true && GuideCommands.match(text) == GuideCommand.SELF && screenActions?.switchToGuide() == true) {
+                if (GuideCommands.match(text) == GuideCommand.SELF && screenActions?.switchToGuide() == true) {
                     SafeLog.event(TAG, "switch to guide")
                 }
                 return null
             }
             return tr.yasliasistan.app.device.GuideTask.onHeard(this@AssistantAccessibilityService, text)
         }
-
-        override fun hint(text: String): Boolean = planLayer?.hear(text) == true
 
         override fun frontApp(): String? = appInFront()
 
@@ -513,7 +411,6 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         override fun quietMusic(on: Boolean) = music.set(on)
 
         override fun prefetchApps() = worker.execute {
-            appWords.prepare(listOf(appInFront()))
             apps.launchableApps()
             contacts.prefetch()
         }
@@ -669,7 +566,6 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         session?.close()
         session = null
         tr.yasliasistan.speech.ears.WholeCommands.knows = { false }
-        planLayer = null
         screenReader = null
         worker?.shutdown()
         worker = null

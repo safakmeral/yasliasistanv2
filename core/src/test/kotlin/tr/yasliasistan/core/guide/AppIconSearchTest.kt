@@ -202,7 +202,6 @@ class AppIconSearchTest {
         assertEquals(Move.CloseFolder, s.at(openFolder("Aile", icon("Saat", 0, 0))))
         assertTrue(s.at(page2) is Move.OpenFolder)
         assertTrue(s.at(openFolder("Sosyal", wa)) is Move.Found)
-        assertTrue(s.placeChanged)
         return s.place!!
     }
 
@@ -222,7 +221,6 @@ class AppIconSearchTest {
         val open = s.at(home(2, 3, folder(0, 0, "Aile, Klasör"), folder(2, 1, "Sosyal, Klasör")))
         assertTrue(open is Move.OpenFolder && open.remembered && open.known && open.folder.bounds == cell(2, 1))
         assertTrue(s.at(openFolder("Sosyal", wa)) is Move.Found)
-        assertTrue("still right: nothing to save", !s.placeChanged)
     }
 
     @Test
@@ -234,7 +232,6 @@ class AppIconSearchTest {
         val first = s1.at(page2)
         assertTrue(first is Move.OpenFolder && !first.remembered && first.folder.bounds == cell(0, 0))
         assertNull("wrong place is dropped", s1.place)
-        assertTrue(s1.placeChanged)
         // The cell is empty now.
         val s2 = AppIconSearch("WhatsApp", doIt = false, remembered = place)
         assertTrue(s2.at(home(2, 3)) is Move.SwipePage)
@@ -257,7 +254,6 @@ class AppIconSearchTest {
         val t = AppIconSearch("WhatsApp", doIt = false, remembered = learnPlace())
         assertTrue(t.at(home(1, 3, wa)) is Move.Found)
         assertNull(t.place)
-        assertTrue(t.placeChanged)
     }
 
     @Test

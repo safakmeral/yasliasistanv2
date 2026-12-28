@@ -1,6 +1,5 @@
 package tr.yasliasistan.core.contacts
 
-import tr.yasliasistan.core.masking.ContactName
 import tr.yasliasistan.core.text.TurkishText
 
 /**

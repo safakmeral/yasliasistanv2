@@ -14,13 +14,11 @@ import tr.yasliasistan.app.session.DeviceResult
 import tr.yasliasistan.core.clarify.PhoneEntry
 import tr.yasliasistan.core.clarify.PhoneNumbers
 import tr.yasliasistan.core.decision.Action
-import tr.yasliasistan.core.decision.AppFix
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.PersonDeed
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.app.accessibility.ScreenActions
-import tr.yasliasistan.app.cloud.AppCloud
 import tr.yasliasistan.app.privacy.AppConsents
 import tr.yasliasistan.core.action.TaskOutcome
 import tr.yasliasistan.core.consent.ConsentPurpose
@@ -30,10 +28,8 @@ import tr.yasliasistan.core.guide.RouteGoal
 import tr.yasliasistan.core.guide.RouteSource
 import tr.yasliasistan.core.guide.SettingsRoutes
 import tr.yasliasistan.core.guide.SliderAdjust
-import tr.yasliasistan.core.llm.CloudRouteAsker
-import tr.yasliasistan.core.masking.MaskingSession
 import tr.yasliasistan.core.log.SafeLog
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /**
  * Android side of the G-37 actions, all through standard intents that need no new permission
@@ -43,11 +39,7 @@ import tr.yasliasistan.core.masking.ContactName
  */
 class AndroidDeviceActions(
     context: Context,
-    /** G-38: runs a confirmed model plan and reports its one sentence on the main thread; null = no runner. */
-    private val plans: ((Action.RunPlan, (DeviceResult) -> Unit) -> Boolean)? = null,
-    /** U-4: masking for route questions (with the address book's names, like the planning layer). */
-    private val masking: () -> MaskingSession = { MaskingSession() },
-    /** Takes a stuck job to the named place with the cloud's help, then calls back. */
+    /** Takes a stuck job to the named place with the agent's help, then calls back. */
     private val findWay: (String, () -> Unit) -> Unit = { _, done -> done() },
 ) : DeviceActions {
     private val context = context.applicationContext
@@ -62,7 +54,7 @@ class AndroidDeviceActions(
     private val store = StoreTask(this.context)
     private val things = ThingTask(this.context)
     private val usage = UsageTask { scroll(DailyAction.ScrollPage(down = true), it) }
-    private val lessons = TeachTask(this.context) { CloudRouteAsker(AppCloud.client, masking) }
+    private val lessons = TeachTask(this.context)
 
     override fun run(action: Action): DeviceResult = when (action) {
         is DailyAction -> daily.run(action)
@@ -78,25 +70,17 @@ class AndroidDeviceActions(
                 GuideTask.takeHandover() // G-42: "sen yap" during a brightness guide: the screen itself is opened
                 open(Intent(Settings.ACTION_DISPLAY_SETTINGS), R.string.device_screen_opened)
             }
-        is Action.OpenFix -> when (action.fix) {
-            // The internet panel only shows the switches; the user turns on what is missing.
-            AppFix.INTERNET -> open(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY), R.string.device_fix_internet)
-            AppFix.CLOUD_CONSENT -> open(Intent(context, tr.yasliasistan.app.privacy.PrivacyActivity::class.java), R.string.device_fix_consent)
-        }
         Action.RequestContactsPermission -> {
             ContactsPermissionActivity.start(context)
             DeviceResult.Done(context.getString(R.string.device_permission_opened))
         }
         is Action.OpenApp -> DeviceResult.Failed(null) // handled by SessionPorts.launch
         is Action.SendPhoto -> DeviceResult.Failed(null) // multi-step: runAsync
-        is Action.RunPlan -> DeviceResult.Failed(null) // multi-step: runAsync
     }
 
     override fun runAsync(action: Action, done: (DeviceResult) -> Unit) {
         when (action) {
             is Action.SendPhoto -> WhatsAppPhotoTask(context).run(action, ::phoneEntries, done)
-            // G-38: the layer's closing sentence ("Bitti.", "Durdum.", why it stopped) is said as the result.
-            is Action.RunPlan -> if (plans?.invoke(action, done) != true) done(DeviceResult.Failed(null))
             is Action.OpenSystemScreen -> when {
                 action.guide -> done(run(action))
                 action.screen == SystemScreen.TEXT_SIZE -> {
@@ -120,7 +104,7 @@ class AndroidDeviceActions(
             is DailyAction.OpenPage -> usage.run(action, run(action), done)
             is DailyAction.ShowPhotos -> run(action).let { if (action.latest && it is DeviceResult.Done) things.newestPhoto(it, done) else if (action.album != null && it is DeviceResult.Done) things.album(action.album!!, done) else done(it) }
             is DailyAction.ReadScreen -> things.readScreen(action, done)
-            is DailyAction.LookUp -> LookUpTask(context, masking) { daily.run(it) }.run(action, done)
+            is DailyAction.LookUp -> LookUpTask { daily.run(it) }.run(action, done)
             is DailyAction.WithPerson -> withPerson(action, done)
             is DailyAction.PressMedia -> when (action.key) {
                 tr.yasliasistan.core.decision.MediaKey.PAUSE -> sound.pause(done)
@@ -235,14 +219,13 @@ class AndroidDeviceActions(
      * U-4 route sources for the text size: saved recipe, else one model question (device + goal, only
      * with cloud consent), else the offline A15 route. Recipes are saved only with the recipe consent.
      */
-    private fun textSizeRoutes(asker: CloudRouteAsker) = SettingsRoutes(
-        PhoneInfo.current(), asker, GuideMemory.routes,
+    private fun textSizeRoutes() = SettingsRoutes(
+        PhoneInfo.current(), null, GuideMemory.routes,
     ) { AppConsents.isGranted(ConsentPurpose.RECIPE_MEMORY) }
 
     /** "Ben yapayım" text size (runs on the guide thread: the route question may go to the network). */
     private fun textSizeGuide(): GuideTask.Setup {
-        val asker = CloudRouteAsker(AppCloud.client, masking)
-        val routes = textSizeRoutes(asker)
+        val routes = textSizeRoutes()
         val route = routes.route(RouteGoal.TEXT_SIZE)
         SafeLog.event(TAG, "text size route ${route.source} steps=${route.steps.size}") // codes only
         SafeLog.content(TAG) { "route labels: ${route.labels}" }
@@ -254,8 +237,6 @@ class AndroidDeviceActions(
             } else {
                 { step -> if (step.inPackage == GuideRecipes.SETTINGS_PACKAGE) goal.searchWord else null }
             },
-            // Last fallback; asks nothing without cloud consent or proxy (CloudRouteAsker checks first).
-            stepAsker = { screen -> asker.next(goal, screen) },
             onGoal = { taken -> if (taken != null) routes.saveSuccess(route, taken) },
             key = guideKey(SystemScreen.TEXT_SIZE),
             screen = SystemScreen.TEXT_SIZE,
@@ -271,8 +252,7 @@ class AndroidDeviceActions(
         val handed = GuideTask.takeHandover() // G-42 (FG-39): "sen yap" during the guide: only the steps left
         val runner = ScreenActions.runner ?: return done(run(action))
         Thread({
-            val asker = CloudRouteAsker(AppCloud.client, masking)
-            val routes = textSizeRoutes(asker)
+            val routes = textSizeRoutes()
             val route = try {
                 routes.route(RouteGoal.TEXT_SIZE)
             } catch (e: RuntimeException) {

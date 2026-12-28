@@ -1,7 +1,6 @@
 package tr.yasliasistan.core.decision
 
-import tr.yasliasistan.core.llm.PlannedTask
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /**
  * A launcher entry of the phone. Supplied by the app from the launcher intent query
@@ -29,9 +28,6 @@ enum class VolumeChange { UP, DOWN, SHOW }
 
 /** System settings screens opened for the user (changing them directly needs WRITE_SETTINGS, NFG-68). */
 enum class SystemScreen { BRIGHTNESS, TEXT_SIZE }
-
-/** Pages that remove an obstacle (B5). */
-enum class AppFix { INTERNET, CLOUD_CONSENT }
 
 /** Something the assistant can do. G-20 extends this with the full action schema. */
 sealed interface Action {
@@ -105,23 +101,6 @@ sealed interface Action {
         val steps: Int = 1,
     ) : Action {
         override val spokenName get() = screen.name
-    }
-
-    /**
-     * G-38: a language-model plan. It is always read back and confirmed before it runs (FG-07,
-     * Medium in the classifier); the host then runs it with `LanguageModelLayer.run` on the task's
-     * worker thread, where every step still passes the risk gate (G-26). [command] is the user's
-     * command (with the clarification answer), kept in memory only so a re-plan can mask it again;
-     * it is never logged or stored.
-     */
-    data class RunPlan(val plan: PlannedTask, val command: String, /** About the page in front only: another app is never opened for it. */ val stays: Boolean = false) : Action {
-        override val spokenName get() = plan.readback
-        override fun toString() = "RunPlan(steps=${plan.steps.size}, confident=${plan.confident})"
-    }
-
-    /** B5: opens the page that removes an obstacle ("internet yok", "izin verilmedi"); asked first. */
-    data class OpenFix(val fix: AppFix) : Action {
-        override val spokenName get() = fix.name
     }
 
     /** Show our address-book permission screen (reason first, NFG-06; V-14 optional). */

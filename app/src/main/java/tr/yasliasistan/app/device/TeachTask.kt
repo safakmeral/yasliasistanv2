@@ -18,7 +18,6 @@ import tr.yasliasistan.core.guide.HelperApp
 import tr.yasliasistan.core.guide.HelperApps
 import tr.yasliasistan.core.guide.Lesson
 import tr.yasliasistan.core.guide.TeachRecipes
-import tr.yasliasistan.core.llm.CloudRouteAsker
 import tr.yasliasistan.core.log.SafeLog
 
 /** The phone's own clock, camera, dialer...: found by what they answer to, named as the launcher names them. */
@@ -68,34 +67,19 @@ internal class PhoneHelperApps(private val context: Context) : HelperApps {
  * "Öğret" (B3): shows the lesson of a job with the generic guide; the assistant touches nothing. A
  * job without a ready lesson asks for the Settings way (only with cloud consent); else says so.
  */
-internal class TeachTask(private val context: Context, private val asker: () -> CloudRouteAsker) {
+internal class TeachTask(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val recipes = TeachRecipes(PhoneHelperApps(context))
 
     fun run(teach: DailyAction.Teach, done: (DeviceResult) -> Unit) {
         val goal = teach.goal
-        if (goal != null) return askRoute(goal, done)
-        show(recipes.lesson(teach), teach, null, done)
-    }
-
-    private fun askRoute(goal: String, done: (DeviceResult) -> Unit) {
-        Thread({
-            val ask = asker()
-            val labels = try {
-                ask.route(goal, PhoneInfo.current())
-            } catch (e: RuntimeException) {
-                SafeLog.event(TAG, "lesson route failed: ${e.javaClass.simpleName}", SafeLog.Level.WARN)
-                null
-            }
-            SafeLog.event(TAG, "lesson route labels=${labels?.size ?: -1}")
-            main.post { show(labels?.let(recipes::route) ?: Lesson.Unknown, DailyAction.Teach(goal = goal), { ask.next(goal, it) }, done) }
-        }, "assistant-lesson").start()
+        if (goal != null) return done(DeviceResult.Failed(DailyTexts.cannotTeach()))
+        show(recipes.lesson(teach), teach, done)
     }
 
     private fun show(
         lesson: Lesson,
         teach: DailyAction.Teach,
-        stepAsker: ((tr.yasliasistan.core.screen.ScreenSnapshot) -> String?)?,
         done: (DeviceResult) -> Unit,
     ) = when (lesson) {
         is Lesson.Tell -> done(DeviceResult.Done(lesson.text))
@@ -105,7 +89,7 @@ internal class TeachTask(private val context: Context, private val asker: () -> 
         } else {
             main.postDelayed({
                 GuideTask.start(context, lesson.finalLine) {
-                    GuideTask.Setup(lesson.steps, stepAsker = stepAsker, already = lesson.already, action = teach.task)
+                    GuideTask.Setup(lesson.steps, already = lesson.already, action = teach.task)
                 }
             }, START_DELAY_MS)
             done(DeviceResult.Done(DailyTexts.teachIntro(teach)))

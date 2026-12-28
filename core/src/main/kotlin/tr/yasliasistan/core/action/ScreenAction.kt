@@ -21,16 +21,10 @@ enum class ActionKind(val wireName: String) {
     HAND_OVER("hand_over"),
     DONE("done"),
 
-    /** Only our own recipes may move a slider; never offered to or accepted from a model ([MODEL_KINDS]). */
+    /** Only our own recipes may move a slider. */
     SET_SLIDER("set_slider"),
     ;
 
-    companion object {
-        fun ofWire(name: String?): ActionKind? = MODEL_KINDS.firstOrNull { it.wireName == name }
-
-        /** Kinds a model may propose (the wire format, [ActionSchema]). */
-        val MODEL_KINDS: List<ActionKind> = entries - SET_SLIDER
-    }
 }
 
 /** Direction in which the content moves into view: DOWN shows what is further down (finger moves up). */
@@ -38,19 +32,11 @@ enum class ScrollDirection(val wireName: String) {
     UP("up"), DOWN("down"), LEFT("left"), RIGHT("right");
 
     val vertical: Boolean get() = this == UP || this == DOWN
-
-    companion object {
-        fun ofWire(name: String?): ScrollDirection? = entries.firstOrNull { it.wireName == name }
-    }
 }
 
 /** V-10 / TK-14: scroll length as a share of the scrolled element's visible size. */
 enum class ScrollLength(val wireName: String, val fraction: Float) {
     SHORT("short", 0.3f), MEDIUM("medium", 0.5f), LONG("long", 0.75f);
-
-    companion object {
-        fun ofWire(name: String?): ScrollLength? = entries.firstOrNull { it.wireName == name }
-    }
 }
 
 /** Why the assistant gives the task back to the user (FG-26..FG-28 use these in G-23, G-26). */
@@ -67,10 +53,6 @@ enum class HandOverReason(val wireName: String) {
     /** The model or rule is not sure what to do next. */
     UNSURE("unsure"),
     ;
-
-    companion object {
-        fun ofWire(name: String?): HandOverReason? = entries.firstOrNull { it.wireName == name }
-    }
 }
 
 /**

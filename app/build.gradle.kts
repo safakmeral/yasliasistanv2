@@ -41,7 +41,6 @@ android {
         versionName = "0.1.0"
         buildConfigField("String", "DATA_CONTROLLER_NAME", javaStringLiteral(dataControllerValue("VERI_SORUMLUSU_AD")))
         buildConfigField("String", "DATA_CONTROLLER_CONTACT", javaStringLiteral(dataControllerValue("ILETISIM")))
-        // G-43: on-device embedding benchmark (tools/gomme-olcum.ps1).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -129,7 +128,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     ksp(libs.androidx.room.compiler)
 
-    // G-43: task-memory embedding model runtime (V-03, allow-listed).
+    // Runs the small "Liva" wake word model (LivaSpotter).
     implementation(libs.onnxruntime.android)
 
     testImplementation(libs.junit)

@@ -37,7 +37,7 @@ import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.InstalledAppsSource
 import tr.yasliasistan.core.decision.rules.AppNameMatcher
 import tr.yasliasistan.core.log.SafeLog
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.risk.BankBlock
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.screen.StableScreen
@@ -118,6 +118,29 @@ internal class Brain(
         worker.shutdownNow()
     }
 
+    /** One of the phone's own ways is stuck: the agent goes on to [goal], with or without a talk. */
+    fun takeTo(goal: String, done: () -> Unit) {
+        if (!AppConsents.isGranted(ConsentPurpose.CLOUD_TRANSFER)) return done()
+        onScreen(goal, emptyList()) { done() }
+    }
+
+    private fun onScreen(goal: String, notes: List<String>, then: (AgentResult) -> Unit) {
+        stopJob()
+        val hands = runner() ?: return then(AgentResult.Failed("Erişilebilirlik hizmeti kapalı."))
+        val mine = ++jobs
+        job = mine
+        active = true
+        changed()
+        hands.runAgent(Gate, work = { act, isStopped -> ScreenAgent(World(mine, act, isStopped)).run(goal, notes) }, crashed = AgentResult.Stopped) { r ->
+            if (job == mine) {
+                job = 0
+                active = talk != null
+                then(r)
+                changed()
+            }
+        }
+    }
+
     private fun stopJob() {
         if (job == 0) return
         job = 0
@@ -183,21 +206,7 @@ internal class Brain(
             talk?.end("asked to")
         }
 
-        override fun onScreen(goal: String, notes: List<String>, then: (AgentResult) -> Unit) {
-            stopJob()
-            val hands = runner() ?: return then(AgentResult.Failed("Erişilebilirlik hizmeti kapalı."))
-            val mine = ++jobs
-            job = mine
-            changed()
-            hands.runAgent(Gate, work = { act, isStopped -> ScreenAgent(World(mine, act, isStopped)).run(goal, notes) }, crashed = AgentResult.Stopped) { r ->
-                if (job == mine) {
-                    job = 0
-                    active = talk != null
-                    then(r)
-                    changed()
-                }
-            }
-        }
+        override fun onScreen(goal: String, notes: List<String>, then: (AgentResult) -> Unit) = this@Brain.onScreen(goal, notes, then)
     }
 
     private fun <T> work(does: () -> T, then: (T) -> Unit) {
@@ -241,6 +250,8 @@ internal class Brain(
 
         private fun <T : Any> wait(ask: ((T) -> Unit) -> Unit): T? {
             val box = ArrayBlockingQueue<Any>(1)
+            // Without a talk nobody can be asked.
+            if (tools == null) return null
             main.post { ask { box.offer(it) } }
             val until = now() + ANSWER_MS
             while (!stopped && now() < until) {

@@ -8,9 +8,6 @@ object PageReading {
     /** One text of a web page as it stands in its tree; [parent] tells which texts stand side by side in one paragraph. */
     class Piece(val text: String, val parent: Int, val top: Int, val bottom: Int, val heading: Boolean = false)
 
-    /** A link in the middle of a sentence is a text of its own: the sentence is put together again. */
-    fun paragraphs(pieces: List<Piece>): List<String> = joined(pieces).map { it.first }
-
     private fun joined(pieces: List<Piece>): List<Pair<String, Boolean>> {
         val out = ArrayList<Pair<String, Boolean>>()
         val now = StringBuilder()
@@ -84,29 +81,10 @@ object PageReading {
     /** File names and data of pictures without a name of their own. */
     private val machine = Regex("^\\S{0,30};base64,|^\\d+x\\d+\\S*$|^[a-z0-9_.%=&/:-]{9,}$|%3A%2F")
 
-    /** The user's own account shows in the head of a result page; such lines are never part of a question about the page. */
-    fun isOwn(line: String): Boolean = own.containsMatchIn(tr.yasliasistan.core.text.TurkishText.tokens(line).joinToString(" ")) || '@' in line
     private val own = Regex("\\bhesab|\\bhesap|\\boturum|\\bkonum|\\bev adres|\\bis adres|@|\\baccount|\\bsign", RegexOption.IGNORE_CASE)
     private val noise = Regex("^(tumu|gorseller|resimler|haberler|videolar|haritalar|kitaplar|alisveris|daha fazla|araclar|geri bildirim|paylas|kaydet|menu|google|arama|ara|sesle ara|temizle|web|forumlar|kisa videolar|yapay zeka modu)$")
-
-    /** The part of a public result page an answer may be found in. */
-    fun toAsk(texts: List<String>): List<String> {
-        val out = ArrayList<String>()
-        val seen = HashSet<String>()
-        var left = MAX_ASKED
-        for (raw in texts) {
-            val s = raw.replace(Regex("\\s+"), " ").trim().take(MAX_LINE)
-            val norm = TurkishText.normalize(s)
-            if (norm.isEmpty() || own.containsMatchIn(norm) || '@' in s || noise.matches(norm) || s.startsWith("http") || !seen.add(norm)) continue
-            left -= s.length + 1
-            if (left < 0) break
-            out += s
-        }
-        return out
-    }
 
     private const val NEAR = 6
     private const val MAX_ALOUD = 1_200
     private const val MAX_ASKED = 4_500
-    private const val MAX_LINE = 400
 }

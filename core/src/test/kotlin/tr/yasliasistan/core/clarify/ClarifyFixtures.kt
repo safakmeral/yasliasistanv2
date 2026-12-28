@@ -9,7 +9,7 @@ import tr.yasliasistan.core.decision.DecisionPhrases
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.RuleLayer
 import tr.yasliasistan.core.decision.rules.OpenAppRule
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /** Made-up test data and tagged test wording (the app supplies Turkish sentences from strings.xml). */
 internal object TestClarifyPhrases : ClarifyPhrases {

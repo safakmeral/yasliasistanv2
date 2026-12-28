@@ -52,4 +52,5 @@ dependencies {
     // G-07: on-device probe of the offline Turkish recognizer (no microphone, no UI).
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(testFixtures(project(":core")))
 }

@@ -192,8 +192,3 @@ fun NoticeCard(kind: Notice, text: String, hint: String? = null, action: (@Compo
         }
     }
 }
-
-@Composable
-fun CenteredText(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 560.dp))
-}

@@ -3,8 +3,7 @@ package tr.yasliasistan.core.risk
 /**
  * Everyday apps in which nothing of another person and nothing private is at stake: video, music, clock,
  * calculator, weather (user's decision, 26.12.2026). In them the assistant works without asking about each
- * button. The texts of the video and music apps ([isPublic]) may also be read by the cloud, or it cannot find
- * the wanted video; not those of the clock, whose alarms carry the user's own words ("ilacımı").
+ * button.
  *
  * Still asked everywhere: sending, sharing, publishing, paying, deleting, passwords. Messages, photos,
  * contacts, mail, notes, files and maps are never on this list.
@@ -18,14 +17,6 @@ object OpenApps {
         // The phone's own photo picker: choosing hands nothing out, the last "Gönder" is still asked about twice.
         "com.google.android.photopicker", "com.android.photopicker", "com.google.android.providers.media.module", "com.android.providers.media.module",
     )
-
-    /** Apps whose texts are published for everybody (video titles, singers). */
-    private val PUBLIC = setOf(
-        "com.google.android.youtube", "com.google.android.apps.youtube.music", "com.google.android.youtube.tv", "com.spotify.music", "com.netflix.mediaclient",
-        "com.android.vending",
-    )
-
-    fun isPublic(packageName: String?): Boolean = packageName in PUBLIC
 
     fun contains(packageName: String?): Boolean = packageName in PACKAGES
 

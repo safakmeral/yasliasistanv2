@@ -116,12 +116,6 @@ class LauncherMap(
             (homeView != null && homeView.surface == LauncherSurface.HOME && homePages > 0 && homeView.pageCount > 0 &&
                 homeView.pageCount != homePages)
 
-    fun withPackages(packageOf: (String) -> String?): LauncherMap {
-        val out = LauncherMap(emptyMap(), builtAt, homePages, misses)
-        map.forEach { (k, e) -> out.map[k] = e.copy(packageName = e.packageName ?: packageOf(k)) }
-        return out
-    }
-
     /** Local storage text; one line per app. Labels cannot break it (separators are replaced). */
     fun encode(): String = buildString {
         append(listOf(VERSION, builtAt, homePages, misses).joinToString(SEP)).append('\n')

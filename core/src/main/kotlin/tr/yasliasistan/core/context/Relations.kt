@@ -17,7 +17,7 @@ import tr.yasliasistan.core.decision.VolumeChange
 /**
  * What a few words mean next to the job done just before. The meaning belongs to no job: "bir tık daha" is
  * [AGAIN] after the text size, after the volume and after the brightness alike. The cloud answers in the same
- * terms, so what is learned in one place holds everywhere ([PhraseBook]).
+ * terms, so what is learned in one place holds everywhere.
  */
 enum class Relation(val wire: String) {
     /** The same step once more, in the same direction. */
@@ -30,7 +30,6 @@ enum class Relation(val wire: String) {
     UNDO("geri_al");
 
     companion object {
-        fun ofWire(s: String?) = entries.firstOrNull { it.wire == s }
     }
 }
 
@@ -120,12 +119,12 @@ internal object Relations {
 
 /**
  * Short words that only make sense after another job: "bir tık daha", "biraz daha kıs", "yetmedi", "çok oldu",
- * "iptal et", "kapat". Every word has to be one of these (or one learned as such, [soft]); a sentence that names
+ * "iptal et", "kapat". Every word has to be one of these; a sentence that names
  * its own subject belongs to the ordinary rules.
  */
 internal object FollowUpCommands {
 
-    /** "A little", in the many ways people say it. Others are learned ([PhraseBook]) or taken from their place ([SpokenAmounts]). */
+    /** "A little", in the many ways people say it. Others are taken from their place ([SpokenAmounts]). */
     val amounts = setOf(
         "tik", "tikcik", "azicik", "azcik", "birazcik", "biraz", "kademe", "nebze", "gidim", "gidimcik", "tutam", "parmak", "parca", "miktar", "ufak", "ufacik", "minik", "hafif", "hafifce",
         "zirnik", "damla", "milim", "santim", "dirhem", "kirinti", "cimdik", "nefes", "adim", "basamak", "cizgi",
@@ -152,11 +151,9 @@ internal object FollowUpCommands {
     private fun isOff(w: String) = CommandWords.isVerbOf(w, "kapat", "sondur", "durdur", "sustur") || w == "kapa"
     private fun isBack(w: String) = w in back || CommandWords.isVerbOf(w, "sil")
 
-    /** What is left after the words known here; the cloud's answer teaches these ([PhraseBook.learn]). */
-    fun strangers(tokens: List<String>, soft: Set<String> = emptySet()) =
-        content(tokens).filterNot { it in little || SpokenAmounts.isCount(it) || it in soft || isUp(it) || isDown(it) || isOff(it) || isBack(it) || it in notEnough || it in tooMuch || it in goOn }
-
-    fun hasDirectionOrMore(tokens: List<String>) = tokens.any { isUp(it) || isDown(it) || it == "daha" || it == "tik" }
+    /** What is left after the words known here. */
+    fun strangers(tokens: List<String>, amounts: Set<String> = emptySet()) =
+        content(tokens).filterNot { it in little || it in amounts || SpokenAmounts.isCount(it) || isUp(it) || isDown(it) || isOff(it) || isBack(it) || it in notEnough || it in tooMuch || it in goOn }
 
     /**
      * "Bi zerre daha büyüt": a word standing between "bir" and "daha" next to a verb of size can only be an amount.
@@ -169,17 +166,17 @@ internal object FollowUpCommands {
 
     fun content(tokens: List<String>) = tokens.filterNot { it != "biraz" && Daily.isPolite(it) && it != "tekrar" }
 
-    fun of(command: Command, last: Action?, soft: Set<String> = emptySet()): Decision.Act? {
+    fun of(command: Command, last: Action?): Decision.Act? {
         last ?: return null
-        AmountShift.of(command, last, soft)?.let { return it }
-        return ordinary(command, last, soft + oddAmounts(command.tokens))
+        AmountShift.of(command, last)?.let { return it }
+        return ordinary(command, last, oddAmounts(command.tokens).toSet())
     }
 
     private fun ordinary(command: Command, last: Action, soft: Set<String>): Decision.Act? {
         val t = command.tokens
         val words = content(t)
         if (words.isEmpty() || t.size > MAX_WORDS || strangers(t, soft).isNotEmpty()) return null
-        val more = words.any { it == "daha" || it == "tik" || it in soft || it == "tekrar" || it == "yine" || it == "gene" }
+        val more = words.any { it == "daha" || it == "tik" || it == "tekrar" || it == "yine" || it == "gene" }
         val up = words.any(::isUp)
         val down = words.any(::isDown)
         val off = words.any(::isOff)

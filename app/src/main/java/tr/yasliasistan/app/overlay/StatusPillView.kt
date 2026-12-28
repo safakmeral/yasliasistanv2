@@ -51,7 +51,7 @@ class StatusPillView(context: Context, onStop: () -> Unit) : TextView(context) {
         text = context.getString(
             when (look) {
                 BubbleLook.LISTENING -> R.string.bubble_label_listening
-                BubbleLook.CLOUD, BubbleLook.THINKING -> R.string.bubble_label_thinking
+                BubbleLook.THINKING -> R.string.bubble_label_thinking
                 BubbleLook.WORKING -> R.string.bubble_label_working
                 BubbleLook.ASKING -> R.string.bubble_label_asking
                 BubbleLook.IDLE -> R.string.pill_speaking

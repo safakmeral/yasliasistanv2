@@ -4,7 +4,6 @@ import tr.yasliasistan.core.Defaults
 import tr.yasliasistan.core.context.ConversationContext
 import tr.yasliasistan.core.context.ExplainPhrases
 import tr.yasliasistan.core.context.FollowUpCommands
-import tr.yasliasistan.core.context.Meaning
 import tr.yasliasistan.core.context.Reason
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.dialog.DialogEvent
@@ -13,21 +12,6 @@ import tr.yasliasistan.core.risk.AppPolicy
 import tr.yasliasistan.core.risk.AppVerdict
 import tr.yasliasistan.core.risk.Risk
 import tr.yasliasistan.core.risk.RiskAssessor
-
-/** Words with which something to hear, see or open is really asked for. */
-private object ReachWords {
-    private val ASKS = Regex("^(ac|acar|acsana|cal|calar|calsana|ara|arat|bul|goster|izle|dinle|oynat|koy|degistir|baska|siradaki|sonraki|dinlemek|izlemek|istiyorum)\\w{0,3}$")
-    fun asksToPlay(w: String) = ASKS.matches(w)
-}
-
-/** Words with which somebody is asked or told something. */
-private object AddressedWords {
-    private val QUESTION = Regex("^(kac\\w*|ne|nedir|neden|niye|nicin|nasil\\w*|nerede\\w*|nerde\\w*|nereye|kim\\w*|hangi\\w*|mi|mu|midir|mudur)$")
-    fun isDeed(w: String) = tr.yasliasistan.core.clarify.CommandWords.isVerbOf(
-        w, "indir", "yukle", "kur", "guncelle", "sil", "kaldir", "ara", "bul", "gonder", "paylas", "yaz", "oynat", "cal", "izle", "dinle", "degistir", "ayarla", "kapat", "goster", "oku", "ekle", "cikar", "tasi", "kaydet", "begen", "cevir", "hesapla",
-    )
-    fun any(t: List<String>) = t.any { QUESTION.matches(it) || isDeed(it) || tr.yasliasistan.core.clarify.CommandWords.isVerbOf(it, "ac", "soyle", "anlat", "yap", "git", "gec") }
-}
 
 /**
  * Connects the [DecisionEngine] to the dialog machine (PLAN G-10).
@@ -58,18 +42,9 @@ class DecisionCoordinator(
     private val apps: AppPolicy = AppPolicy(),
     /** Puts a misheard command word right when no rule understood the sentence; null = off. */
     private val repair: tr.yasliasistan.core.clarify.CommandRepair? = null,
-    /** The cloud, for an answer nobody understood and for a job the phone's own way could not do; null = off. */
-    private val cloud: Interpreter? = null,
 ) {
     /** Sentences in a row that led to nothing: the third one ends the listening, so a television cannot keep it up. */
     private var lost = 0
-
-    /** The user's own words behind the last decision (memory only). */
-    @Volatile
-    private var lastSaid = ""
-
-    /** What to write down once the job this phrase led to is really started. */
-    private var toLearn: Pair<Command, Meaning>? = null
 
     @Volatile
     private var pendingChoice: List<Action>? = null
@@ -143,9 +118,6 @@ class DecisionCoordinator(
     private fun decideOne(requestId: Int, transcript: String, partialOnly: Boolean, alternatives: List<String>): Traced {
         val command = Command(transcript)
         val others = alternatives.filter { it.isNotBlank() && it != transcript }.map(::Command)
-        toLearn = null
-        lastSaid = transcript
-        context?.talk?.said(transcript)
         if (FollowUpCommands.isWrong(command.tokens)) return misunderstood(requestId)
         // G-39: "neden?" explains the last answer; an open question stays open for its answer.
         context?.explanation(command)?.let { text ->
@@ -173,14 +145,13 @@ class DecisionCoordinator(
                 ChoiceResolver.Result.NotAnAnswer -> newCommand() // A new command instead.
             }
         }
-        val decision = bankGuarded(counted(command, settled(command, sourced.decision))).let {
+        val decision = bankGuarded(counted(command, sourced.decision)).let {
             // While a song plays, words nobody understands are most likely the song's.
-            if (it == Decision.CannotDo && context?.playing() == true) Decision.Means(null, Meant.NOT_FOR_ME, learnable = false) else it
+            if (it == Decision.CannotDo && context?.playing() == true) Decision.NotForMe else it
         }
         lost = if (decision == Decision.CannotDo) lost + 1 else 0
         questions = if (decision is Decision.Ask) questions + 1 else 0
         context?.record(decision, reason)
-        context?.talk?.reword(decision)
         val unnecessary = (decision is Decision.Ask && decision.candidates == 1) ||
             (decision is Decision.Choose && decision.options.size < 2)
         return Traced(toEvent(requestId, decision, partialOnly), sourced.source, unnecessary, (decision as? Decision.Act)
@@ -190,8 +161,7 @@ class DecisionCoordinator(
 
     /**
      * The words said to an open yes/no question that are neither yes nor no. First the phone's own rules: a whole
-     * new command replaces the question. Then the cloud, which knows the question; its "yes" counts for harmless
-     * jobs only, anything that reaches another person is asked once more.
+     * new command replaces the question.
      */
     @Synchronized
     fun decideAnswer(requestId: Int, transcript: String, question: String, alternatives: List<String> = emptyList()): Traced {
@@ -202,78 +172,19 @@ class DecisionCoordinator(
         }
         val instead = ConfirmationParser.insteadOf(transcript)?.let(::Command)
         understood(instead ?: command, others)?.takeIf { isSure(it) || it.first.decision is Decision.Ask }?.let { (sourced, reason) ->
-            context?.talk?.said(transcript)
             val decision = bankGuarded(sourced.decision)
             context?.record(decision, reason)
             return Traced(toEvent(requestId, decision, partialOnly = false), sourced.source)
         }
         if (instead != null || ConfirmationParser.parse(transcript, question) == ConfirmationParser.Answer.NO) return Traced(DialogEvent.AnswerRead(requestId, false), DecisionSource.RULE)
-        val harmless = decidedAction?.let { risk.assess(it) == Risk.LOW } == true
-        // An odd answer understood before needs no internet the second time.
-        context?.answerMeant(command)?.let { yes ->
-            SafeLog.event(TAG, "learned answer")
-            return Traced(DialogEvent.AnswerRead(requestId, if (yes && !harmless) null else yes), DecisionSource.RULE)
-        }
-        val read = cloud?.answer(command, question)
-        if (read is Decision.Means && read.learnable && (read.meant == Meant.YES || read.meant == Meant.NO)) context?.learnAnswer(command, read.meant == Meant.YES)
-        return when (val d = read) {
-            is Decision.Means -> when {
-                d.meant == Meant.NO -> Traced(DialogEvent.AnswerRead(requestId, false), DecisionSource.LLM)
-                d.meant == Meant.YES -> Traced(DialogEvent.AnswerRead(requestId, if (harmless) true else null), DecisionSource.LLM)
-                d.command != null -> byRules(Command(d.command))?.let { (sourced, reason) ->
-                    val decision = bankGuarded(sourced.decision)
-                    context?.record(decision, reason)
-                    Traced(toEvent(requestId, decision, partialOnly = false), DecisionSource.LLM)
-                }
-                else -> null
-            }
-            else -> null
-        } ?: Traced(DialogEvent.AnswerRead(requestId, null), DecisionSource.NONE)
+        return Traced(DialogEvent.AnswerRead(requestId, null), DecisionSource.NONE)
     }
 
-    /** "Yanlış anladın": the phrase learned last is forgotten and the user is asked. */
+    /** "Yanlış anladın": the user is asked. */
     private fun misunderstood(requestId: Int): Traced {
-        context?.forgetLearned()
         pendingChoice = null
         pendingQuestion = PendingQuestion { null } // whatever comes now is a new command
         return Traced(DialogEvent.Replied(requestId, WRONG, expectsAnswer = true), DecisionSource.RULE)
-    }
-
-    /** Turns "it means ..." into what the phone does; a job the phone does not know after all gets steps from the cloud. */
-    private fun settled(command: Command, decision: Decision): Decision {
-        if (decision !is Decision.Means) return decision
-        if (decision.meant == Meant.NOT_FOR_ME) {
-            // With nothing playing, a question or an order was said to us: it is never passed over in silence.
-            return if (context?.playing() != true && AddressedWords.any(command.tokens)) Decision.CannotDo else decision
-        }
-        decision.meant?.relation?.let { r ->
-            val act = context?.related(r)
-            if (act != null) {
-                if (decision.learnable) toLearn = command to Meaning.Related(r)
-                return act
-            }
-        }
-        // A line of the song that is playing must not start another one.
-        if (context?.playing() == true && decision.command != null && command.tokens.none(ReachWords::asksToPlay)) {
-            val a = (byRules(Command(decision.command))?.first?.decision as? Decision.Act)?.action
-            if (a is DailyAction.Play || a is DailyAction.Search || a is Action.OpenApp) return Decision.Means(null, Meant.NOT_FOR_ME, learnable = false)
-        }
-        val known = decision.command?.let { text -> byRules(Command(text))?.first?.decision?.let { text to it } }
-        if (known != null && known.second !is Decision.CannotDo && !losesThePage(command, known.second)) {
-            val act = known.second as? Decision.Act
-            if (decision.learnable && act != null && act.certain && risk.assess(act.action) == Risk.LOW) toLearn = command to Meaning.Same(known.first)
-            return known.second
-        }
-        val steps = decision.otherwise ?: cloud?.plan(command)
-        return if (steps == null || steps is Decision.Means) Decision.CannotDo else steps
-    }
-
-    /** "Klavye ayarlarının olduğu sayfayı aç" is not "ayarları aç": the front page of the settings is never what was asked for. */
-    private fun losesThePage(command: Command, known: Decision): Boolean {
-        val app = ((known as? Decision.Act)?.action as? Action.OpenApp)?.app ?: return false
-        if (!tr.yasliasistan.core.llm.PlanNotes.opensOnly(command.raw, app.label)) return false
-        // "Subway Surf indir" is not "Play Store'u aç" either; only "hesap makinesi lazım" is the app itself.
-        return app.packageName == SETTINGS_APP || command.tokens.any(AddressedWords::isDeed)
     }
 
     /** "İptal et", "kapat" right after an alarm, a song or a switch: it belongs to that job, not to the assistant. */
@@ -284,24 +195,6 @@ class DecisionCoordinator(
 
     /** "Bir tık daha", "şunu da yaz": goes on with the job done last (or still running), so that one is finished first. */
     fun goesOn(text: String): Boolean = context?.goesOn(Command(text)) == true
-
-    /** The sentence said at the end of a job, for understanding the next one. */
-    fun finished(text: String?) {
-        if (text != null) context?.talk?.done(text)
-    }
-
-    /**
-     * The phone's own way of [action] failed: the cloud may know another one. Only for jobs on this phone that
-     * reach nobody; every step is still rated and asked about like any other. Blocking.
-     */
-    fun rescue(action: Action, said: String = lastSaid): Action.RunPlan? {
-        if (action is Action.RunPlan || action is Action.CallContact || action is Action.MessageContact || action is Action.SendPhoto || action is DailyAction.CallNumber ||
-            action is DailyAction.Teach || action == DailyAction.Emergency || risk.assess(action) != Risk.LOW
-        ) return null
-        // A button of the page in front is nowhere else: no other app is opened to look for it.
-        val stays = (action is DailyAction.Press && action.deed.ofThePage) || action is DailyAction.OpenNth || action is DailyAction.SetPlayer
-        return ((cloud?.plan(Command(said)) as? Decision.Act)?.action as? Action.RunPlan)?.takeIf { it.plan.confident && !(stays && it.plan.leaves()) }?.copy(stays = stays)?.also { SafeLog.event(TAG, "own way failed, the cloud's way is tried") }
-    }
 
     /**
      * B4: [text] heard while a job runs is a command the device rules know for certain (then the old
@@ -314,27 +207,6 @@ class DecisionCoordinator(
         if (thinking && decision is Decision.Ask) return true
         val act = decision as? Decision.Act ?: return false
         return act.certain && (act.action as? DailyAction.Teach)?.goal == null
-    }
-
-    /** What becomes of words said while steps are being done on the screen. */
-    enum class Meanwhile {
-        /** A new command: the running job gives way. */
-        INSTEAD,
-
-        /** A question the phone answers itself: right after the job. */
-        AFTERWARDS,
-
-        /** A hint for the running job ("öteki", "biraz aşağıda", "geri dön"). */
-        FOR_THE_JOB,
-    }
-
-    fun meanwhile(text: String): Meanwhile {
-        val decision = byRules(Command(text))?.first?.decision
-        if (decision is Decision.Say) return Meanwhile.AFTERWARDS
-        val act = (decision as? Decision.Act)?.takeIf { it.certain } ?: return Meanwhile.FOR_THE_JOB
-        val a = act.action
-        val onThisPage = a is DailyAction.ScrollPage || a is DailyAction.Press || a is DailyAction.OpenNth || (a as? DailyAction.Move)?.move == PhoneMove.BACK || a is DailyAction.Teach
-        return if (onThisPage) Meanwhile.FOR_THE_JOB else Meanwhile.INSTEAD
     }
 
     /** [text] is a whole command that does no harm (or a question the phone answers itself): no more words need be waited for. */
@@ -352,14 +224,9 @@ class DecisionCoordinator(
      * references is tried on the rules only, otherwise the user's own words go through all layers.
      */
     private fun decideNew(command: Command, others: List<Command>): Pair<SourcedDecision, Reason> {
-        if (tr.yasliasistan.core.context.ContextWords.isTryAgain(command.tokens)) cloud?.unanswered()?.let {
-            SafeLog.event(TAG, "the unanswered command is asked again")
-            return engine.resolve(it) to Reason.Direct
-        }
         context?.corrected(command.raw)?.let { text ->
             SafeLog.event(TAG, "put right by the user")
             val wanted = Command(text)
-            context.forgetLearned()
             return understood(wanted, emptyList()) ?: (engine.resolve(wanted) to Reason.Direct)
         }
         understood(command, others)?.let { return it }
@@ -368,7 +235,7 @@ class DecisionCoordinator(
             is ConversationContext.Prepared.Ready -> SourcedDecision(prepared.decision, DecisionSource.RULE) to prepared.reason
             is ConversationContext.Prepared.Decide ->
                 if (prepared.rewritten) {
-                    byOwnWords(command, prepared)?.let { it to prepared.reason } ?: engine.resolveByRules(prepared.command)?.let { it to prepared.reason }
+                    engine.resolveByRules(prepared.command)?.let { it to prepared.reason }
                         ?: (engine.resolve(command) to Reason.Direct)
                 } else {
                     engine.resolve(prepared.command) to prepared.reason
@@ -379,7 +246,7 @@ class DecisionCoordinator(
     /**
      * The recognizer's first guess is not always the right one ("akşam 800'e kurduğun alarmı kapat", then
      * "akşam 8'e ..."). When the rules are not sure of it, the other guesses are tried, and last the sentence
-     * with a misheard word put right. Only the phone's own rules read them; the cloud never does.
+     * with a misheard word put right.
      */
     private fun understood(command: Command, others: List<Command>): Pair<SourcedDecision, Reason>? {
         val first = byRules(command)
@@ -422,13 +289,9 @@ class DecisionCoordinator(
         val ctx = context ?: return engine.resolveByRules(command)?.let { it to Reason.Direct }
         return when (val prepared = ctx.prepare(command)) {
             is ConversationContext.Prepared.Ready -> SourcedDecision(prepared.decision, DecisionSource.RULE) to prepared.reason
-            is ConversationContext.Prepared.Decide -> (byOwnWords(command, prepared) ?: engine.resolveByRules(prepared.command))?.let { it to prepared.reason }
+            is ConversationContext.Prepared.Decide -> engine.resolveByRules(prepared.command)?.let { it to prepared.reason }
         }
     }
-
-    /** A phrase is learned because no rule knew it; a rule that came with a later version of the app knows better. */
-    private fun byOwnWords(command: Command, prepared: ConversationContext.Prepared.Decide): SourcedDecision? =
-        if (!prepared.learned) null else engine.resolveByRules(command)?.takeIf { (it.decision as? Decision.Act)?.certain == true }
 
     /**
      * G-24: no action in a bank / payment app. An action on one becomes the spoken refusal; bank apps
@@ -474,18 +337,9 @@ class DecisionCoordinator(
             decidedAction = null
             if (it != null) {
                 context?.executed(it)
-                toLearn?.let { (said, meaning) -> context?.learn(said, meaning) }
-                toLearn = null
             }
         }
     }
-
-    /**
-     * "Neden?" from outside a decision (G-17 fixed command): layered explanation of the last answer;
-     * null when the G-39 context is off.
-     */
-    @Synchronized
-    fun explainLast(detail: Boolean = false): String? = context?.explain(detail)
 
     /**
      * Forget the open question and pending action; call when a new session starts. The short-term
@@ -500,7 +354,6 @@ class DecisionCoordinator(
     }
 
     private companion object {
-        const val SETTINGS_APP = "com.android.settings"
         const val TAG = "Coordinator"
         const val MAX_QUESTIONS = 5
 
@@ -534,8 +387,8 @@ class DecisionCoordinator(
             pendingQuestion = decision.pending
             DialogEvent.Replied(requestId, decision.text, expectsAnswer = true)
         }
-        is Decision.Say -> DialogEvent.Replied(requestId, decision.text, expectsAnswer = false).also { context?.talk?.done(decision.text) }
-        is Decision.Means -> if (decision.meant == Meant.NOT_FOR_ME) DialogEvent.NotForMe(requestId, phrases.cannotDoYet()) else notUnderstood(requestId)
+        is Decision.Say -> DialogEvent.Replied(requestId, decision.text, expectsAnswer = false)
+        Decision.NotForMe -> DialogEvent.NotForMe(requestId, phrases.cannotDoYet())
         Decision.CannotDo -> notUnderstood(requestId)
     }
 

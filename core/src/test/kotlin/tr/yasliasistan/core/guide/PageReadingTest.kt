@@ -13,16 +13,6 @@ class PageReadingTest {
         assertNull(PageReading.aloud(listOf("", "12", "|")))
     }
 
-    @Test
-    fun theUsersAccountIsNoPartOfAQuestion() {
-        val sent = PageReading.toAsk(listOf("Google Hesabı: Ayşe Yılmaz (ayse@ornek.com)", "ayse@ornek.com", "Oturum açıldı", "Tümü", "Görseller", "1 ABD doları", "51,65 Türk lirası", "Ev adresiniz: Çiçek Sokak 5", "51,65 Türk lirası"))
-        assertEquals(listOf("1 ABD doları", "51,65 Türk lirası"), sent)
-        assertFalse(sent.any { "Ayşe" in it })
-    }
-
-    @Test
-    fun aLongPageIsCut() = assertTrue(PageReading.toAsk(List(500) { "satır numarası $it burada" }).sumOf { it.length } <= 4_500)
-
     private fun p(text: String, parent: Int, top: Int, bottom: Int = top + 50, heading: Boolean = false) = PageReading.Piece(text, parent, top, bottom, heading)
 
     @Test

@@ -12,7 +12,6 @@ enum class Phase { IDLE, LISTENING, THINKING, WORKING, ASKING, ANSWERING }
  * @property typeVisible the "Yazarak söyle" button is offered (FG-04; with "Yazı desteği", while input is expected).
  * @property confirmVisible the large "Evet" / "Hayır" buttons are offered (FG-07; with "Yazı desteği", while a
  *   yes/no question is asked; UD-1 Ö-3).
- * @property cloudBusy a request to the cloud proxy is on its way (G-34, NFG-58: visible indicator).
  * @property heard the user's own words of this turn, [said] the assistant's last sentence (memory only).
  */
 data class OverlayState(
@@ -20,7 +19,6 @@ data class OverlayState(
     val listening: Boolean = false,
     val typeVisible: Boolean = false,
     val confirmVisible: Boolean = false,
-    val cloudBusy: Boolean = false,
     val phase: Phase = Phase.IDLE,
     val heard: String? = null,
     val said: String? = null,
@@ -29,19 +27,18 @@ data class OverlayState(
     val stopVisible: Boolean get() = sessionActive || listening
 
     /** Nothing is open or running: the bubble may leave our own pages and "Liva" may listen. */
-    val idle: Boolean get() = !stopVisible && !cloudBusy && phase == Phase.IDLE
+    val idle: Boolean get() = !stopVisible && phase == Phase.IDLE
 
-    /** The open microphone wins; otherwise a cloud request shows the "İnternet" look (G-34). */
+    /** The open microphone wins. */
     val bubbleLook: BubbleLook get() = when {
         listening -> BubbleLook.LISTENING
-        cloudBusy -> BubbleLook.CLOUD
         phase == Phase.THINKING -> BubbleLook.THINKING
         phase == Phase.WORKING -> BubbleLook.WORKING
         phase == Phase.ASKING -> BubbleLook.ASKING
         else -> BubbleLook.IDLE
     }
 
-    /** The small label at the top is on the screen: a session, a cloud request, or the last answer being said. */
+    /** The small label at the top is on the screen: a session, or the last answer being said. */
     val pillVisible: Boolean get() = !idle
 
     /** Transcripts are never printed. */
@@ -52,7 +49,7 @@ data class OverlayState(
     }
 }
 
-enum class BubbleLook { IDLE, LISTENING, CLOUD, THINKING, WORKING, ASKING }
+enum class BubbleLook { IDLE, LISTENING, THINKING, WORKING, ASKING }
 
 /** Single entry point G-11 wires to `DialogSession` (BubbleTapped / StopPressed). */
 interface OverlayCallbacks {

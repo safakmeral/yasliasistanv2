@@ -7,7 +7,7 @@ import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.StepPlanner
 import tr.yasliasistan.core.action.TaskStep
 import tr.yasliasistan.core.action.frontPackage
-import tr.yasliasistan.core.masking.PersonalApps
+import tr.yasliasistan.core.risk.PersonalApps
 import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot

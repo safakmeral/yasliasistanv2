@@ -6,7 +6,7 @@ import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.MediaKey
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /** Why the assistant understood a command the way it did (layer 1 of "neden?", FG-15). */
 internal sealed interface Reason {
@@ -75,18 +75,11 @@ internal class ConversationMemory(private val clock: () -> Long, private val ttl
         touchedAt = clock()
     }
 
-    fun planExecuted() {
-        plan = true
-        touchedAt = clock()
-    }
-
     /** The last job, when the phone itself knows it well enough to repeat or reverse it. */
     fun lastJob(): Action? = fresh { lastExecuted?.action?.takeUnless { plan } }
 
     /** What was started and not stopped since: other jobs may have come after it ("sesi kıs", then "durdur"). */
     fun player(): Action? = fresh { player }
-
-    val planWasLast: Boolean get() = fresh { plan } == true
 
     fun turn(): Turn? = fresh { turn }
 

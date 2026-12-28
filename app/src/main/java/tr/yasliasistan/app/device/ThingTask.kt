@@ -12,7 +12,6 @@ import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Telephony
 import tr.yasliasistan.app.accessibility.ScreenActions
-import tr.yasliasistan.app.cloud.AppCloud
 import tr.yasliasistan.app.session.DeviceResult
 import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.ScrollLength
@@ -30,9 +29,7 @@ import tr.yasliasistan.core.guide.HelperApp
 import tr.yasliasistan.core.guide.LabelTap
 import tr.yasliasistan.core.guide.NewestPhoto
 import tr.yasliasistan.core.guide.PageReading
-import tr.yasliasistan.core.llm.PageAnswerAsker
 import tr.yasliasistan.core.log.SafeLog
-import tr.yasliasistan.core.masking.MaskingSession
 import tr.yasliasistan.core.text.TurkishText
 import java.time.LocalDateTime
 import kotlin.concurrent.thread
@@ -258,47 +255,7 @@ internal object Reading {
     private const val ARRIVES_MS = 2_500L
 }
 
-/** "Dolar kaç lira": the browser shows the search, the answer is read from the page and said ([PageAnswerAsker]). */
-internal class LookUpTask(private val context: Context, private val masking: () -> MaskingSession, private val search: (DailyAction.Search) -> DeviceResult) {
-    private val main = Handler(Looper.getMainLooper())
-
-    fun run(a: DailyAction.LookUp, done: (DeviceResult) -> Unit) {
-        val opened = search(DailyAction.Search(SearchPlace.WEB, a.question))
-        if (opened !is DeviceResult.Done || ScreenActions.pageTexts == null) return done(opened)
-        main.postDelayed({ watch(a, SystemClock.elapsedRealtime() + READ_MS, 0, done) }, POLL_MS)
-    }
-
-    /** The page is read once it stands still: what is there grows while it loads. */
-    private fun watch(a: DailyAction.LookUp, until: Long, before: Int, done: (DeviceResult) -> Unit) {
-        val onResults = ScreenActions.pageHost?.invoke()?.let(DutyPharmacies::isSearchPage) == true
-        val texts = if (onResults) ScreenActions.pageTexts?.invoke().orEmpty() else emptyList()
-        val size = texts.sumOf { it.length }
-        when {
-            size > ENOUGH && size == before -> ask(a, texts, done)
-            SystemClock.elapsedRealtime() > until -> if (size > ENOUGH) ask(a, texts, done) else done(DeviceResult.Done(ON_SCREEN))
-            else -> main.postDelayed({ watch(a, until, size, done) }, POLL_MS)
-        }
-    }
-
-    private fun ask(a: DailyAction.LookUp, texts: List<String>, done: (DeviceResult) -> Unit) {
-        val began = SystemClock.elapsedRealtime()
-        thread(name = "lookup") {
-            val said = try {
-                PageAnswerAsker(AppCloud.client, masking).answer(a.question, texts, LocalDateTime.now())
-            } catch (e: RuntimeException) {
-                SafeLog.event(TAG, "failed ${e.javaClass.simpleName}", SafeLog.Level.WARN)
-                null
-            }
-            SafeLog.event(TAG, "answered=${said != null} in ${SystemClock.elapsedRealtime() - began} ms")
-            main.post { done(DeviceResult.Done(said ?: ON_SCREEN)) }
-        }
-    }
-
-    private companion object {
-        const val TAG = "LookUp"
-        const val POLL_MS = 450L
-        const val READ_MS = 8_000L
-        const val ENOUGH = 250
-        const val ON_SCREEN = "Sonuçlar ekranda."
-    }
+/** "Dolar kaç lira" without the live talk: the browser shows the search, the user reads. */
+internal class LookUpTask(private val search: (DailyAction.Search) -> DeviceResult) {
+    fun run(a: DailyAction.LookUp, done: (DeviceResult) -> Unit) = done(search(DailyAction.Search(SearchPlace.WEB, a.question)))
 }

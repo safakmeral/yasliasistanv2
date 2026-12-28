@@ -40,8 +40,6 @@ class BubbleView(
             BubbleLook.IDLE -> Triple(R.color.overlay_accent, R.color.overlay_paper, R.color.overlay_highlight)
             // Privacy: an unmistakable yellow bubble while the microphone is open.
             BubbleLook.LISTENING -> Triple(R.color.overlay_highlight, R.color.overlay_ink, R.color.overlay_ink)
-            // G-34 (NFG-58): light bubble with "İnternet" while data goes to the cloud.
-            BubbleLook.CLOUD -> Triple(R.color.overlay_paper, R.color.overlay_ink, R.color.overlay_accent)
             // B6: thinking and working are dark with a turning yellow arc; a question is light.
             BubbleLook.THINKING, BubbleLook.WORKING -> Triple(R.color.overlay_accent, R.color.overlay_paper, R.color.overlay_accent)
             BubbleLook.ASKING -> Triple(R.color.overlay_paper, R.color.overlay_ink, R.color.overlay_highlight)
@@ -53,7 +51,6 @@ class BubbleView(
             when (look) {
                 BubbleLook.IDLE -> R.string.bubble_label_idle
                 BubbleLook.LISTENING -> R.string.bubble_label_listening
-                BubbleLook.CLOUD -> R.string.bubble_label_cloud
                 BubbleLook.THINKING -> R.string.bubble_label_thinking
                 BubbleLook.WORKING -> R.string.bubble_label_working
                 BubbleLook.ASKING -> R.string.bubble_label_asking
@@ -63,7 +60,6 @@ class BubbleView(
             when (look) {
                 BubbleLook.IDLE -> R.string.bubble_description_idle
                 BubbleLook.LISTENING -> R.string.bubble_description_listening
-                BubbleLook.CLOUD -> R.string.bubble_description_cloud
                 BubbleLook.THINKING -> R.string.bubble_description_thinking
                 BubbleLook.WORKING -> R.string.bubble_description_working
                 BubbleLook.ASKING -> R.string.bubble_description_asking
@@ -88,7 +84,7 @@ class BubbleView(
         progress = 0f
         val period = when (look) {
             BubbleLook.LISTENING -> 1_400L
-            BubbleLook.THINKING, BubbleLook.CLOUD -> 1_100L
+            BubbleLook.THINKING -> 1_100L
             BubbleLook.WORKING -> 1_800L
             BubbleLook.IDLE, BubbleLook.ASKING -> 0L
         }
@@ -141,7 +137,7 @@ class BubbleView(
                 val r = width / 2f - inset - wave * inset
                 canvas.drawCircle(width / 2f, height / 2f, r, arcPaint)
             }
-            BubbleLook.THINKING, BubbleLook.WORKING, BubbleLook.CLOUD -> {
+            BubbleLook.THINKING, BubbleLook.WORKING -> {
                 arcPaint.alpha = 255
                 canvas.drawArc(inset, inset, width - inset, height - inset, progress * 360f - 90f, 100f, false, arcPaint)
             }

@@ -15,7 +15,7 @@ import tr.yasliasistan.core.decision.RuleLayer
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.core.decision.VolumeChange
 import tr.yasliasistan.core.dialog.DialogEvent
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /** G-37: call / message / settings commands decided end to end by rules (made-up names only). */
 class ClarificationTest {

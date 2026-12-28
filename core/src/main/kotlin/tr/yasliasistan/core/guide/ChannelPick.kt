@@ -3,7 +3,6 @@ package tr.yasliasistan.core.guide
 import tr.yasliasistan.core.action.ElementRef
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.action.StepPlanner
-import tr.yasliasistan.core.llm.NoteTarget
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.text.TurkishText
@@ -18,7 +17,7 @@ class ChannelPick(name: String) : StepPlanner {
     override fun plan(screen: ScreenSnapshot): ScreenAction? = pick(screen)?.let { ScreenAction.Tap(ElementRef.of(it)) }
 
     fun pick(screen: ScreenSnapshot): ScreenElement? {
-        val all = screen.elements.filter { it.clickable && !it.editable && HANDLE.containsMatchIn(it.label.orEmpty()) && !NoteTarget.isAdvert(it.label.orEmpty()) }
+        val all = screen.elements.filter { it.clickable && !it.editable && HANDLE.containsMatchIn(it.label.orEmpty()) && !Adverts.isOne(it.label.orEmpty()) }
         fun best(fits: (String) -> Boolean) = all.filter { fits(TurkishText.tokens(it.label!!.substringBefore('@')).joinToString("")) }.maxByOrNull { followers(it.label!!) }
         return best { it == wanted } ?: best { it.startsWith(wanted) || (it.length > 3 && wanted.startsWith(it)) } ?: best { wanted in it }
     }

@@ -1,6 +1,6 @@
 package tr.yasliasistan.core.screen
 
-import tr.yasliasistan.core.masking.PersonalApps
+import tr.yasliasistan.core.risk.PersonalApps
 import tr.yasliasistan.core.text.TurkishText
 
 /**

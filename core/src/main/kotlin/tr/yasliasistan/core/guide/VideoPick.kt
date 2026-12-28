@@ -3,7 +3,6 @@ package tr.yasliasistan.core.guide
 import tr.yasliasistan.core.action.ElementRef
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.action.StepPlanner
-import tr.yasliasistan.core.llm.NoteTarget
 import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
@@ -43,14 +42,14 @@ class VideoPick(query: String) : StepPlanner {
 
     private fun videos(screen: ScreenSnapshot): List<ScreenElement> {
         val width = screen.elements.maxOfOrNull { it.bounds.right } ?: return emptyList()
-        return screen.elements.filter { it.clickable && !it.editable && it.role != ElementRole.SLIDER && it.bounds.height >= width / 8 && !NoteTarget.isAdvert(it.label.orEmpty()) && PlayBar.read(it.label) == null && (isTimed(it) && isCard(it, width) || PLAYS.containsMatchIn(TurkishText.normalize(it.label.orEmpty()))) }.sortedWith(compareBy({ it.bounds.top }, { it.bounds.left })).distinctBy { it.label }
+        return screen.elements.filter { it.clickable && !it.editable && it.role != ElementRole.SLIDER && it.bounds.height >= width / 8 && !Adverts.isOne(it.label.orEmpty()) && PlayBar.read(it.label) == null && (isTimed(it) && isCard(it, width) || PLAYS.containsMatchIn(TurkishText.normalize(it.label.orEmpty()))) }.sortedWith(compareBy({ it.bounds.top }, { it.bounds.left })).distinctBy { it.label }
     }
 
     private fun isCard(e: ScreenElement, width: Int): Boolean {
         val label = e.label ?: return false
         if (!e.clickable || e.editable || e.secret || e.role == ElementRole.SLIDER || e.bounds.height < width / 8) return false
         val t = TurkishText.tokens(label)
-        return TurkishText.normalize(label).trim() != query && !NoteTarget.isAdvert(label) && t.none { it in NOT_A_VIDEO || it.startsWith("kanal") && !isTimed(e) }
+        return TurkishText.normalize(label).trim() != query && !Adverts.isOne(label) && t.none { it in NOT_A_VIDEO || it.startsWith("kanal") && !isTimed(e) }
     }
 
     private fun isTimed(e: ScreenElement) = LENGTH.containsMatchIn(TurkishText.normalize(e.label.orEmpty()))
@@ -62,8 +61,6 @@ class VideoPick(query: String) : StepPlanner {
     }
 
     companion object {
-        /** A video's name as a list shows it, with its length. */
-        fun isVideoName(label: String) = LENGTH.containsMatchIn(TurkishText.normalize(label)) && PlayBar.read(label) == null
 
         private const val STEM = 6
         private val LENGTH = Regex("\\b\\d+ (saat|dakika|saniye|hours?|minutes?|seconds?)\\b")

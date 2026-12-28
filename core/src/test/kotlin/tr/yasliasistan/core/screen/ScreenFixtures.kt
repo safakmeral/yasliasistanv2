@@ -1,7 +1,5 @@
 package tr.yasliasistan.core.screen
 
-import tr.yasliasistan.core.masking.MiniJson
-
 /** Loads JSON tree fixtures from src/test/resources/screen into [RawWindow]s. */
 internal object ScreenFixtures {
 

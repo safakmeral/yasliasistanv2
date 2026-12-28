@@ -12,11 +12,10 @@ import tr.yasliasistan.core.action.TaskStep
 import tr.yasliasistan.core.action.frontPackage
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.log.SafeLog
-import tr.yasliasistan.core.masking.MaskingSession
-import tr.yasliasistan.core.masking.ScreenMaskResult
-import tr.yasliasistan.core.masking.ScreenScope
 import tr.yasliasistan.core.risk.AppPolicy
 import tr.yasliasistan.core.risk.StepConfirmer
+import tr.yasliasistan.core.brain.PrivateNumbers
+import tr.yasliasistan.core.brain.ScreenText
 import tr.yasliasistan.core.screen.ElementLocator
 import tr.yasliasistan.core.screen.LookupResult
 import tr.yasliasistan.core.screen.ScreenSnapshot
@@ -84,11 +83,8 @@ class SecurityProbeActivity : Activity() {
     private fun leakCodes(snapshot: ScreenSnapshot): String {
         val read = snapshot.toString()
         val raw = FAKE_SECRETS.count { it in read }
-        val front = snapshot.frontPackage()
-        val masked = when (val r = MaskingSession().maskScreen(snapshot, ScreenScope(setOfNotNull(front)))) {
-            is ScreenMaskResult.Blocked -> "blok"
-            is ScreenMaskResult.Masked -> FAKE_SECRETS.count { s -> r.screen.elements.any { s in it.label } }.toString()
-        }
+        val sent = ScreenText.of(snapshot, PrivateNumbers())
+        val masked = FAKE_SECRETS.count { it in sent }
         return "sizinti_ham=$raw sizinti_maske=$masked"
     }
 

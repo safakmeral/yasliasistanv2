@@ -41,7 +41,6 @@
     <string name="bubble_description_working">İsteğinizi yapıyorum.</string>
     <string name="bubble_description_asking">Size bir soru sordum. Evet ya da hayır deyin.</string>
     <string name="stop_label">Dur</string>
-    <string name="stop_description">Dur. Asistanı hemen durdurur.</string>
 
     <!-- Voice input (G-07): notices after a bubble tap -->
     <string name="voice_notice_needs_mic">Sizi duyabilmem için mikrofon izni gerekiyor.</string>
@@ -288,36 +287,8 @@
     <string name="device_no_number">Bu kişinin rehberde telefon numarası yok.</string>
 
     <!-- G-34/G-35: cloud (language model through the proxy). Short, honest, no technical terms. -->
-    <string name="cloud_no_consent">Bunun için internetten yardım almam gerekiyor ama izniniz kapalı. Ayarlar sayfamda Gizlilik ve izinler bölümünden açabilirsiniz.</string>
-    <string name="cloud_not_configured">Bu iş için internet yardımı gerekiyor ama bu telefonda henüz kurulmadı. Bildiğim işlerle devam edebilirim.</string>
-    <string name="cloud_quota_exhausted">İnternet yardımı şu an dolu. Birkaç dakika sonra \"tekrar dene\" derseniz yeniden sorarım. Telefonun kendi işlerini şimdi de yaparım.</string>
-    <string name="cloud_unavailable">İnternetteki yardımcıdan cevap alamadım, hiçbir şey yapmadım. Biraz sonra \"tekrar dene\" derseniz yeniden sorarım.</string>
-    <string name="cloud_unauthorized">İnternet yardımının erişim kodu kabul edilmedi. Hiçbir şey yapmadım.</string>
-    <string name="cloud_private_data">Ekranda ya da sözünüzde gizli bilgi var, bunu internete soramam.</string>
-    <string name="cloud_not_understood">Bunu tam anlayamadım. Başka türlü söyler misiniz?</string>
-    <string name="cloud_plan_not_runnable">Bu işi henüz kendim yapamıyorum.</string>
-    <string name="cloud_unsure_plan">Tam emin olamadım. %1$s Evet derseniz yaparım.</string>
-    <string name="cloud_plan_declined">Peki, hiçbir şey yapmadım.</string>
-    <string name="cloud_confirm_plan">%1$s Evet derseniz başlarım.</string>
-    <string name="cloud_plan_done">Tamamdır, istediğiniz oldu.</string>
     <string name="phone_locked">Telefonunuz kilitli. Önce kilidi açın, sonra bana yeniden seslenin.</string>
-    <string name="cloud_known_job">Tamam, hemen yapıyorum.</string>
-    <string name="cloud_plan_stopped">Durdum.</string>
-    <string name="cloud_plan_budget">Bu iş beklediğimden uzun sürdü. Buradan sonrasını siz yapabilirsiniz.</string>
-    <string name="cloud_plan_only_opened">Uygulamayı açtım ama istediğinizin tamamını yapamadım. Bir daha söyler misiniz?</string>
-    <string name="cloud_plan_stuck">Bu işin yolunu bulamadım.</string>
-    <string name="cloud_page_handed_over">Sayfayı açtım. Burada ben dokunamıyorum, buradan sonrasını siz yapabilirsiniz.</string>
-    <string name="cloud_plan_stuck_after">“%1$s” sayfasına kadar geldim, sonrasını bulamadım.</string>
-    <string name="cloud_connection_lost">İnternet kesildi, iş yarım kaldı. Bağlantı gelince yeniden söyleyin.</string>
-    <string name="cloud_offer_internet">İnternete ulaşamadım. İnternet ayarını açayım mı?</string>
-    <string name="cloud_offer_consent">Bunu ancak internetten yardım alarak yapabilirim, bunun için izniniz gerekiyor. İzin sayfasını açayım mı?</string>
-    <string name="cloud_choose_yourself">Sayfayı açtım. Beğendiğinizi siz seçin. Takılırsanız bana seslenin.</string>
-    <string name="cloud_opening_fix">Sayfayı açıyorum.</string>
-    <string name="device_fix_internet">Wi-Fi ya da mobil veriyi buradan açabilirsiniz. Açınca bana \"tekrar dene\" deyin.</string>
-    <string name="device_fix_consent">İzin sayfası açık. Okuyup karar verebilirsiniz.</string>
     <string name="session_crashed">Bir sorun oldu, durdum. Yeniden söyler misiniz?</string>
-    <string name="bubble_label_cloud">İnternet</string>
-    <string name="bubble_description_cloud">İnternet yardımına soruyorum. Yalnız gizlenmiş bilgi gidiyor.</string>
     <string name="cloud_setup_title">İnternet yardımı bağlantısı</string>
     <string name="cloud_setup_body">Bu bölümü kurulumu yapan kişi doldurur. Sunucu adresi ve erişim kodu girilmezse asistan yalnız telefonun içinde çalışır; internete hiçbir şey gitmez.</string>
     <string name="cloud_setup_status_on">Bağlı sunucu: %1$s</string>

@@ -22,7 +22,7 @@ import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.log.SafeLog
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.risk.RiskClassifier
 
 /**
@@ -168,7 +168,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                 val a = d.action
                 val reaches = a is Action.CallContact || a is Action.MessageContact || a is Action.SendPhoto || a is DailyAction.CallNumber || a == DailyAction.Emergency
                 when {
-                    a is Action.RunPlan || a is DailyAction.Teach -> onScreen(sentence, answer)
+                    a is DailyAction.LookUp || a is DailyAction.Teach -> onScreen(sentence, answer)
                     reaches || RiskClassifier.DEFAULT.assess(a).needsConfirmation -> ask(d.readback ?: sentence, answer) { done -> run(a, done) }
                     else -> run(a, answer, orElse = sentence)
                 }
@@ -208,7 +208,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
 
     /** The user sees or hears that it is done; an alarm or a note, or an answer in words, has to be told. */
     private fun shows(a: Action) = when (a) {
-        is Action.AdjustVolume, is Action.OpenSystemScreen, is Action.OpenFix, is DailyAction.Torch, is DailyAction.SetVolumeLevel,
+        is Action.AdjustVolume, is Action.OpenSystemScreen, is DailyAction.Torch, is DailyAction.SetVolumeLevel,
         is DailyAction.ScrollPage, is DailyAction.Play, is DailyAction.PressMedia, is DailyAction.Move, is DailyAction.Press,
         is DailyAction.OpenNth, is DailyAction.OpenSite, is DailyAction.OpenCamera, is DailyAction.OpenThing, is DailyAction.Search,
         is DailyAction.SetPlayer, is DailyAction.ShowPhotos, DailyAction.ShowAlarms, DailyAction.ShowCalls, DailyAction.ShowDownloads -> true

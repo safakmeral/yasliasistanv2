@@ -9,7 +9,7 @@ import tr.yasliasistan.core.action.ExecutionCode
 import tr.yasliasistan.core.action.ExecutionResult
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.decision.InstalledApp
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.screen.*
 
 class BrainTest {

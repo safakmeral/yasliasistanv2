@@ -2,7 +2,6 @@ package tr.yasliasistan.core.contacts
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import tr.yasliasistan.core.masking.ContactName
 
 /** Demo 18.11.2026: softened endings and word order of "fotoğraf gönder" commands (made-up name). */
 class DemoPhotoNamesTest {

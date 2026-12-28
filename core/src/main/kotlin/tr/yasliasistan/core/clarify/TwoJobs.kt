@@ -4,7 +4,6 @@ import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledApp
-import tr.yasliasistan.core.llm.InAppSearch
 import tr.yasliasistan.core.text.TurkishText
 
 /**

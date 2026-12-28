@@ -3,7 +3,7 @@ package tr.yasliasistan.core.clarify
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import tr.yasliasistan.core.decision.Action
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /** Demo 18.11.2026: "fotoğraf gönder" in many word orders and endings decides SendPhoto (made-up name). */
 class DemoPhotoTest {

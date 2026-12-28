@@ -15,7 +15,7 @@ import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.core.decision.VolumeChange
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.risk.Risk.HIGH
 import tr.yasliasistan.core.risk.Risk.LOW
 import tr.yasliasistan.core.risk.Risk.MEDIUM

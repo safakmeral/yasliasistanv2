@@ -5,7 +5,7 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Test
 import tr.yasliasistan.core.contacts.ContactBook
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 class ContactBookCacheTest {
 

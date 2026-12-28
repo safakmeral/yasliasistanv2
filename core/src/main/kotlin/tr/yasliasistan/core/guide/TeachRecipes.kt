@@ -173,7 +173,7 @@ class TeachRecipes(private val apps: HelperApps) {
         )
         is Action.OpenApp -> Lesson.Steps(listOf(opener(a.app), done()), null, already = "${a.app.label} zaten açık.")
         is Action.OpenSystemScreen -> Lesson.Steps(GuideRecipes.settings(a.screen), null)
-        is DailyAction.Teach, is Action.SendPhoto, is Action.RunPlan, is Action.OpenFix, Action.RequestContactsPermission -> Lesson.Unknown
+        is DailyAction.Teach, is Action.SendPhoto, Action.RequestContactsPermission -> Lesson.Unknown
     }
 
     private fun topic(t: TeachTopic): Lesson = when (t) {

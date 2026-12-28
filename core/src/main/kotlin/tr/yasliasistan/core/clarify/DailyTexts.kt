@@ -116,7 +116,6 @@ object DailyTexts {
     }
 
     fun noSuchAlarm(a: DailyAction.CancelAlarm) = "${cap(time(a.hour ?: 0, a.minute))} için kurulu bir alarm bulamadım."
-    fun whichAlarm() = "Alarmlarınız ekranda. Hangi saattekini kapatayım?"
     fun cancelTimer() = "Zamanlayıcıyı kapatıyorum."
     fun confirmCancelTimer() = "Zamanlayıcıyı kapatayım mı?"
     fun moving(m: DailyAction.MoveAlarm) = "Alarmı ${time(m.to.hour, m.to.minute)} için değiştiriyorum."

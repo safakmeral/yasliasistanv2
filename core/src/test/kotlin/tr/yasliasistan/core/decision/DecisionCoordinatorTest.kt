@@ -37,15 +37,6 @@ class DecisionCoordinatorTest {
         assertNull("an action is handed out once", c.takeAction(7))
     }
 
-    /** 28.12.2026: during a cloud job every sentence was taken for a hint, so a new command was lost. */
-    @Test
-    fun aClearCommandReplacesTheRunningJobAndOtherWordsHelpIt() {
-        val c = coordinator()
-        assertEquals(DecisionCoordinator.Meanwhile.INSTEAD, c.meanwhile("ayarları aç"))
-        assertEquals(DecisionCoordinator.Meanwhile.FOR_THE_JOB, c.meanwhile("öteki"))
-        assertEquals(DecisionCoordinator.Meanwhile.FOR_THE_JOB, c.meanwhile("biraz aşağıda"))
-    }
-
     @Test
     fun anUncertainButHarmlessMatchIsOpenedAtOnce() {
         val c = coordinator()

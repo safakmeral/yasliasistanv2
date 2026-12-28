@@ -22,7 +22,7 @@ import tr.yasliasistan.core.decision.VolumeChange
 import tr.yasliasistan.core.decision.rules.OpenAppRule
 import tr.yasliasistan.core.dialog.Phrase
 import tr.yasliasistan.core.dialog.Scheduler
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.metrics.ErrorCode
 import tr.yasliasistan.core.metrics.MetricKind
 import tr.yasliasistan.core.metrics.MetricRecord

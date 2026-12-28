@@ -4,7 +4,7 @@ import tr.yasliasistan.core.clarify.PersonIntent
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.rules.OpenAppRule
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.text.TurkishText
 
 /**

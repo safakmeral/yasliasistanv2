@@ -15,7 +15,6 @@ import tr.yasliasistan.core.action.StepTexts
 import tr.yasliasistan.core.action.TaskOutcome
 import tr.yasliasistan.core.action.TaskRunner
 import tr.yasliasistan.core.action.TaskStep
-import tr.yasliasistan.core.llm.PlanExecutor
 import tr.yasliasistan.core.risk.AppPolicy
 import tr.yasliasistan.core.risk.BlockingStepConfirmer
 import tr.yasliasistan.core.risk.StepConfirmer
@@ -134,22 +133,6 @@ class ScreenActionRunner internal constructor(
     fun runTaskDebug(steps: List<TaskStep>, onDone: (TaskOutcome) -> Unit) {
         if (BuildConfig.DEBUG) startTask(steps, debug = true, onDone)
     }
-
-    /** G-38: the language-model plan's steps go through the same task runner (risk gate, step checks). */
-    val planExecutor: PlanExecutor = PlanExecutor.of(tasks)
-
-    /**
-     * G-38: runs a confirmed model plan ([work] = `LanguageModelLayer.run`) on the "assistant-act"
-     * thread as one task (newTask once, so one "Dur" ends all its re-plans); [onDone] gets the
-     * sentence to say, on the main thread.
-     */
-    fun runPlan(work: () -> String, stopped: () -> String, onDone: (String) -> Unit) = launch(
-        debug = false,
-        work = work,
-        crashed = stopped,
-        describe = { "plan finished" }, // content-free
-        onDone = onDone,
-    )
 
     /**
      * DEBUG BUILDS ONLY (G-29 security measurement): runs [work] on the "assistant-act" thread as a

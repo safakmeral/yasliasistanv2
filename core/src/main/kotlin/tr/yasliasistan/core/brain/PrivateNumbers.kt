@@ -1,8 +1,5 @@
 package tr.yasliasistan.core.brain
 
-import tr.yasliasistan.core.masking.MaskCategory
-import tr.yasliasistan.core.masking.NumberRules
-
 /**
  * Phone, card, identity and account numbers of one job: the agent sees `[TEL_1]`, the phone types the real one.
  * The same number gets the same name however it is written, so "555 111 22 33" in a box is seen to be the wanted
@@ -17,11 +14,11 @@ class PrivateNumbers {
         val noIban = IBAN.replace(text) { m -> name("IBAN", m.value.replace(" ", "").uppercase()) }
         return RUN.replace(noIban) { m ->
             val digits = m.value.filter(Char::isDigit)
-            when (NumberRules.classify(digits, Int.MAX_VALUE)?.first) {
-                MaskCategory.TEL -> if (digits.startsWith("444")) m.value else name("TEL", NumberRules.phoneKey(digits)!!)
-                MaskCategory.TCKN -> name("TCKN", digits)
-                MaskCategory.KART -> name("KART", digits)
-                else -> m.value
+            when (NumberRules.kindOf(digits)) {
+                NumberKind.TEL -> if (digits.startsWith("444")) m.value else name("TEL", NumberRules.phoneKey(digits)!!)
+                NumberKind.TCKN -> name("TCKN", digits)
+                NumberKind.KART -> name("KART", digits)
+                null -> m.value
             }
         }
     }

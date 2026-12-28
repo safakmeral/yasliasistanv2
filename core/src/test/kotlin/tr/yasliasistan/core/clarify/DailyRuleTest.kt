@@ -23,7 +23,7 @@ internal fun code(d: Decision?): String = when (d) {
     is Decision.Say -> "SAY " + d.text
     is Decision.Ask -> "ASK " + d.text
     is Decision.Choose -> "CHOOSE"
-    Decision.CannotDo, is Decision.Means -> "CANNOT"
+    Decision.CannotDo, Decision.NotForMe -> "CANNOT"
     is Decision.Act -> (if (d.certain) "" else "?") + action(d.action)
 }
 

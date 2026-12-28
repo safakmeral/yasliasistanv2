@@ -3,6 +3,8 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    // The recognizer measurements (docs/olcum) share their sentences and scores with :speech, outside the app.
+    `java-test-fixtures`
 }
 
 java {

@@ -1,6 +1,6 @@
 package tr.yasliasistan.core.brain
 
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 import tr.yasliasistan.core.text.TurkishText
 
 /**

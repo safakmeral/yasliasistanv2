@@ -15,8 +15,6 @@ import tr.yasliasistan.core.decision.TeachTopic
  */
 class TeachRule(
     private val inner: List<Rule>,
-    /** B5: the job the assistant has just got stuck in ("öğret" alone then means that one). */
-    private val unfinished: () -> String? = { null },
 ) : Rule {
 
     override fun apply(command: Command): Decision? {
@@ -28,7 +26,6 @@ class TeachRule(
         // "Ayşe'ye yaz: bana örgü öğret" is a message; "Ayşe'ye mesaj yazmayı öğret" is a lesson.
         if ((MessageWords.isToPerson(command.raw) || t.any { CommandWords.isVerbOf(it, "yaz", "gonder", "yolla", "ilet") }) && !(isTeach(t.takeLast(2)) && t.any(::isInfinitive))) return null
         val job = strip(command)
-        if (job.tokens.all(Daily::isPolite)) unfinished()?.let { return lesson(Command(it)) }
         if (job.tokens.all(Daily::isPolite)) return Decision.Ask(DailyTexts.askWhatToTeach(), ::answer, 0)
         return lesson(job)
     }
@@ -64,7 +61,7 @@ class TeachRule(
         is Decision.Choose -> d.options.firstOrNull()?.let { teach(DailyAction.Teach(it)) } ?: Decision.Say(DailyTexts.cannotTeach())
         // The answer would only fill in a detail a lesson does not need.
         is Decision.Ask -> teach(DailyAction.Teach(goal = job.raw))
-        is Decision.Say, is Decision.Means, Decision.CannotDo -> d
+        is Decision.Say, Decision.NotForMe, Decision.CannotDo -> d
     }
 
     /** "Alarm kurmayı öğret" without a time: the lesson uses an example instead of asking. */

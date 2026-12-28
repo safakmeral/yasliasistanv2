@@ -13,7 +13,7 @@ import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.rules.AppNameMatcher
 import tr.yasliasistan.core.decision.rules.OpenAppRule
 import tr.yasliasistan.core.dialog.ConfirmationParser
-import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.contacts.ContactName
 
 /**
  * Rule-based clarification (PLAN G-37; FG-06, FG-100..FG-102, DEG-31). Fills the slots of a
@@ -69,7 +69,7 @@ class ClarificationEngine(
             null -> Unit
             PersonIntent.UNSUPPORTED -> return Result.Unresolved
             // "Play Store'da sudoku ara" looks for something inside an app; nobody is called.
-            else -> if (person.kind == PersonIntent.Kind.CALL && tr.yasliasistan.core.llm.InAppSearch.isInsideAnApp(command.raw, apps.launchableApps())) return Result.Unresolved else return forPerson(person)
+            else -> if (person.kind == PersonIntent.Kind.CALL && InAppSearch.isInsideAnApp(command.raw, apps.launchableApps())) return Result.Unresolved else return forPerson(person)
         }
         SettingsIntents.decide(tokens, apps, phrases)?.let { return Result.Resolved(it) }
         return withoutVerb(command) ?: Result.Unresolved
