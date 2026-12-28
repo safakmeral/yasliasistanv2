@@ -156,3 +156,9 @@ Biçim: tarih | ne değişti | neden | kullanıcıyı nasıl koruyor | etkilenen
 | 28.12.2026 | Not ve alışveriş listesi uygulamanın kendi defterinde tutulur | Her telefonda ayrı not uygulaması var | Yalnız telefonda; "notlarımı sil" onay ister | NFG-46 |
 | 28.12.2026 | Ev adresi bir kez sorulup telefonda saklanır; yol tarifi için harita uygulamasına verilir | "Eve nasıl giderim" | Buluta gitmez | NFG-46 |
 | 28.12.2026 | WhatsApp'tan konum gönderme: sohbet numarayla açılır, düğmeler adlarından bulunur; önce sesli onay alınır | Kullanıcı isteği | **Telefonda denenmedi** (WhatsApp'a girmek yasaktı) | FG-72 |
+| 28.12.2026 | Tam ve zararsız bir komut ("saat kaç", "feneri aç") iki kulakta da aynıysa sessizlik beklenmeden başlar | Cevap ~1,7 sn yerine ~0,5 sn'de gelir | Mesaj, arama ve onay isteyen işlerde eski bekleme sürer | NFG-23 |
+| 28.12.2026 | Uzaktan gelen kısık ses tanıyıcıya verilmeden yükseltilir (`FarVoice`) | Uzak sessiz odada 10 komutun 7'si yerine 10'u (bilgisayar sesiyle) | Televizyon açıkken belirgin fark ölçülmedi | FG-01 |
+| 28.12.2026 | "Liva" kulağı gerçek Türkçe konuşma kayıtları (FLEURS) eklenerek yeniden eğitildi, üç modelin ortalaması | Yanlış açılmayı azaltmak | Gerçek insan sesiyle ölçülmedi | FG-01 |
+| 28.12.2026 | Yıl ve hesap sayıları soruda maskelenmez (`PublicNumbers`) | "1923'te ne oldu" sayısız gidiyordu, cevap uydurma oluyordu | Şifre, kod, hesap, doğum, adres gibi tek bir söz geçerse maskelenir | NFG-46 |
+| 28.12.2026 | Video sarma ekrandaki ilerleme çubuğuyla yapılır; çubuk yoksa ortam tuşu gönderilir ve "denedim" denir | YouTube ileri/geri tuşunu dinlemiyor | 10 saniye, kısa videoda yaklaşık tutar (13-14 sn) | FG-15 |
+| 28.12.2026 | Dinlerken ve çalışırken ekranın kenarında ince ışık (`EdgeGlowView`) | Yazıya bakmadan "beni duyuyor" anlaşılsın | Dokunmayı ve ekran okumayı engellemez; animasyon kapalıysa durağan | NFG-68 |

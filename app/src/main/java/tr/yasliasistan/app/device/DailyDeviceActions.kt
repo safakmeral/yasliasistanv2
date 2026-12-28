@@ -110,7 +110,7 @@ internal class DailyDeviceActions(private val context: Context) {
         is DailyAction.Search -> search(action)
         // The video is chosen on the screen: PlayTask. This is the plain search for a phone without YouTube.
         is DailyAction.Play -> search(DailyAction.Search(SearchPlace.YOUTUBE, action.query))
-        is DailyAction.PressMedia -> sound.press(action.key)
+        is DailyAction.PressMedia -> sound.press(action.key, action.seconds)
         DailyAction.ShowDownloads -> start(
             "İndirilenler klasörü ekranda.",
             Intent("android.intent.action.VIEW_DOWNLOADS").fresh(),

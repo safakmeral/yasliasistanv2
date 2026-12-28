@@ -10,6 +10,11 @@
     <color name="overlay_accent">#FF0B3D91</color>
     <color name="overlay_highlight">#FFFFD400</color>
     <!-- Dim around the marked button -->
+    <!-- The light along the edge of the screen (EdgeGlowView). -->
+    <color name="glow_sun">#FFFFD400</color>
+    <color name="glow_rose">#FFFF5C8A</color>
+    <color name="glow_violet">#FF7A5CFF</color>
+    <color name="glow_sky">#FF2FB8FF</color>
     <color name="overlay_shade">#73000000</color>
 
 </resources>

@@ -107,10 +107,10 @@ Bulgular
 - "Liva" kaçırma nedeni: genel yazı modeli sözcüğü bilmiyor, 1,25 sn'lik parçalar boş yazı dönüyor; ayrıca -48 dBFS altındaki ses hiç bakılmadan atılıyor.
 
 Plan
-1. [~] Uyandırma: yalnız "Liva"yı bilen küçük model eğitildi (`tools/liva/`), telefonda sessiz denendi ("Liva feneri aç" tek nefeste). Ölçüm: `docs/olcum/liva-2026-12-28.md`. Kalan: gerçek konuşma eklenmiş yeni eğitim (yanlış açılmayı azaltmak).
+1. [~] Uyandırma: yalnız "Liva"yı bilen küçük model eğitildi (`tools/liva/`), telefonda sessiz denendi ("Liva feneri aç" tek nefeste). Ölçüm: `docs/olcum/liva-2026-12-28.md`. Gerçek konuşmayla yeniden eğitildi (3. versiyon). Kalan: gerçek insan sesiyle deneme.
 2. [x] Anlama (1. versiyon, telefonda denendi): bilgi soruları, "resmi göster", "X indir / kaldır", nöbetçi eczane, gün+saat birlikte, "eski haline getir", süre ekleme, "bir iki fiske", "hayır, takvimi aç".
 3. [~] Gereksiz onaylar kalktı (1. versiyon); Play Store sayfası maskelenmiyor. Kalan: tarayıcıdaki herkese açık sayfalar.
 4. [ ] Bulut ajanı: yarıda bırakmama, hız.
 5. [x] Uygulama içi işler ve yetenek listesi (2. versiyon, `docs/ISLEMLER.md`). WhatsApp konum/kişi gönderme yazıldı ama telefonda denenmedi.
-6. [ ] Akıcı sohbet: söz kesme, takip dinlemesi, hız.
-7. [ ] Arayüz.
+6. [~] Akıcı sohbet (3. versiyon): tam ve zararsız bir komut duyulunca cümlenin bittiği ~0,5 sn'de anlaşılır (önce ~1,7); uzak ve kısık ses yükseltilir; "Liva" ile komut arasında söz kaybolmaz. Video sarma gerçekten çalışır. Kalan: iki konuşma sırası arasındaki kısa boşlukta söylenen söz.
+7. [~] Arayüz: dinlerken/çalışırken ekranın kenarında ince ışık (3. versiyon).

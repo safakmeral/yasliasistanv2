@@ -274,6 +274,17 @@ class DecisionCoordinator(
         return act.certain && (act.action as? DailyAction.Teach)?.goal == null
     }
 
+    /** [text] is a whole command that does no harm (or a question the phone answers itself): no more words need be waited for. */
+    @Synchronized
+    fun isWholeAndHarmless(text: String): Boolean {
+        if (pendingQuestion != null || pendingChoice != null) return false
+        return when (val d = byRules(Command(text))?.first?.decision) {
+            is Decision.Say -> true
+            is Decision.Act -> d.certain && d.action !is DailyAction.Teach && d.action !is DailyAction.Note && risk.assess(d.action) == Risk.LOW
+            else -> false
+        }
+    }
+
     /**
      * A new command with its G-39 context: "tekrar" reuses the last action; a command with filled-in
      * references is tried on the rules only, otherwise the user's own words go through all layers.

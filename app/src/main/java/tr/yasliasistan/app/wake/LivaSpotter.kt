@@ -39,6 +39,41 @@ internal class LivaSpotter private constructor(private val env: OrtEnvironment, 
     private var known = 0
     private val shown = FloatArray(TONES * BANDS)
 
+    /**
+     * It judges the last two seconds, so a new one would be deaf that long after the microphone opens. It is given
+     * a moment of a quiet room first; that costs once, later ones begin from the copy.
+     */
+    private var quietRoom: Pair<FloatArray, FloatArray>? = null
+
+    override fun reset() {
+        clear()
+        val (t, d) = quietRoom ?: run {
+            val noise = java.util.Random(7)
+            val piece = ShortArray(LevelKeeper.FRAME)
+            repeat(QUIET_FRAMES) {
+                for (i in piece.indices) piece[i] = (noise.nextGaussian() * QUIET_NOISE).toInt().toShort()
+                hear(piece, piece.size)
+            }
+            (tones.copyOf() to described.copyOf()).also { quietRoom = it }
+        }
+        clear()
+        t.copyInto(tones)
+        d.copyInto(described)
+        rows = TONES
+        known = longest
+    }
+
+    private fun clear() {
+        listOf(sound, tones, described, shown, frame).forEach { it.fill(0f) }
+        peaks.fill(FLOOR)
+        level.reset()
+        inFrame = 0
+        fresh = 0
+        rows = 0
+        known = 0
+        peakAt = 0
+    }
+
     override fun hear(frame: ShortArray, length: Int): Float {
         var said = -1f
         for (i in 0 until length) {
@@ -113,7 +148,7 @@ internal class LivaSpotter private constructor(private val env: OrtEnvironment, 
         }
 
     override fun close() {
-        listOf(sound, tones, described, shown, frame).forEach { it.fill(0f) }
+        clear()
         (heads.map { it.session } + mel + embed).forEach { runCatching { it.close() } }
     }
 
@@ -131,6 +166,10 @@ internal class LivaSpotter private constructor(private val env: OrtEnvironment, 
         private const val FLOOR = -20f
         private const val PEAK_PIECES = 62
 
+        /** 2.4 s; about as loud as the microphone's own hiss. */
+        private const val QUIET_FRAMES = 80
+        private const val QUIET_NOISE = 20
+
         fun open(context: Context): LivaSpotter? = try {
             val env = OrtEnvironment.getEnvironment()
             val options = OrtSession.SessionOptions().apply {
@@ -143,7 +182,7 @@ internal class LivaSpotter private constructor(private val env: OrtEnvironment, 
                 val s = load(name)
                 Head(s, (s.inputInfo.values.first().info as ai.onnxruntime.TensorInfo).shape[1].toInt())
             }
-            if (heads.isEmpty()) null else LivaSpotter(env, load("ton.onnx"), load("tanim.onnx"), heads)
+            if (heads.isEmpty()) null else LivaSpotter(env, load("ton.onnx"), load("tanim.onnx"), heads).also { it.reset() }
         } catch (e: IOException) {
             SafeLog.event(TAG, "models missing", SafeLog.Level.WARN)
             null

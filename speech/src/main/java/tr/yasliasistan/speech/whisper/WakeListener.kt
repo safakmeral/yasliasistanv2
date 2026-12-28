@@ -12,6 +12,7 @@ import tr.yasliasistan.speech.ears.SmallEar
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Waits for "Liva" (B8, optional, off by default). A model that knows only this word hears it in the running sound
@@ -37,6 +38,12 @@ class WakeListener(
     private var handingOver: MicRecorder? = null
     private val gate = CallGate()
 
+    /** Loading the models takes a moment in which a call would be missed; between two uses they wait here. */
+    private val spare = AtomicReference<CallSpotter?>(null)
+
+    @Volatile
+    private var released = false
+
     val modelReady: Boolean get() = SmallEar.available || (WhisperNative.isAvailable && models.find(MODEL.fileName) != null)
 
     val listening: Boolean get() = recorder != null
@@ -53,7 +60,7 @@ class WakeListener(
         lateinit var own: MicRecorder
         own = MicRecorder(object : MicRecorder.Callbacks {
             override fun onStarted() {
-                spotter = CallSpotters.create?.invoke()
+                spotter = spare.getAndSet(null) ?: CallSpotters.create?.invoke()
                 SafeLog.event(TAG, "waiting for the call, spotter=${spotter != null}")
             }
 
@@ -87,7 +94,7 @@ class WakeListener(
             override fun onClosed(error: MicRecorder.MicError?) {
                 segments.wipe()
                 tail.wipe()
-                spotter?.close()
+                spotter?.let(::putBack)
                 spotter = null
                 SafeLog.event(TAG, "microphone closed error=$error")
                 main.post {
@@ -114,14 +121,25 @@ class WakeListener(
 
     private fun woken(own: MicRecorder, tail: CallTail, from: Long) {
         handingOver = own
-        CallTail.offerLive(CallTail.Live(tail, from) { own.requestStop() }, SystemClock.elapsedRealtime())
+        val live = CallTail.Live(tail, from) { own.requestStop() }
+        CallTail.offerLive(live, SystemClock.elapsedRealtime())
         // Nobody took it (another recognizer with its own microphone): it must not stay open beside that one.
-        main.postDelayed({ own.requestStop() }, HAND_OVER_MS)
+        main.postDelayed({ if (!live.claimed) own.requestStop() }, HAND_OVER_MS)
+        // A cold microphone took 900 ms to open; the words said meanwhile are only here.
+        main.postDelayed({ own.requestStop() }, CLAIMED_MS)
         onWake()
     }
 
+    private fun putBack(s: CallSpotter) {
+        s.reset()
+        if (released || !spare.compareAndSet(null, s)) return s.close()
+        if (released) spare.getAndSet(null)?.close()
+    }
+
     fun release() {
+        released = true
         stop()
+        spare.getAndSet(null)?.close()
         transcriber.abort()
         worker.execute { transcriber.unload() }
         worker.shutdown()
@@ -156,6 +174,7 @@ class WakeListener(
         /** The word is over a moment before it is recognized; what follows it belongs to the command. */
         private const val AFTER_WORD = MicRecorder.RATE * 15L / 100
         private const val HAND_OVER_MS = 700L
+        private const val CLAIMED_MS = 4_000L
 
         /** 300 ms before the detector noticed the voice. */
         private const val LEAD = MicRecorder.RATE * 3L / 10

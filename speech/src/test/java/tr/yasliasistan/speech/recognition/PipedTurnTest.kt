@@ -38,6 +38,19 @@ class PipedTurnTest {
     }
 
     @Test
+    fun whenTheOtherEarsAreSureTheSlowOneIsNotWaitedFor() {
+        turn.onOpen()
+        turn.onPieceBegin()
+        turn.onPartial("feneri")
+        assertEquals("feneri", turn.words)
+        turn.settle(SpeechOutcome.Heard("Feneri aç."))
+        turn.onPartial("feneri aç")
+        clock.advanceBy(5_000)
+        assertEquals(listOf<SpeechOutcome>(SpeechOutcome.Heard("Feneri aç.")), outcomes)
+        assertEquals(1, closes)
+    }
+
+    @Test
     fun aPauseInTheMiddleDoesNotCutTheSentence() {
         turn.onOpen()
         turn.onPieceBegin()

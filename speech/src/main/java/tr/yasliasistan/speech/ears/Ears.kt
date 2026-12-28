@@ -6,12 +6,25 @@ import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.speech.recognition.AudioFeed
 import tr.yasliasistan.speech.recognition.SpeechOutcome
 
+/** Whether a sentence is a harmless command the phone does by itself; set by the app, asked off the main thread. */
+object WholeCommands {
+    @Volatile
+    var knows: (String) -> Boolean = { false }
+}
+
 /**
  * The second and third opinion about one listening turn ([EarJudge]). Both start working at the user's first
  * pause, so when the phone's recognizer says the turn is over their words are usually there already.
  * Main thread, except [voice] and [quiet] (recorder thread). Owns the end of [feed]: [close] wipes it.
  */
-internal class Ears(private val handler: Handler, private val feed: AudioFeed) {
+internal class Ears(
+    private val handler: Handler,
+    private val feed: AudioFeed,
+    /** The words of the phone's recognizer so far. */
+    private val phone: () -> String? = { null },
+    /** The sentence is certain before the turn is over ([EarJudge.settled]). */
+    private val onSettled: ((SpeechOutcome.Heard) -> Unit)? = null,
+) {
     private var large: LargeEar? = null
     private var firstVoice = -1
 
@@ -21,6 +34,7 @@ internal class Ears(private val handler: Handler, private val feed: AudioFeed) {
     /** What the small model made of the sound up to sample [smallUpTo]. */
     private var small: Ear = Ear.Waiting
     private var smallUpTo = -1
+    private var smallKnown = false
 
     @Volatile
     private var smallAsked = -1
@@ -35,7 +49,12 @@ internal class Ears(private val handler: Handler, private val feed: AudioFeed) {
     fun allowLarge() {
         if (closed || large != null) return
         val access = LiveHearing.now() ?: return
-        large = LargeEar(feed) { handler.post(::judge) }.also {
+        large = LargeEar(feed) {
+            handler.post {
+                judge()
+                settle()
+            }
+        }.also {
             it.open(access)
             if (firstVoice >= 0) it.voice(firstVoice)
         }
@@ -61,13 +80,28 @@ internal class Ears(private val handler: Handler, private val feed: AudioFeed) {
         if (upTo - from < MIN_SAMPLES) return
         smallAsked = upTo
         SmallEar.hear(feed.part(from, upTo), wanted = { !closed && smallAsked == upTo }) { text ->
+            val known = ask == null && onSettled != null && !text.isNullOrBlank() && WholeCommands.knows(text)
             handler.post {
                 if (closed || smallAsked != upTo) return@post
                 small = if (text.isNullOrBlank()) Ear.Silent else Ear.Said(text)
                 smallUpTo = upTo
+                smallKnown = known
                 judge()
+                settle()
             }
         }
+    }
+
+    /** Ends the turn early when nobody is talking and the sentence is certain. */
+    fun settle() {
+        val then = onSettled ?: return
+        val text = (small as? Ear.Said)?.text ?: return
+        if (closed || ask != null || lastVoice != smallUpTo) return
+        val heard = phone()
+        if (!EarJudge.settled(text, smallKnown, heard, large?.soFar)) return
+        SafeLog.event(TAG, "settled early, known=$smallKnown phone=${!heard.isNullOrBlank()}")
+        SafeLog.content(TAG) { "small=$text | phone=$heard | large=${large?.soFar}" }
+        then(SpeechOutcome.Heard(text, partialOnly = false, alternatives = listOfNotNull(heard, large?.soFar).filter { it.isNotBlank() && !EarJudge.same(it, text) }))
     }
 
     /** The turn is over; [phone]: what the phone's recognizer heard. [then] comes exactly once unless [close] is called. */

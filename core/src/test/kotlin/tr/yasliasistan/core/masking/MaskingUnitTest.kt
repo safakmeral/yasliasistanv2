@@ -33,6 +33,24 @@ class MaskingUnitTest {
     }
 
     @Test
+    fun yearsAndSumsStayAndEverythingPrivateGoes() {
+        fun passes(text: String): String {
+            val session = MaskingSession(MaskCorpus.contactIndex)
+            val out = session.maskCommand(text, InputSource.SPEECH) as CommandMaskResult.Masked
+            assertEquals(text, AuditResult.Passed::class, session.audit(out.text, null)::class)
+            return out.text.text
+        }
+        for (t in listOf(
+            "1923 yılında ne oldu", "1923'te ne oldu", "bin dokuz yüz yirmi üç yılında ne oldu", "1250 çarpı 18 kaç eder",
+            "beş yüz liranın yüzde on sekizi kaç eder", "2500 dolar kaç lira", "üç yüz elli bölü yedi",
+        )) assertEquals(t, passes(t))
+        for (t in listOf(
+            "1950 yılında doğdum", "şifrem 1923 yılında", "4821 kodunu gir", "kart numaram 1250 çarpı 18", "müşteri numaram 48213", "4821",
+            "12.03.1950 kaç gün önce", "05990000018 kaç eder",
+        )) assertFalse(t, Regex("\\d{4}").containsMatchIn((MaskingSession(MaskCorpus.contactIndex).maskCommand(t, InputSource.SPEECH) as? CommandMaskResult.Masked)?.text?.text.orEmpty()))
+    }
+
+    @Test
     fun turkishSuffixes() {
         assertEquals("'ten", TurkishSuffix.forValue("Osman Test", "'den"))
         assertEquals("'ü", TurkishSuffix.forValue("0599 000 00 14", "'i"))

@@ -17,6 +17,7 @@ import android.system.Os
 import android.system.OsConstants
 import tr.yasliasistan.core.dialog.UtteranceEnd
 import tr.yasliasistan.core.log.SafeLog
+import tr.yasliasistan.core.wake.FarVoice
 import tr.yasliasistan.speech.ears.Ears
 import tr.yasliasistan.speech.ears.SmallEar
 import tr.yasliasistan.speech.whisper.CallTail
@@ -82,12 +83,21 @@ internal class PipedListening(
         private val startedAt = SystemClock.elapsedRealtime()
         private val feed = AudioFeed(maxSamples = (((if (config.duringSpeech) 2 else 1) * config.maxMs + 5_000) * MicRecorder.RATE / 1000).toInt())
         private val recorder = MicRecorder(this, echoCancel = config.duringSpeech)
-        private val vad = EnergyVad(if (config.duringSpeech) EnergyVad.Config.DURING_SPEECH else EnergyVad.Config())
-        private val ears = Ears(handler, feed)
+        private val vad = EnergyVad(if (config.duringSpeech) EnergyVad.Config.DURING_SPEECH else EnergyVad.Config(minSpeechDbfs = FAR_SPEECH_DBFS))
+        private val farVoice = FarVoice()
+        private var settled = false
+        private val ears: Ears = Ears(handler, feed, phone = { turn.words }) { heard ->
+            if (ordinary && !turn.isFinished) {
+                settled = true
+                turn.settle(heard)
+                settled = false
+            }
+        }
         private var speaking = false
         private var quietFrames = 0
 
         /** Nothing of ours is in the air: the other recognizers may help. */
+        @Volatile
         private var ordinary = !config.duringSpeech
         private var attempt: Attempt? = null
         private var replays = 0
@@ -103,6 +113,7 @@ internal class PipedListening(
             endWaitMs = UtteranceEnd::waitMs,
             control = object : PipedTurn.Control {
                 override fun endOfSound() {
+                    SafeLog.event(TAG, "sound ended after ${elapsed()} ms")
                     recorder.requestStop()
                     feed.end()
                 }
@@ -123,7 +134,7 @@ internal class PipedListening(
                 override fun onOutcome(outcome: SpeechOutcome) {
                     if (outcome is SpeechOutcome.Heard && !outcome.partialOnly) deafTurns = 0
                     val heard = outcome as? SpeechOutcome.Heard
-                    val askOthers = ordinary && (heard != null || (outcome == SpeechOutcome.NothingHeard && voiceFrames >= MIN_VOICE_FRAMES))
+                    val askOthers = ordinary && !settled && (heard != null || (outcome == SpeechOutcome.NothingHeard && voiceFrames >= MIN_VOICE_FRAMES))
                     if (askOthers) ears.decide(heard, ::deliver) else deliver(outcome)
                 }
 
@@ -176,6 +187,7 @@ internal class PipedListening(
         }
 
         private fun elapsed() = SystemClock.elapsedRealtime() - startedAt
+        fun words(closed: Boolean) = SafeLog.event(TAG, "words after ${elapsed()} ms${if (closed) ", piece closed" else ""}")
 
         // --- recorder thread ---
 
@@ -194,8 +206,10 @@ internal class PipedListening(
         }
 
         override fun onFrame(frame: ShortArray, length: Int) {
-            feed.append(frame, length)
             val voice = vad.process(frame, length)
+            // While we talk ourselves it would raise what is left of our own voice.
+            if (ordinary) farVoice.raise(frame, length)
+            feed.append(frame, length)
             // Of a sentence begun in one breath with the call, the detector only sees the end.
             if (speaking && !voice && quietFrames++ < QUIET_FRAMES) return
             if (voice) quietFrames = 0
@@ -283,6 +297,8 @@ internal class PipedListening(
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, MicRecorder.RATE)
         }
+
+        fun settle() = ears.settle()
 
         fun accepted() {
             refusals = 0
@@ -382,7 +398,11 @@ internal class PipedListening(
         override fun onPartialResults(partialResults: Bundle?) {
             if (closed) return
             val said = guesses(partialResults)
-            said.firstOrNull()?.let { owner.turn.onPartial(it, said.drop(1)) }
+            said.firstOrNull()?.let {
+                owner.words(it.startsWith(" "))
+                owner.turn.onPartial(it, said.drop(1))
+                owner.settle()
+            }
         }
 
         override fun onResults(results: Bundle?) {
@@ -421,6 +441,9 @@ internal class PipedListening(
 
         /** On top of the detector's own 300 ms: a gap between two words is no pause yet. */
         const val QUIET_FRAMES = 3
+
+        /** Somebody across the room; what is softer than this is the room itself. */
+        const val FAR_SPEECH_DBFS = -60.0
         const val SMALL_MODEL_SAMPLES = MicRecorder.RATE * 9
     }
 }

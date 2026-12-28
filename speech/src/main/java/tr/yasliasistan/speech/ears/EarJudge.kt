@@ -1,5 +1,7 @@
 package tr.yasliasistan.speech.ears
 
+import tr.yasliasistan.core.dialog.UtteranceEnd
+import tr.yasliasistan.core.wake.WakePhrase
 import java.util.Locale
 
 /** What one recognizer made of the turn. */
@@ -45,6 +47,21 @@ object EarJudge {
             s != null -> Pick(s, emptyList(), unsure = true, by = "small alone")
             else -> Pick(null, emptyList(), unsure = false, by = "none")
         }
+    }
+
+    /**
+     * The turn need not wait for the slowest recognizer (the phone's own is often a second behind): the user paused
+     * after a sentence that sounds whole, and either a second recognizer heard the same or the phone [knows] it as a
+     * harmless command. [phone] may lag behind, but must not say something else.
+     */
+    fun settled(small: String, knows: Boolean, phone: String?, large: String?): Boolean {
+        if (small.isBlank() || UtteranceEnd.waitMs(small) > UtteranceEnd.COMPLETE_MS) return false
+        // "Riva saat kaç": how each of them spells our own name does not matter.
+        fun bare(t: String) = key(WakePhrase.after(t)?.takeIf { it.isNotBlank() } ?: t)
+        val said = bare(small)
+        val p = phone?.takeIf { it.isNotBlank() }?.let(::bare)
+        if (large != null && said == bare(large) || said == p) return true
+        return knows && large == null && (p == null || said.startsWith(p) || WakePhrase.after(phone.orEmpty())?.isBlank() == true)
     }
 
     /** The one with marks and capitals reads better in a message. */

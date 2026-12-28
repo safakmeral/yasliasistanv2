@@ -1,4 +1,4 @@
-# Senin testlerin (Şafak), 27.12.2026 sürümü
+# Senin testlerin (Şafak), 28.12.2026 sürümü
 
 Uygulamanın adı Levi, ona **"Liva"** diye sesleniyorsun.
 
@@ -10,10 +10,25 @@ Uygulamanın adı Levi, ona **"Liva"** diye sesleniyorsun.
 2. **Yeni izin (senin kararın):** Ayarlar → Gizlilik ve izinler → **"2. Sizi daha iyi duymam (yurt dışı)"**.
    - Açarsan komut verirken sesin Google'a da gider ve daha doğru anlaşılırsın. Ücretsizdir. Google bu sesi kendi ürünlerini geliştirmek için kullanabilir. Adlar seste gizlenemez.
    - Kapalıysa sesin telefondan çıkmaz.
-   - İstediğin zaman aynı yerden kapatırsın. Şu an **kapalı**.
+   - İstediğin zaman aynı yerden kapatırsın. Şu an **açık**.
 3. Sayfadaki öbür izinlerin (internetten yardım, hatırlama) olduğu gibi duruyor.
 
 ---
+
+## 0. Önce bunları dene (28.12.2026 gecesi yapılanlar)
+Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denenmedi.
+
+| No | Yap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| A1 | Normal sesle, sonra 3-4 metreden 10'ar kez "Liva" | İlkinde açılır, ekranın kenarında ışık yanar | Bilgisayar sesiyle | |
+| A2 | "Liva saat kaç" (tek nefeste) | Sen susar susmaz cevap | Sessiz denendi, ~0,5 sn | |
+| A3 | Uzun cevap verirken üstüne "dur" de ya da yeni bir şey iste | Susar ve dinler | Sessiz denendi | |
+| A4 | "1923'te ne oldu", "dolar kaç lira", "yarın yağmur yağacak mı" | Doğrudan cevap | Sessiz denendi | |
+| A5 | YouTube videosunda "bir dakika ileri sar", "başa sar" | Video yerinden oynar | Sessiz denendi | |
+| A6 | "Son çektiğim fotoğrafı aç", "Google'dan gül resmi göster", "Subway Surf indir" | Yapar, gereksiz soru sormaz | Sessiz denendi | |
+| A7 | "(kişi)'ye WhatsApp'tan konumumu gönder" | Onay sorar, gönderir | **Denenmedi** | |
+| A8 | "Bildirimleri temizle" | Bildirimler gider | **Sonuna kadar denenmedi** | |
+| A9 | Televizyon açıkken 30 dakika otur | En çok 1 kez boşa açılır | Denenmedi | |
 
 ## 1. Duyma karşılaştırması (en önemli bölüm)
 Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.

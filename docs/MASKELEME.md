@@ -64,7 +64,7 @@ Her dedektör metinde aralık (span) işaretler; numaralama en sonda yapılır.
 
 ### 5.1 Rakam dizileri ve yazıyla sayılar
 - Rakam grupları arada tek bir ayraç (`boşluk . - / ( )`, baştaki `+`) varsa tek dizi sayılır: "0599 000 00 01", "12.03.1950", "12/27". İki nokta (`14:30`) ayraç değildir, saat korunur.
-- Yapısal desene (§5.2) uymayan, **4 ve daha uzun** dizi → `[SAYI_n]` (doğum yılı, müşteri no, tarih, kartın son 4 hanesi). 1-3 haneli sayılar kalır ("saat 7", "sesi 15", "500 lira", "112").
+- Yapısal desene (§5.2) uymayan, **4 ve daha uzun** dizi → `[SAYI_n]` (doğum yılı, müşteri no, tarih, kartın son 4 hanesi). **İstisna (28.12.2026):** dünyaya dair soruda geçen yıl (1000-2100 ve `-de/-den` eki ya da "yıl/sene" sözü: "1923'te ne oldu") ve hesap sorusundaki sayılar ("1250 çarpı 18 kaç eder", en çok 9 hane) kalır; cümlede şifre, kod, kart, hesap, kimlik, numara, doğum, adres, borç, mesaj gibi tek bir söz geçerse ya da sayı tam tarihse istisna yoktur (`PublicNumbers`; son denetim aynı kuralı çalıştırır). 1-3 haneli sayılar kalır ("saat 7", "sesi 15", "500 lira", "112").
 - Plaka (`\d{2} [A-ZÇĞİÖŞÜ]{1,3} \d{2,4}`) → `[SAYI_n]`.
 - **Yazıyla sayılar** (`sozlukler.sayi_sozcukleri`): ardışık sayı sözcükleri açgözlü çözülür; mevcut sayıyı sürdüremeyen sözcük yeni basamak grubu başlatır, "sıfır" tek başına bir gruptur. "sıfır beş yüz doksan dokuz sıfır sıfır sıfır sıfır sıfır on sekiz" → `05990000018`. Çıkan rakamlar §5.2'ye girer. Aralık **3+ sözcükse** ya da 2 sözcükten **4+ hane** çıkıyorsa maskelenir ("üç yüz elli" → `[SAYI_1]`, "iki bin" → `[SAYI_1]`); 1-2 sözcük ve 3 haneye kadar kalır ("beş dakika", "on iki kere"). Son sayı sözcüğündeki ek (`beşe`) §2 ek kuralıyla taşınır.
 

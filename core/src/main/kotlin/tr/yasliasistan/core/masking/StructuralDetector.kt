@@ -15,12 +15,15 @@ internal object StructuralDetector {
 
     /** Digit groups joined by one separator: space . - / ( ) and a leading +. */
     private val digitRun = Regex("$NB\\+?\\(?\\d+(?:(?:[ .\\-/]|\\) ?| ?\\()\\d+)*")
+    /** A whole date may be a birthday, whatever is asked about it. */
+    private val DATE = Regex("\\d{1,2}[ ./-]\\d{1,2}[ ./-]\\d{2,4}")
     private const val URL_TRAILING = ".,!?;:)\"'"
 
     fun detect(ctx: MaskContext): List<Span> {
         val out = ArrayList<Span>()
         val text = ctx.text
         val minRun = ctx.dict.settings.minDigitRun
+        val public = PublicNumbers(ctx)
 
         email.findAll(text).forEach { m ->
             out += ctx.span(m.range.first, m.range.last + 1, MaskCategory.EPOSTA, m.value, TurkishFold.lower(m.value))
@@ -43,15 +46,16 @@ internal object StructuralDetector {
         digitRun.findAll(text).forEach { m ->
             val digits = m.value.filter { it.isDigit() }
             val (cat, key) = NumberRules.classify(digits, minRun) ?: return@forEach
+            if (cat == MaskCategory.SAYI && !DATE.matches(m.value) && public.has(digits, m.range.last + 1, null)) return@forEach
             out += ctx.span(m.range.first, m.range.last + 1, cat, m.value, key)
         }
-        out += spokenNumbers(ctx)
+        out += spokenNumbers(ctx, public)
         out += spokenEmails(ctx)
         return out
     }
 
     /** Runs of number words; masked when 3+ words, or 2 words giving 4+ digits (§5.1). */
-    private fun spokenNumbers(ctx: MaskContext): List<Span> {
+    private fun spokenNumbers(ctx: MaskContext, public: PublicNumbers): List<Span> {
         val out = ArrayList<Span>()
         for (run in numberWordRuns(ctx)) {
             val words = run.size
@@ -62,6 +66,7 @@ internal object StructuralDetector {
             val (cat, key) = NumberRules.classify(digits, 1) ?: continue
             val first = run.first().first
             val lastHit = run.last().second
+            if (cat == MaskCategory.SAYI && public.has(digits, lastHit.stemEnd, lastHit.fusedSuffix)) continue
             val value = ctx.surface(first.index, lastHit.stemEnd)
             out += ctx.span(first.coreStart, lastHit.stemEnd, cat, value, key, lastHit.fusedSuffix)
         }

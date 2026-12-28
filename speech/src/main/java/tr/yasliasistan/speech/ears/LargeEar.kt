@@ -76,6 +76,10 @@ internal class LargeEar(private val feed: AudioFeed, private val onChange: () ->
             }
         }
 
+    /** What it made of the pieces sent so far, when it owes no answer; the turn may still go on. */
+    val soFar: String?
+        get() = synchronized(lock) { said.toString().trim().takeIf { asked > 0 && answered >= asked && it.isNotEmpty() } }
+
     val isReady: Boolean get() = ready
 
     fun close() {

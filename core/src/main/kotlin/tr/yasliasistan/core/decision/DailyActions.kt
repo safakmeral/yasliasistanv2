@@ -26,7 +26,7 @@ enum class PersonDeed { OPEN_CHAT, VOICE_MESSAGE, SAY_NUMBER, SHOW_CARD, SEND_LO
 enum class ScreenDeed { LIKE, SUBSCRIBE, SHARE, FULL_SCREEN, SKIP_AD, CAPTIONS, WATCH_LATER, FAVOURITE, DELETE, REFRESH, NEW_TAB, SHUTTER, SPEAKER, FLIP_CAMERA }
 
 /** The keys of whatever plays now (the phone's own media keys). */
-enum class MediaKey { PAUSE, PLAY, NEXT, PREVIOUS }
+enum class MediaKey { PAUSE, PLAY, NEXT, PREVIOUS, FORWARD, BACK, RESTART }
 
 /** Lessons that need no person, number or query. */
 enum class TeachTopic { CALL, MESSAGE, WHATSAPP, WHATSAPP_CALL, WEB_SEARCH, YOUTUBE_SEARCH, MAP_SEARCH }
@@ -193,7 +193,7 @@ sealed interface DailyAction : Action {
     }
 
     /** "Şarkıyı durdur", "sıradakine geç": pressed like the key of a headset, whatever app is playing. */
-    data class PressMedia(val key: MediaKey) : DailyAction {
+    data class PressMedia(val key: MediaKey, /** For [MediaKey.FORWARD] and [MediaKey.BACK]. */ val seconds: Int = 10) : DailyAction {
         override val spokenName get() = "oynatma"
     }
 

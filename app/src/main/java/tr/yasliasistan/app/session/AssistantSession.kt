@@ -146,6 +146,11 @@ class AssistantSession(
         render()
     }
 
+    /** Asked while the user still has the word: the sentence is known and harmless. Any thread. */
+    fun knowsWhole(text: String): Boolean =
+        !closed && dialog.state.let { it == DialogState.Listening || it == DialogState.FollowUp } && 
+            decisions.isWholeAndHarmless(tr.yasliasistan.core.wake.WakePhrase.after(text)?.takeIf { it.isNotBlank() } ?: text)
+
     fun onTyped(text: String) {
         typing = false
         if (text.isBlank()) {

@@ -250,9 +250,9 @@ Kuralla: 209 · Bulutla: 38
 | bu kanala abone ol | Telefon |
 | yoruma çok güzel yaz | Telefon, onay alır |
 | videoyu paylaş | Telefon |
-| videoyu on saniye ileri al | Bulut |
+| videoyu on saniye ileri al | Telefon |
 | reklamı geç | Telefon |
-| videoyu başa sar | Bulut |
+| videoyu başa sar | Telefon |
 | video hızını artır | Bulut |
 | altyazıyı aç | Telefon |
 | izleme geçmişimi aç | Telefon |

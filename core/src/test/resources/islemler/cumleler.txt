@@ -180,9 +180,9 @@ videoyu beğen	PRESS LIKE
 bu kanala abone ol	PRESS SUBSCRIBE
 yoruma çok güzel yaz	COMMENT Çok güzel
 videoyu paylaş	PRESS SHARE
-videoyu on saniye ileri al
+videoyu on saniye ileri al	MEDIA FORWARD
 reklamı geç	PRESS SKIP_AD
-videoyu başa sar
+videoyu başa sar	MEDIA RESTART
 video hızını artır
 altyazıyı aç	PRESS CAPTIONS
 izleme geçmişimi aç	?PLAY izleme geçmişimi
@@ -278,3 +278,6 @@ internetten bak: son galatasaray maçı kaç kaç bitti	LOOK_UP son galatasaray 
 müze yarın kaçta açılıyor internetten öğren	LOOK_UP müze yarın kaçta açılıyor
 google'a sor dünyanın en uzun nehri hangisi	LOOK_UP dünyanın en uzun nehri hangisi
 galeride en son çektiğim fotoğrafı aç	LAST_PHOTO
+biraz geri sar	MEDIA BACK
+filmi beş dakika ileri sar	MEDIA FORWARD
+şarkıyı baştan başlat	MEDIA RESTART

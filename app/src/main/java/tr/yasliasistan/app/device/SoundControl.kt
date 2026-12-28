@@ -133,17 +133,23 @@ internal class SoundControl(private val context: Context) {
     }
 
     /** The key of a headset: whatever app plays gets it. */
-    fun press(key: tr.yasliasistan.core.decision.MediaKey): DeviceResult {
+    fun press(key: tr.yasliasistan.core.decision.MediaKey, seconds: Int = 10): DeviceResult {
         val a = audio ?: return DeviceResult.Failed(null)
         if (key != tr.yasliasistan.core.decision.MediaKey.PLAY && !a.isMusicActive && !playing()) return DeviceResult.Done("Şu an bir şey çalmıyor.")
         val code = when (key) {
             tr.yasliasistan.core.decision.MediaKey.PAUSE -> android.view.KeyEvent.KEYCODE_MEDIA_PAUSE
             tr.yasliasistan.core.decision.MediaKey.PLAY -> android.view.KeyEvent.KEYCODE_MEDIA_PLAY
             tr.yasliasistan.core.decision.MediaKey.NEXT -> android.view.KeyEvent.KEYCODE_MEDIA_NEXT
-            tr.yasliasistan.core.decision.MediaKey.PREVIOUS -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            tr.yasliasistan.core.decision.MediaKey.PREVIOUS, tr.yasliasistan.core.decision.MediaKey.RESTART -> android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            tr.yasliasistan.core.decision.MediaKey.FORWARD -> android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
+            tr.yasliasistan.core.decision.MediaKey.BACK -> android.view.KeyEvent.KEYCODE_MEDIA_REWIND
         }
-        a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
-        a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+        // Players move 10 or 15 seconds with one press.
+        val times = if (key == tr.yasliasistan.core.decision.MediaKey.FORWARD || key == tr.yasliasistan.core.decision.MediaKey.BACK) ((seconds + 5) / 10).coerceIn(1, 60) else 1
+        repeat(times) {
+            a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+            a.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+        }
         return DeviceResult.Done(DailyTexts.mediaDone(key))
     }
 

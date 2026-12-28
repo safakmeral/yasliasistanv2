@@ -37,6 +37,19 @@ class EarJudgeTest {
     }
 
     @Test
+    fun aCertainSentenceNeedNotWaitForTheSlowestEar() {
+        assertTrue("two heard the same", EarJudge.settled("Saat kaç?", knows = false, phone = null, large = "Saat kaç?"))
+        assertTrue("the phone's own is behind", EarJudge.settled("Feneri aç.", knows = true, phone = "feneri", large = null))
+        assertTrue(EarJudge.settled("Feneri aç.", knows = true, phone = null, large = null))
+        assertTrue(EarJudge.settled("Liva saat kaç?", knows = true, phone = "riva saat kaç", large = null))
+        assertTrue(EarJudge.settled("Liva saat kaç?", knows = true, phone = "liva", large = null))
+        assertFalse("nobody else, and it is no known command", EarJudge.settled("Feneri aç.", knows = false, phone = null, large = null))
+        assertFalse("another says something else", EarJudge.settled("Feneri aç.", knows = true, phone = "pencereyi", large = null))
+        assertFalse(EarJudge.settled("Feneri aç.", knows = true, phone = null, large = "Pencereyi aç."))
+        assertFalse("more words will come", EarJudge.settled("Helenim'e", knows = true, phone = "helenim'e", large = "Helenim'e"))
+    }
+
+    @Test
     fun wordsOnlyOneHeardAreAskedBack() {
         assertTrue(pick(null, Said("feneri aç"), Silent)!!.unsure)
         assertTrue(pick(null, Silent, Said("feneri aç"))!!.unsure)

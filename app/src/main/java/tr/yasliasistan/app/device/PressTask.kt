@@ -76,6 +76,27 @@ internal class PressTask {
         }, SWITCH_MS)
     }
 
+    /** The video's own bar first (YouTube does not listen to the forward key); a player that is not on the screen gets the key. */
+    fun seek(seconds: Int?, key: tr.yasliasistan.core.decision.MediaKey, done: (DeviceResult) -> Unit, byKey: () -> DeviceResult) {
+        val pressed = { byKey().let { if (it is DeviceResult.Done && it.text == DailyTexts.mediaDone(key)) DeviceResult.Done(DailyTexts.seekTried()) else it } }
+        val runner = ScreenActions.runner ?: return done(pressed())
+        fun step(p: tr.yasliasistan.core.action.StepPlanner, patience: Long) = TaskStep(p, explore = null, name = "çubuk", verify = false, approved = true, told = false, patienceMs = patience)
+        fun attempt(hidden: Boolean) {
+            val bar = tr.yasliasistan.core.guide.PlayBar.Seek(seconds)
+            val show = if (hidden) listOf(step(tr.yasliasistan.core.guide.PlayBar.show, 0)) else emptyList()
+            runner.runTask(show + listOf(step(bar.first, 700), step(bar.second, 700), step(bar.check, 1_200))) { outcome ->
+                SafeLog.event(TAG, "seek hidden=$hidden ${outcome::class.java.simpleName}")
+                when {
+                    outcome is TaskOutcome.Completed -> done(DeviceResult.Done(DailyTexts.mediaDone(key)))
+                    outcome is TaskOutcome.Stopped -> done(DeviceResult.Failed(null, final = true))
+                    outcome.stepsDone == 0 && !hidden -> attempt(hidden = true)
+                    else -> done(pressed())
+                }
+            }
+        }
+        attempt(hidden = false)
+    }
+
     companion object {
         private const val TAG = "PressTask"
         private const val OPEN_MS = 700L

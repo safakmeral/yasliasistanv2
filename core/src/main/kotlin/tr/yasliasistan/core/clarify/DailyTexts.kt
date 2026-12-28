@@ -525,6 +525,9 @@ object DailyTexts {
         MediaKey.PLAY -> "Devam ettiriyorum."
         MediaKey.NEXT -> "Sıradakine geçiyorum."
         MediaKey.PREVIOUS -> "Öncekine dönüyorum."
+        MediaKey.FORWARD -> "İleri alıyorum."
+        MediaKey.BACK -> "Geri alıyorum."
+        MediaKey.RESTART -> "Başa alıyorum."
     }
 
     fun confirmMedia(k: MediaKey) = when (k) {
@@ -532,13 +535,22 @@ object DailyTexts {
         MediaKey.PLAY -> "Devam ettireyim mi?"
         MediaKey.NEXT -> "Sıradakine geçeyim mi?"
         MediaKey.PREVIOUS -> "Öncekine döneyim mi?"
+        MediaKey.FORWARD -> "İleri alayım mı?"
+        MediaKey.BACK -> "Geri alayım mı?"
+        MediaKey.RESTART -> "Başa alayım mı?"
     }
+
+    /** The key was pressed, but nobody can see whether the player listened. */
+    fun seekTried() = "Denedim. Olmadıysa ekrandaki çubuğu parmağınızla kaydırın."
 
     fun mediaDone(k: MediaKey) = when (k) {
         MediaKey.PAUSE -> "Durdurdum."
         MediaKey.PLAY -> "Devam ediyor."
         MediaKey.NEXT -> "Sıradakine geçtim."
         MediaKey.PREVIOUS -> "Öncekine döndüm."
+        MediaKey.FORWARD -> "İleri aldım."
+        MediaKey.BACK -> "Geri aldım."
+        MediaKey.RESTART -> "Baştan başlattım."
     }
 
     fun play(p: DailyAction.Play) = "YouTube'da açıyorum: ${p.query}."

@@ -22,6 +22,8 @@ object UtteranceEnd {
         "goster", "gosterir", "ogret", "ogretir", "anlat", "cal", "calar", "oku", "okur", "buyut", "buyutur", "kucult", "kucultur", "kur", "kurar",
         "hatirlat", "hatirlatir", "arttir", "artir", "azalt", "yukselt", "kis", "bul", "cek", "sil", "ekle", "baslat", "durdur", "git", "getir",
         "indir", "ayarla", "yap", "yapar", "misin", "musun", "misiniz", "musunuz", "istiyorum", "lazim", "nedir", "kac", "nasil", "var",
+        // Questions and answers that end on another word.
+        "mi", "mu", "ne", "neler", "nerede", "nerde", "neresi", "kim", "kimdir", "kimin", "hangisi", "neden", "niye", "kaca", "kacta", "kacti", "yok", "bak", "bakar", "kapa", "gec", "degistir", "temizle", "iptal", "olacak", "oldu", "konus", "cevir", "hesapla",
     )
     private val openWords = setOf("ve", "ile", "bir", "bana", "icin", "diye", "su", "bu", "o", "en", "daha", "cok", "sonra", "ama", "de", "da", "sey", "yani")
     private val openEndings = listOf("dan", "den", "tan", "ten", "a", "e", "yi", "yu", "ni", "nu", "mi", "mu", "zi", "ri", "li")

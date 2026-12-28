@@ -103,7 +103,25 @@ internal object MediaIntents {
     private fun isThing(w: String) = Regex("^(muzig|muzik|sarki|turku|video|film|ilahi|calan)\\w*$").matches(w)
     private val glue = setOf("sey", "seyi", "olan", "ettir", "ettirir", "et", "etsin", "etsene", "calmasin", "dursun", "oynatmayi", "calmayi", "telefonda", "su", "anda")
 
+    private val AMOUNT = "((biraz|bir|az|\\S+( \\S+)?) ?(saniye|dakika|sn|dk)?(lik|luk)? )?"
+    private val seek = Regex("^(videoyu |video |sarkiyi |filmi |muzigi |turkuyu |diziyi )?$AMOUNT(ileri|geri|ileriye|geriye) (sar|al|git|atla|gec|sarar|alir)(sana|iver)?( $AMOUNT)?$")
+    private val restart = Regex("^(videoyu |video |sarkiyi |filmi |muzigi |turkuyu |diziyi )?(en )?(basa (sar|al|don|git)|bastan (baslat|oynat|cal|al|ac))(sana|iver|ir|ar)?$")
+
+    /** "Videoyu on saniye ileri al", "başa sar". "Geri al" alone means our own last job. */
+    private fun move(t: List<String>): Decision? {
+        val text = t.filterNot { it in setOf("lutfen", "simdi", "hemen", "misin", "tekrar", "yeniden") }.joinToString(" ")
+        if (restart.matches(text)) return Daily.act(DailyAction.PressMedia(MediaKey.RESTART), DailyTexts.media(MediaKey.RESTART), DailyTexts.confirmMedia(MediaKey.RESTART))
+        if (!seek.matches(text)) return null
+        val timed = t.any { it.startsWith("saniye") || it.startsWith("dakika") || it == "sn" || it == "dk" }
+        if (!timed && t.none(::isThing) && t.none { it.startsWith("sar") }) return null
+        val key = if (t.any { it.startsWith("ileri") }) MediaKey.FORWARD else MediaKey.BACK
+        val amount = tr.yasliasistan.core.asr.TurkishNumbers.toDigits(t).firstNotNullOfOrNull { it.toIntOrNull() } ?: if (timed) 1 else 10
+        val seconds = if (t.any { it.startsWith("dakika") || it == "dk" }) amount * 60 else amount
+        return Daily.act(DailyAction.PressMedia(key, seconds.coerceIn(5, 600)), DailyTexts.media(key), DailyTexts.confirmMedia(key))
+    }
+
     fun decide(t: List<String>): Decision? {
+        move(t)?.let { return it }
         val rest = Daily.rest(t)
         val next = rest.any { it.startsWith("siradaki") || it.startsWith("sonraki") || it.startsWith("oburu") || it == "digerine" }
         val previous = rest.any { it.startsWith("onceki") }

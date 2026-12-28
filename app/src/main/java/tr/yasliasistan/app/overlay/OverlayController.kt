@@ -42,6 +42,12 @@ class OverlayController(
     private val pill = StatusPillView(context, callbacks::onStopPressed)
     private var pillShown = false
 
+    // The light along the edge, whenever the label is there; never touchable, never read.
+    private val glow = EdgeGlowView(context)
+    private val glowParams = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        .apply { flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE }
+    private var glowShown = false
+
     // "Yazarak söyle" (G-11, FG-04), only with "Yazı desteği": others answer by voice.
     private val type = TypeButtonView(context, callbacks::onTypePressed)
     private val typeParams = overlayParams(
@@ -96,6 +102,7 @@ class OverlayController(
         removeIfShown(confirm, confirmShown).also { confirmShown = false }
         removeIfShown(type, typeShown).also { typeShown = false }
         removeIfShown(pill, pillShown).also { pillShown = false }
+        removeIfShown(glow, glowShown).also { glowShown = false }
         removeIfShown(bubble, bubbleShown).also { bubbleShown = false }
     }
 
@@ -128,9 +135,22 @@ class OverlayController(
             removeIfShown(bubble, true)
             bubbleShown = false
         }
+        renderGlow((newState.pillVisible || stepConfirm) && attached)
         renderPill((newState.pillVisible || stepConfirm) && attached)
         renderType(newState.typeVisible && writing && attached)
         renderConfirm((newState.confirmVisible || stepConfirm) && writing && attached)
+    }
+
+    private fun renderGlow(visible: Boolean) {
+        if (visible) glow.render(state.bubbleLook)
+        if (visible && !glowShown) {
+            windowManager.addView(glow, glowParams)
+            OwnOverlayWindows.register(glow)
+            glowShown = true
+        } else if (!visible && glowShown) {
+            removeIfShown(glow, true)
+            glowShown = false
+        }
     }
 
     private fun renderPill(visible: Boolean) {

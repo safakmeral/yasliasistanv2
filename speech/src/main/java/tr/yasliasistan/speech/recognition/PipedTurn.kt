@@ -180,6 +180,13 @@ class PipedTurn(
         finish(TranscriptFilter.usableText(raw)?.let { SpeechOutcome.Heard(it, partialOnly = true) } ?: SpeechOutcome.NothingHeard)
     }
 
+    val words: String get() = text()
+
+    /** The other recognizers are sure of the whole sentence already. */
+    fun settle(heard: SpeechOutcome.Heard) {
+        if (open && !ending) finish(heard)
+    }
+
     fun finishRequested() = requestEnd()
 
     fun cancelRequested() = finish(SpeechOutcome.Cancelled)

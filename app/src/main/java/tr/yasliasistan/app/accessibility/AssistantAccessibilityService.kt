@@ -292,7 +292,10 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             alongside = ears::listensAlongside,
             announceAfterMs = ANNOUNCE_AFTER_MS,
             sayingNow = { AssistantVoice.caption.value },
-        ).also { AssistantVoice.setBeforeSpeak(it::onBeforeSpeech) }
+        ).also {
+            AssistantVoice.setBeforeSpeak(it::onBeforeSpeech)
+            tr.yasliasistan.speech.ears.WholeCommands.knows = it::knowsWhole
+        }
     }
 
     private fun phoneLocked() = getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == true
@@ -604,6 +607,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         AssistantVoice.setBeforeSpeak(null)
         session?.close()
         session = null
+        tr.yasliasistan.speech.ears.WholeCommands.knows = { false }
         planLayer = null
         screenReader = null
         worker?.shutdown()

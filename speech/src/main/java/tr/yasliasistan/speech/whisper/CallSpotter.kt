@@ -5,6 +5,9 @@ interface CallSpotter {
     /** One frame of the microphone; how sure it is that the word has just ended (0..1), below 0 = nothing new to say. */
     fun hear(frame: ShortArray, length: Int): Float
 
+    /** Forgets everything heard and is ready for a new microphone at once. */
+    fun reset()
+
     /** Lets the models go; it is not used after this. */
     fun close()
 }

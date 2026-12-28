@@ -119,7 +119,13 @@ class AndroidDeviceActions(
             is DailyAction.ReadScreen -> things.readScreen(action.notifications, done)
             is DailyAction.LookUp -> LookUpTask(context, masking) { daily.run(it) }.run(action, done)
             is DailyAction.WithPerson -> withPerson(action, done)
-            is DailyAction.PressMedia -> if (action.key == tr.yasliasistan.core.decision.MediaKey.PAUSE) sound.pause(done) else done(run(action))
+            is DailyAction.PressMedia -> when (action.key) {
+                tr.yasliasistan.core.decision.MediaKey.PAUSE -> sound.pause(done)
+                tr.yasliasistan.core.decision.MediaKey.FORWARD -> PressTask().seek(action.seconds, action.key, done) { run(action) }
+                tr.yasliasistan.core.decision.MediaKey.BACK -> PressTask().seek(-action.seconds, action.key, done) { run(action) }
+                tr.yasliasistan.core.decision.MediaKey.RESTART -> PressTask().seek(null, action.key, done) { run(action) }
+                else -> done(run(action))
+            }
             is DailyAction.WriteComment -> CommentTask(context, findWay).run(action, done)
             is DailyAction.Play -> PlayTask(context).run(action, done, onMissing = { done(daily.run(action)) })
             is DailyAction.Press -> PressTask().run(action, done, onMissing = { done(DeviceResult.Failed(null)) })

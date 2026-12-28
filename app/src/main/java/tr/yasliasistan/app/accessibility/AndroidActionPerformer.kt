@@ -111,7 +111,7 @@ internal class AndroidActionPerformer(
     override fun setSlider(target: ScreenElement, to: Float?, by: Float, touch: Boolean): Boolean {
         if (target.secret) return false
         center(target)?.let(indicator::showTap)
-        val node = finder.find(target.windowId, target.bounds, NodeNeed.RANGE) ?: return false
+        val node = finder.find(target.windowId, target.bounds, NodeNeed.RANGE) ?: return movePlayBar(target, to, by)
         return try {
             val range = node.rangeInfo ?: return false
             val span = range.max - range.min
@@ -140,6 +140,23 @@ internal class AndroidActionPerformer(
         } finally {
             recycleNode(node)
         }
+    }
+
+    /**
+     * A bar that tells its place only in words (a video's): dragged from where it is, or moved by one of its own
+     * notches (no [to]). Not touched at the wanted place: YouTube does not listen to that, and its full screen
+     * button is right there.
+     */
+    private fun movePlayBar(target: ScreenElement, to: Float?, by: Float): Boolean {
+        if (to == null) {
+            val way = if (by > 0) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            return nodeAction(target, NodeNeed.CLICK, way)
+        }
+        val at = tr.yasliasistan.core.guide.PlayBar.read(target.label) ?: return false
+        val bar = ScrollGeometry.visible(target.bounds, screenBounds())
+        if (bar.isEmpty) return false
+        fun point(share: Float) = Point((bar.left + bar.width * share).toInt().coerceIn(bar.left + 2, bar.right - 2), bar.centerY)
+        return gestures.swipe(Swipe(point(at.now.toFloat() / at.all), point(to)))
     }
 
     /** A swipe between launcher pages, without an arrow on the screen. */
