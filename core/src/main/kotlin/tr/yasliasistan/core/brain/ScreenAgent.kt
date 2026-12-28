@@ -8,6 +8,7 @@ import tr.yasliasistan.core.action.ScrollDirection
 import tr.yasliasistan.core.action.ScrollLength
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.log.SafeLog
+import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
 
@@ -52,10 +53,10 @@ interface AgentWorld {
  */
 class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard = PressGuard()) {
 
-    /** [approved]: the user has said yes to this very job, sending included. */
-    fun run(wish: String, notes: List<String> = emptyList(), approved: Boolean = false): AgentResult {
+    /** [approved]: the user has said yes to this very job, sending included. [showOnly]: a page is wanted, nothing may be switched on it. */
+    fun run(wish: String, notes: List<String> = emptyList(), approved: Boolean = false, showOnly: Boolean = false): AgentResult {
         val numbers = PrivateNumbers()
-        val goal = numbers.hide(wish) + if (approved) " (kullanıcı onayladı)" else ""
+        val goal = numbers.hide(wish) + (if (approved) " (kullanıcı onayladı)" else "") + if (showOnly) AgentPrompt.SHOW_ONLY else ""
         val steps = ArrayList<String>()
         val way = ArrayList<String>()
         val until = world.now() + MAX_MS
@@ -97,7 +98,9 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                         break
                     }
                     else -> {
-                        val did = step(move, screen, thought.moves.getOrNull(i + 1), numbers, approved)
+                        val did = step(move, screen, thought.moves.getOrNull(i + 1), numbers, approved, showOnly)
+                        // A no is the end of the job, not the beginning of a way around it.
+                        if (did.refused) return AgentResult.Stopped
                         steps += did.told
                         if (did.worked) way += did.told.substringBefore(" →")
                         if (did.lookAgain) break
@@ -118,9 +121,9 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         return false
     }
 
-    private class Did(val told: String, val worked: Boolean, val lookAgain: Boolean)
+    private class Did(val told: String, val worked: Boolean, val lookAgain: Boolean, val refused: Boolean = false)
 
-    private fun step(move: AgentMove, seen: ScreenSnapshot, next: AgentMove?, numbers: PrivateNumbers, approved: Boolean): Did {
+    private fun step(move: AgentMove, seen: ScreenSnapshot, next: AgentMove?, numbers: PrivateNumbers, approved: Boolean, showOnly: Boolean): Did {
         val e = move.on?.let(seen::element)
         val name = move.kind.wire + (move.on?.let { " $it" }.orEmpty()) + (if (e == null || e.secret || e.editable) "" else e.label?.let { " \"${numbers.hide(it).take(60)}\"" }.orEmpty())
         fun no(why: String) = Did("$name → olmadı: $why", worked = false, lookAgain = true)
@@ -128,7 +131,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             MoveKind.TAP, MoveKind.LONG_PRESS -> {
                 e ?: return no("bu numarada öge yok")
                 world.closed(e.packageName)?.let { return no(it) }
-                if (!approved && guard.needsYes(e, seen) && !world.mayPress(e.label.orEmpty())) return no("kullanıcı istemedi; bu düğmeye basma")
+                if (showOnly && (e.checkable || e.role in SWITCHES)) return no("yalnız gösterilmesi istendi, ayar değiştirilmez; sayfa açıksa iş bitti")
+                if (!approved && guard.needsYes(e, seen) && !world.mayPress(e.label.orEmpty())) return Did(name, worked = false, lookAgain = true, refused = true)
                 if (move.kind == MoveKind.TAP) ScreenAction.Tap(ElementRef.of(e)) else ScreenAction.LongPress(ElementRef.of(e))
             }
             MoveKind.TYPE -> {
@@ -207,5 +211,6 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         const val LOOK_MS = 700L
         const val WAIT_MS = 1_200L
         const val SAME_PLACE = 40
+        val SWITCHES = setOf(ElementRole.SWITCH, ElementRole.CHECKBOX, ElementRole.RADIO)
     }
 }

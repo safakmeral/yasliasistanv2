@@ -22,10 +22,11 @@ object NameSearch {
             if (parts.isEmpty()) return@mapNotNull null
             val whole = alike(wanted, parts.joinToString(""))
             // Any run of the saved words against the whole of what was said: "Emir Can" in "Emircan Yılmaz".
-            val run = parts.indices.maxOf { i -> (i until parts.size).maxOf { j -> alike(wanted, parts.subList(i, j + 1).joinToString("")) } }
-            // Any run of the spoken words: "Ayşe teyze" said, "Ayşe Yılmaz" saved.
-            val said = words.maxOf { w -> parts.maxOf { alike(w, it) } }
-            val score = maxOf(whole, run * 0.95, said * 0.85)
+            val runs = parts.indices.flatMap { i -> (i until parts.size).map { j -> parts.subList(i, j + 1).joinToString("") } }
+            val run = runs.maxOf { alike(wanted, it) }
+            // One word of what was said: "Ayşe teyze" said, "Ayşe Yılmaz" saved. A word that only sounds a little like it says nothing.
+            val said = words.maxOf { w -> runs.maxOf { alike(w, it) } }.takeIf { it >= SURE } ?: 0.0
+            val score = maxOf(whole, run * 0.95, said * PART)
             if (score < ENOUGH) null else Hit(c, if (whole >= 1.0) 1.0 else minOf(score, 0.99))
         }.sortedByDescending { it.closeness }
         val best = hits.firstOrNull()?.closeness ?: return emptyList()
@@ -55,7 +56,8 @@ object NameSearch {
         return row[b.length]
     }
 
-    private const val ENOUGH = 0.6
+    private const val ENOUGH = 0.7
     private const val SURE = 0.9
+    private const val PART = 0.75
     private const val SPREAD = 0.25
 }

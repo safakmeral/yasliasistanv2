@@ -39,7 +39,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         val devices: DeviceActions
 
         /** Starts a job on the screen; the one before gives way. [then] on the main thread. */
-        fun onScreen(goal: String, notes: List<String>, then: (AgentResult) -> Unit)
+        fun onScreen(goal: String, notes: List<String>, showOnly: Boolean, then: (AgentResult) -> Unit)
         fun screenNow(then: (String) -> Unit)
 
         /** News for the model about the job on the screen. */
@@ -79,7 +79,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
             }
             "onayla" -> approve(arg("cevap"), answer)
             "hazir_is" -> ready(arg("komut"), answer)
-            "ekranda_yap" -> onScreen(arg("hedef"), answer)
+            "ekranda_yap" -> onScreen(arg("hedef"), answer, showOnly = arg("tur").lowercase().startsWith("g"))
             "ekrana_cevap" -> question.let { q ->
                 if (q == null) answer(state("bekleyen soru yok"))
                 // The model likes to answer the question itself.
@@ -87,7 +87,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                 else {
                     question = null
                     q.second(arg("cevap"))
-                    answer(state("iletildi", "Sonucu bildirimle gelir, şimdi konuşma"))
+                    answer(seen(state("iletildi", "Sonucu bildirimle gelir")))
                 }
             }
             "ekrana_bak" -> phone.screenNow { answer(buildJsonObject { put("ekran", it) }) }
@@ -143,7 +143,8 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                     }
                 }
             }
-            if (hits.isEmpty()) put("durum", "benzeyen kayıt yok")
+            if (hits.isEmpty()) put("durum", "rehberde yok; kullanıcıya söyle")
+            else if (hits[0].closeness < 0.8) put("durum", "aynı ad yok, yalnız bunlar biraz benziyor; söylenen kişi bunlardan biri olamazsa rehberde olmadığını söyle")
         })
     }
 
@@ -215,10 +216,10 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         else -> false
     }
 
-    private fun onScreen(goal: String, answer: (JsonObject) -> Unit) {
+    private fun onScreen(goal: String, answer: (JsonObject) -> Unit, showOnly: Boolean = false) {
         question = null
         val began = android.os.SystemClock.elapsedRealtime()
-        phone.onScreen(goal, lessons.waysTo(goal)) { r ->
+        phone.onScreen(goal, lessons.waysTo(goal), showOnly) { r ->
             SafeLog.event(TAG, "screen job ${r.javaClass.simpleName} in ${android.os.SystemClock.elapsedRealtime() - began} ms")
             question = null
             when (r) {

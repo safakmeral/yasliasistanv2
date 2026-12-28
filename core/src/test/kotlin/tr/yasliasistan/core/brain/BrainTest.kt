@@ -29,6 +29,8 @@ class BrainTest {
         assertTrue(hits[1].closeness < 1.0)
         assertEquals("Ozan Site", first("Ozan Site"))
         assertTrue(NameSearch.find("Kübra", people).isEmpty())
+        // Phone, 28.12.2026: a surname that only sounds a little like a word of another entry brought that one.
+        assertTrue(NameSearch.find("Kerem Demirci", listOf(ContactName("9", "Mavi Kort Tenisi"))).isEmpty())
     }
 
     @Test fun numbersAreHiddenAndComparable() {
@@ -101,8 +103,16 @@ class BrainTest {
     @Test fun sendingNeedsAYesUnlessTheJobHasIt() {
         val page = screen(el(1, ElementRole.BUTTON, "Gönder"))
         fun phone() = Phone(mutableListOf(move("dokun", 1), move("bitti")), page)
-        phone().let { ScreenAgent(it).run("mesaj"); assertEquals(listOf("Gönder"), it.pressed); assertTrue(it.done.isEmpty()) }
+        phone().let { assertEquals(AgentResult.Stopped, ScreenAgent(it).run("mesaj")); assertEquals(listOf("Gönder"), it.pressed); assertTrue(it.done.isEmpty()) }
         phone().let { ScreenAgent(it).run("mesaj", approved = true); assertTrue(it.pressed.isEmpty()); assertEquals(1, it.done.size) }
+    }
+
+    /** Phone, 28.12.2026: "ekran koruyucu ayarını aç" also switched the screen saver on. */
+    @Test fun aPageThatIsOnlyWantedOpenIsNotChanged() {
+        val page = screen(el(1, ElementRole.SWITCH, "Ekran koruyucuyu kullan"))
+        fun phone() = Phone(mutableListOf(move("dokun", 1), move("bitti")), page)
+        phone().let { assertTrue(ScreenAgent(it).run("ayarı aç", showOnly = true) is AgentResult.Done); assertTrue(it.done.isEmpty()) }
+        phone().let { ScreenAgent(it).run("etkinleştir"); assertEquals(1, it.done.size) }
     }
 
     @Test fun ordinaryButtonsAreNotAskedAbout() {

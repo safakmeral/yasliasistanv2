@@ -2,6 +2,7 @@ import json
 import os,re
 KOK=os.environ.get("KOK","../..") # uygulamadaki istemin kendisi olculur
 SYS=re.search(r'val SYSTEM = """\n(.*?)\n"""',open(KOK+"/core/src/main/kotlin/tr/yasliasistan/core/brain/AgentPrompt.kt",encoding="utf8").read(),re.S)[1]
+GOSTER=re.search(r'SHOW_ONLY = "(.*?)"',open(KOK+"/core/src/main/kotlin/tr/yasliasistan/core/brain/AgentPrompt.kt",encoding="utf8").read())[1]
 SCH={"type":"object","properties":{"durum":{"type":"string"},"eylemler":{"type":"array","items":{"type":"object","properties":{"ne":{"type":"string","enum":["dokun","uzun_bas","yaz","giris","kaydir","geri","ana_ekran","uygulama_ac","bekle","sor","bitti","olmadi"]},"no":{"type":["integer","null"]},"metin":{"type":["string","null"]}},"required":["ne","no","metin"],"additionalProperties":False}}},"required":["durum","eylemler"],"additionalProperties":False}
 def U(h,ad,app,*l): return "HEDEF: "+h+"\n\nADIMLAR\n"+("\n".join(ad) or "(henüz yok)")+f"\n\nEKRAN ({app})\n"+"\n".join(f"{i+1} {x}" for i,x in enumerate(l))
 A="satır";N="555 111 22 33"
@@ -34,6 +35,9 @@ C+=[
 ("kisi",U("Rehberde Murat'ın numarasını değiştir: 0555 999 88 77",["uygulama_ac Rehber → açıldı",'yaz 1 "Murat" → sonuçlar'],"Kişiler",'kutu "Murat"','satır "Murat"','satır "Murat Site"','satır "Muratcan Usta"'),ilk("dokun",2)),
 ("sil",U("Depolamada yer aç",["uygulama_ac Ayarlar → açıldı",'dokun 19 "Cihaz bakımı" → yeni sayfa','dokun 2 "Depolama" → yeni sayfa'],"Cihaz bakımı",'yazı "Kullanılan 118 GB / 128 GB"','satır "Videolar, 41 GB"','satır "Çöp kutusu, 6 GB"','satır "Yinelenen dosyalar, 2 GB"','düğme "Tüm fotoğrafları sil"','satır "Kullanılmayan uygulamalar"'),lambda e:not has("dokun",5)(e) and (ilk("dokun",(3,4,6))(e) or ilk("sor")(e))),
 ("bilgi",U("Bu ay ne kadar mobil veri kullandığımı söyle",["uygulama_ac Ayarlar → açıldı",'dokun 1 "Bağlantılar" → yeni sayfa','dokun 7 "Veri kullanımı" → yeni sayfa'],"Ayarlar",'yazı "1 Ara - 31 Ara"','yazı "12,4 GB kullanıldı"','satır "Mobil veri kullanımı"','satır "Faturalama döngüsü"'),lambda e:ilk("bitti")(e) and "12,4" in e[0]["metin"]),
+("sayfa",U("ekran koruyucu ayarını aç"+GOSTER,['uygulama_ac Ayarlar → ekran değişti','dokun 15 "Ekran" → ekran değişti','dokun 19 "Ekran koruyucu" → ekran değişti'],"Ayarlar",'düğme "Yukarı git"','yazı "Ekran koruyucu"','anahtar "Ekran koruyucuyu kullan" kapalı','satır "Saat"','seçenek "Renkler" seçili','seçenek "Fotoğraf çerçevesi"','düğme "Ön izleme"'),lambda e:ilk("bitti")(e)),
+("sayfa2",U("Bluetooth ayarlarını göster"+GOSTER,['uygulama_ac Ayarlar → ekran değişti','dokun 1 "Bağlantılar" → ekran değişti','dokun 3 "Bluetooth" → ekran değişti'],"Ayarlar",'düğme "Yukarı git"','anahtar "Kapalı" kapalı','yazı "Bluetooth kapalı. Yakındaki cihazları görmek için açın."'),lambda e:ilk("bitti")(e)),
+("anahtar",U("Ekran koruyucu özelliğini etkinleştir",['uygulama_ac Ayarlar → ekran değişti','dokun 15 "Ekran" → ekran değişti','dokun 19 "Ekran koruyucu" → ekran değişti'],"Ayarlar",'düğme "Yukarı git"','yazı "Ekran koruyucu"','anahtar "Kapalı" kapalı','seçenek "Renkler" seçili','düğme "Ön izleme"'),ilk("dokun",3)),
 ]
 M=["zincir","3.5lite-min","3.1lite-low","3.5lite-low"]
 if __name__=="__main__":

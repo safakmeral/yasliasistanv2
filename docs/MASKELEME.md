@@ -1,5 +1,7 @@
 # Maskeleme Belirtimi (G-03)
 
+> **Yürürlükten kalktı (28.12.2026).** Yeni beyinle birlikte maskeleme kodu, sözlükleri ve test korpusu silindi; son hâli git'te `silme-oncesi` etiketinde. Bugün gizlenenler: şifre kutuları, kart, TC kimlik, IBAN ve telefon numaraları, doğrulama kodları; banka uygulamalarının ekranı hiç gitmez (`core/.../brain/PrivateNumbers.kt`, `NumberRules.kt`). Ekrandaki öbür yazılar ve söylenen ada benzeyen rehber adları Google'a gider (kullanıcının kararı, 28.12.2026). Bu belge tarihsel kayıt olarak duruyor.
+
 Sürüm 1, 17.11.2026. Kapsadığı gereksinimler: DOĞ-02, NFG-46, NFG-50, NFG-51, NFG-71, NFG-79, FG-79. Kodlayacak görevler: G-31 (komut metni), G-32 (ekran özeti ve son denetim).
 Test korpusu: `core/src/test/resources/mask-corpus.json` (201 örnek). Korpusu üreten ve denetleyen betik: `tools/mask_corpus_gen.py` (`python tools/mask_corpus_gen.py core/src/test/resources/mask-corpus.json`). Korpustaki sözlükler ve ayarlar (`sozlukler`, `ayarlar`) bu belgenin **bağlayıcı parçasıdır**; G-31/G-32 aynı listeleri kullanır (ürün kodunda `main/resources` altına kopyalanabilir).
 

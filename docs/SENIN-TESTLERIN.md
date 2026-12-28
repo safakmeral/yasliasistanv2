@@ -15,7 +15,23 @@ Uygulamanın adı Levi, ona **"Liva"** diye sesleniyorsun.
 
 ---
 
-## 0. Önce bunları dene (28.12.2026 gecesi yapılanlar)
+## 0. Yeni beyin: önce bunları dene (15. sürüm)
+Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçbiri denenmedi. Android bir izin penceresi açarsa düğmesine sen bas; Levi kendisi devam eder.
+
+| No | Yap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| Y1 | "Liva", ışık yanınca "feneri aç" | Konuşmadan yapar | Sessiz denendi | |
+| Y2 | "Liva, Müslüm Gürses'ten Nilüfer çal" | Çalar, konuşmaz, birkaç saniyede sessizce kapanır, müzik kısık kalmaz | Sessiz denendi; ses düzeyi kulakla denenmedi | |
+| Y3 | Levi konuşurken üstüne konuş | Susar, seni dinler | Sessiz denendi; hoparlör yankısıyla denenmedi | |
+| Y4 | "Kapan" | Hemen, sessizce kapanır; video durmaz | Sessiz denendi | |
+| Y5 | Rehberindeki bir adı "ara" de, sorunca "hayır" | Doğru kişiyi bir kez sorar, aramaz | Sessiz denendi | |
+| Y6 | Rehberinde olmayan bir adı "ara" de | Kayıtlı olmadığını söyler | Sessiz denendi | |
+| Y7 | İstanbulkart uygulamasında numaranı yazdırıp devam ettir | Numarayı tam yazar, izin sormaz | Yalnız benim örnek sayfamda denendi | |
+| Y8 | "Ekran koruyucu ayarını aç" | Yalnız sayfayı açar, ayarı değiştirmez | Sessiz denendi | |
+| Y9 | Levi'nin bilmediğini düşündüğün bir iş iste | Yolunu ekranda bulur ya da neden olmadığını söyler | Birkaç işle sessiz denendi | |
+| Y10 | WhatsApp'tan mesaj gönder | Okur, bir kez sorar, gönderir | **Denenmedi** | |
+
+## 0b. Önceki sürümlerden kalanlar
 Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denenmedi.
 
 | No | Yap | Beklenen | Durum | Sonuç |

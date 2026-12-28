@@ -68,8 +68,11 @@ class TalkProbeActivity : Activity() {
                 tr.yasliasistan.app.brain.LiveTalk.trace = { Log.i("Iz", it) }
                 val sent = File(context.filesDir, "live").apply { mkdirs() }.resolve("sent.pcm").apply { delete() }
                 tr.yasliasistan.app.brain.LiveTalk.traceSound = { sent.appendBytes(it) }
+                // "offline": as if the live line could not be had, so the old session answers; the phone's internet stays on.
+                val access = tr.yasliasistan.speech.ears.LiveHearing.access
+                if (intent.getBooleanExtra("offline", false)) tr.yasliasistan.speech.ears.LiveHearing.access = { null }
                 Log.i(TAG, "BEGIN")
-                main.postDelayed({ MicSource.replacement = null; tr.yasliasistan.app.brain.LiveTalk.trace = null; tr.yasliasistan.app.brain.LiveTalk.traceSound = null; Log.i(TAG, "END") }, total * 1000L)
+                main.postDelayed({ tr.yasliasistan.speech.ears.LiveHearing.access = access; MicSource.replacement = null; tr.yasliasistan.app.brain.LiveTalk.trace = null; tr.yasliasistan.app.brain.LiveTalk.traceSound = null; Log.i(TAG, "END") }, total * 1000L)
             }.start()
         }
         finish()

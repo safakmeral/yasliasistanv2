@@ -1,5 +1,7 @@
 # G-43 Gömme modeli ölçümü (görev belleği, TK-05 / V-03)
 
+> Gömme modeli ve ölçüm betikleri 28.12.2026'da silindi (yeni beyin kullanmıyor); git'te `silme-oncesi` etiketinde.
+
 Tarih: 17.11.2026. Gereksinimler: FG-44, NFG-72, NFG-27, NFG-74, TK-05.
 
 ## 1. Seçilen model ve çalışma zamanı

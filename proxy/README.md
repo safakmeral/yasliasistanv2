@@ -54,9 +54,13 @@ Hata yanıtı: `{ "v": 1, "ok": false, "error": "<KOD>", "on_device"?: true, "fi
 
 `on_device: true` olan her kodda uygulama cihaz içi özelliklerle (kurallar + kayıtlı görevler) sürer.
 
+## Ekran ajanı: `POST /v1/agent`
+
+28.12.2026'dan beri uygulama yalnız bunu ve `/v1/listen` kapısını kullanır; `/v1/generate` artık uygulamadan çağrılmıyor ve 2. aşamada silinecek. Gövde `/v1/generate` ile aynıdır; sınırlar daha geniş (`system` 16.000, `user` 60.000 karakter, gövde 96 KB, dakikada 90 istek) ve modeller `AGENT_CHAIN` sırasındadır. Yalnız ölçüm için `pick` alanı zincirden tek modeli seçer.
+
 ## Canlı dinleme: `GET /v1/listen` (WebSocket)
 
-Kullanıcı "Sizi daha iyi duymam" iznini açtıysa uygulama sesi buradan Google `gemini-transcribe-live-1` modeline taşır (`src/listen.js`). Aynı erişim kodu istenir; dakikada en çok 40 bağlantı. Ses saklanmaz ve günlüğe yazılmaz; Google ücretsiz hizmete gelen veriyi ürün geliştirmede kullanabilir.
+Kullanıcı "Sizi daha iyi duymam" iznini açtıysa uygulama sesi buradan Google'a taşır (`src/listen.js`): canlı konuşma için `gemini-4-live`, yedek oturumda yazıya çevirmek için `gemini-transcribe-live-1`. Aynı erişim kodu istenir; dakikada en çok 40 bağlantı. Ses saklanmaz ve günlüğe yazılmaz; Google ücretsiz hizmete gelen veriyi ürün geliştirmede kullanabilir.
 
 ## Model zinciri (V-22, `docs/DOGRULAMALAR.md` §5)
 

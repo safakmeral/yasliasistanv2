@@ -124,3 +124,6 @@ Plan
 15. [x] Güvenlik ve akıcılık (12. versiyon): söylenmeyen ayar sorulmadan değişmez; bulut beklenirken gelen yeni komut bekletilmez (ekran okunurken verilen "vazgeç" kayboluyordu); yukarı doğru arama; yorumları kapatma; 95 yeni cümle.
 16. [x] Telefon bakımı söyleyişleri (13. versiyon): yavaşlama, yer açma, ekranın kapanması, internetin çalışmaması, acil durum bilgileri; 58 yeni cümle. Ana ekranda "beğen" gibi sözlere anında cevap.
 17. [~] "Neler söyleyebilirim?" sayfası, yeni ikonlar, Konuş düğmesinde nefes halkası, bağlaçsız iki iş, hoparlörden arama, 107 yeni cümle (14. versiyon). Birim testleri geçti; yeni sayfanın görünümü ve hoparlörden arama telefonda denenmedi.
+18. [x] Yeni beyin, 1. aşama (15. versiyon): canlı konuşma, araçlar, ekran ajanı, sessiz kapanma; eski bulut planlayıcısı, maskeleme ve gömme modeli silindi. Telefonda bilgisayar sesiyle sessiz denendi; gerçek insan sesiyle denenmedi. Ölçüm: `docs/olcum/yeni-beyin-2026-12-28.md`.
+19. [ ] Yeni beyin, 2. aşama: ajanın araştırması ve ders çıkarması; vekildeki eski `/v1/generate` kapısının silinmesi.
+20. [ ] Yeni beyin, 3. aşama: "sesimi tanıt" sayfası, "Liva" eğitimi, eski kuralların azaltılması.

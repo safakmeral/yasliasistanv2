@@ -128,7 +128,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
 
         override fun onMessage(text: String) {
             val events = LiveWire.read(text)
-            trace?.let { t -> events.filterNot { it is LiveEvent.Voice || it is LiveEvent.Resume }.forEach { t(it.toString()) } }
+            trace?.let { t -> events.filterNot { it is LiveEvent.Voice || it is LiveEvent.Resume }.forEach { t(if (it is LiveEvent.Call) "$it ${it.args}" else it.toString()) } }
             // The voice does not wait for the main thread.
             events.forEach { if (it is LiveEvent.Voice && !over) voice.play(it.pcm) else if (it == LiveEvent.Interrupted) voice.hush() }
             main.post { if (!over) events.forEach(::on) }

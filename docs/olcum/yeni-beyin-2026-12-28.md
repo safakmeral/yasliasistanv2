@@ -23,3 +23,6 @@ Bilgisayar sesiyle okunmuş uydurma cümleler ve elle yazılmış uydurma ekranl
 | Yayındaki zincir (hepsi birlikte) | 20/20, ortanca 1,46 sn, en uzun 8,8 sn |
 
 İstem, `vaka.py` içindeki 14 durumla bir kez düzeltildi (numara biçimi); eklenen 6 durum düzeltmeden sonra yazıldı. Örnek sayısı küçük, gerçek telefondaki başarıyı göstermez.
+
+## Ek: sayfa göstermek ile ayar değiştirmek (28.12.2026, gece)
+"Ekran koruyucu ayarını aç" için dört denemenin dördünde ajan kapalı anahtarı da açtı; isteme yazılan açık kural sonucu değiştirmedi. Hedefe "yalnız göster" eki konunca üç örnek, dörder deneme: 12/12 doğru. Aynı gün 23 örneklik tam koşuda 18 doğru, 4 sağlayıcı hatası (503), 1 yanlış (numarayı yeniden 0 ile yazma); bu koşu ekten önce yapıldı, sonra yinelenmedi.

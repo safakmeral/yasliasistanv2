@@ -121,17 +121,17 @@ internal class Brain(
     /** One of the phone's own ways is stuck: the agent goes on to [goal], with or without a talk. */
     fun takeTo(goal: String, done: () -> Unit) {
         if (!AppConsents.isGranted(ConsentPurpose.CLOUD_TRANSFER)) return done()
-        onScreen(goal, emptyList()) { done() }
+        onScreen(goal, emptyList(), showOnly = false) { done() }
     }
 
-    private fun onScreen(goal: String, notes: List<String>, then: (AgentResult) -> Unit) {
+    private fun onScreen(goal: String, notes: List<String>, showOnly: Boolean, then: (AgentResult) -> Unit) {
         stopJob()
         val hands = runner() ?: return then(AgentResult.Failed("Erişilebilirlik hizmeti kapalı."))
         val mine = ++jobs
         job = mine
         active = true
         changed()
-        hands.runAgent(Gate, work = { act, isStopped -> ScreenAgent(World(mine, act, isStopped)).run(goal, notes) }, crashed = AgentResult.Stopped) { r ->
+        hands.runAgent(Gate, work = { act, isStopped -> ScreenAgent(World(mine, act, isStopped)).run(goal, notes, showOnly = showOnly) }, crashed = AgentResult.Stopped) { r ->
             if (job == mine) {
                 job = 0
                 active = talk != null
@@ -206,7 +206,7 @@ internal class Brain(
             talk?.end("asked to")
         }
 
-        override fun onScreen(goal: String, notes: List<String>, then: (AgentResult) -> Unit) = this@Brain.onScreen(goal, notes, then)
+        override fun onScreen(goal: String, notes: List<String>, showOnly: Boolean, then: (AgentResult) -> Unit) = this@Brain.onScreen(goal, notes, showOnly, then)
     }
 
     private fun <T> work(does: () -> T, then: (T) -> Unit) {
