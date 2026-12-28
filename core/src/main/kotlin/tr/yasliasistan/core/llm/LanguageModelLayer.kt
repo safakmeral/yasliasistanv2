@@ -111,6 +111,9 @@ interface LlmPhrases {
     /** The page of a matter of taste is open (wallpaper, ringtone): the user chooses. */
     fun chooseYourself(): String = planDone()
 
+    /** The answer is on the page, in a text that is not sent anywhere: the user reads it. */
+    fun answerOnScreen(): String = "Aradığınız bilgi ekranda, buradan bakabilirsiniz."
+
     /** What is said while that page opens. */
     fun openingFix(): String = ""
 }
@@ -166,6 +169,8 @@ class LanguageModelLayer(
     private val talk: () -> List<TalkLog.Exchange> = { emptyList() },
     /** Waits while a page is still opening in the middle of a job; the default does not. */
     private val pause: ((Long) -> Unit)? = null,
+    /** The fixed line about the phone (brand, model, Android version). */
+    private val device: String? = null,
 ) : DecisionLayer, Interpreter {
 
     private enum class Mode { FIRST, ANSWER, REPLAN, STEPS, CONFIRM }
@@ -209,7 +214,7 @@ class LanguageModelLayer(
         /** [failure]: the call itself failed; [badAnswer]: the answer could not be used. */
         class Ended(val text: String, val failure: CloudFailure? = null, val badAnswer: Boolean = false) : Called
 
-        class Reply(val reply: DecodedReply, val on: PlanScreen, val nothingHidden: Boolean = false) : Called
+        class Reply(val reply: DecodedReply, val on: PlanScreen, val nothingHidden: Boolean = false, /** The answer names a text the model could not read. */ val guessed: Boolean = false) : Called
     }
 
     /** The screen a plan's element ids belong to, with the masked labels that were sent (never logged). */
@@ -251,11 +256,26 @@ class LanguageModelLayer(
 
     private fun ask(text: String, mode: Mode): Decision {
         val first = call(text, mode)
+        // "Ayarlar'dan bakabilirsiniz": sent away to do it by hand. The assistant goes and looks itself.
+        if (mode == Mode.FIRST && executor != null && putsOff(first)) {
+            SafeLog.event(TAG, "told to look, looks itself")
+            val steps = call(text, Mode.STEPS)
+            if ((steps as? Called.Reply)?.reply is DecodedReply.Plan) return decided(steps, text, Mode.STEPS)
+        }
         if (!asksForScreenDetail(first)) return decided(first, text, mode)
         // Device finding (backup model): "Depolama hangi satır numarasında?" Nobody can answer that; asked once more.
         SafeLog.event(TAG, "question about the screen itself, asked again")
         val second = call(text, mode, plainStart = true)
         return if (asksForScreenDetail(second)) Decision.Say(phrases.notUnderstood()) else decided(second, text, mode)
+    }
+
+    private fun putsOff(c: Called): Boolean {
+        val said = when (val r = (c as? Called.Reply)?.reply) {
+            is DecodedReply.Answer -> r.text
+            is DecodedReply.CannotDo -> r.reason
+            else -> return false
+        }
+        return PUTS_OFF.containsMatchIn(TurkishText.tokens(said).joinToString(" "))
     }
 
     /** A question about row numbers or places in a menu, instead of about what the user wants. */
@@ -297,7 +317,7 @@ class LanguageModelLayer(
             if (touched != null && prepared.sentScreen?.elements.isNullOrEmpty() && prepared.outsidePage) {
                 return Called.Ended(phrases.pageHandedOver(touched))
             }
-            val extras = PromptExtras(prepared.apps, now = java.time.LocalDateTime.now(), followUp = mode == Mode.ANSWER, stepsOnly = mode == Mode.STEPS, question = prepared.question, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart)
+            val extras = PromptExtras(prepared.apps, now = java.time.LocalDateTime.now(), followUp = mode == Mode.ANSWER, stepsOnly = mode == Mode.STEPS, question = prepared.question, replan = mode == Mode.REPLAN, history = history, recovery = recovery, plainStart = plainStart, device = device)
             fun read(answer: kotlinx.serialization.json.JsonObject): DecodedReply? = when (val parsed = ModelReplyParser.parse(answer)) {
                 is ParseResult.Rejected -> null.also { rejected(parsed.error) }
                 is ParseResult.Ok -> ReplyDecoder(masking, prepared.snapshot, prepared.sentScreen, prepared.apps).decode(parsed.reply)
@@ -322,6 +342,7 @@ class LanguageModelLayer(
                 if (mode == Mode.REPLAN || mode == Mode.STEPS) (decoded as? DecodedReply.Means)?.otherwise ?: decoded else decoded,
                 PlanScreen(prepared.snapshot, prepared.sentScreen?.elements?.associate { it.id to it.label }.orEmpty()),
                 nothingHidden = '[' !in prepared.request.command?.text.orEmpty(),
+                guessed = decoded is DecodedReply.Answer && "[METIN_" in answer.toString(),
             )
         } finally {
             masking.clear() // forget every real value of this call
@@ -402,7 +423,9 @@ class LanguageModelLayer(
     }
 
     private fun toDecision(reply: DecodedReply, text: String, mode: Mode, learnable: Boolean): Decision = when (reply) {
-        is DecodedReply.Means -> if (mode == Mode.STEPS) Decision.Say(phrases.notUnderstood()) else Decision.Means(reply.command, reply.meant, learnable, reply.otherwise?.let { planned(it.task, text) as? Decision.Act })
+        // A question ("en çok neyi kullanıyor") is not answered by opening the page it could be read from.
+        is DecodedReply.Means -> if (mode == Mode.FIRST && reply.otherwise != null && executor != null && isLookUp(text) && reply.command?.startsWith("internetten") != true) planned(reply.otherwise.task, text)
+        else if (mode == Mode.STEPS) Decision.Say(phrases.notUnderstood()) else Decision.Means(reply.command, reply.meant, learnable, reply.otherwise?.let { planned(it.task, text) as? Decision.Act })
         is DecodedReply.Answer -> Decision.Say(reply.text)
         is DecodedReply.Plan -> planned(reply.task, text)
         is DecodedReply.CannotDo -> Decision.Say(reply.reason)
@@ -415,6 +438,8 @@ class LanguageModelLayer(
                 Decision.Ask(reply.text, if (asksWhatToDo(reply.text)) PendingQuestion { null } else FollowUp(text, reply.text), candidates = 0)
             }
     }
+
+    private fun isLookUp(text: String) = LOOK_UP.containsMatchIn(TurkishText.tokens(text.substringBefore('\n')).joinToString(" "))
 
     private fun planned(task: PlannedTask, command: String): Decision {
         if (executor == null) return if (task.confident) onPlan(task) else confirmFirst(task)
@@ -482,9 +507,13 @@ class LanguageModelLayer(
             if (heardMeanwhile == null && !firstRun && before != null && shown != null && goalReached(task, before, shown.screen)) return finished(plan, job)
             firstRun = false
             var recovery: Recovery? = null
+            // On a web page a finger is surer than an accessibility press (sliding news boxes take only that); the press is the second try.
+            val again = task.steps.isNotEmpty() && job.alreadyTried(task, shown)
+            val otherWay = if (again) job.otherWay(task, shown) else null
+            task = otherWay ?: if (again) task else byFinger(task, shown)
             if (task.steps.isEmpty()) {
                 previous = null // only a note led here; the first plan is made now
-            } else if (job.alreadyTried(task, shown)) {
+            } else if (again && otherWay == null) {
                 recovery = job.nextRecovery() ?: return stuck(plan, job)
                 // Nothing was opened yet, so there is no page to go back from (it would leave the app).
                 if (recovery == Recovery.WENT_BACK && job.lastTouched == null) recovery = job.nextRecovery() ?: return stuck(plan, job)
@@ -497,7 +526,10 @@ class LanguageModelLayer(
                     if (back is TaskOutcome.Completed) job.wentBack()
                 }
                 previous = null
-            } else if (task.steps.any { startsCall(it.action, shown) }) {
+            } else if (choosesForUser(task, shown, plan.command)) {
+                SafeLog.event(TAG, "a choice the user did not name, left to them")
+                return phrases.chooseYourself()
+            } else if (task.steps.any { it.named == null && startsCall(it.action, shown) }) {
                 // Calls have their own rule (name read back, then a yes); a plan never leads to one by itself.
                 SafeLog.event(TAG, "plan wanted a call, not done", SafeLog.Level.WARN)
                 return stuck(plan, job)
@@ -527,6 +559,7 @@ class LanguageModelLayer(
                 }
                 replans--
                 val tapped = previous?.let(::counted)?.lastOrNull() is ScreenAction.Tap
+                if (tapped) awaitWebPage(previous, shown?.screen)
                 val meanwhile = heardMeanwhile
                 val next = call(plan.command, Mode.REPLAN, job.history(), recovery, if (tapped) job.lastTouched.orEmpty() else null, meanwhile = meanwhile)
                 if (heardMeanwhile == meanwhile) heardMeanwhile = null
@@ -539,12 +572,14 @@ class LanguageModelLayer(
                     is Called.Reply -> when (val reply = next.reply) {
                         is DecodedReply.Plan -> {
                             if (!reply.task.confident && !confirmUnsure(reply.task)) return phrases.planStopped()
+                            // One video after another was opened for "ikinci videoyu aç": the first one was meant.
+                            if (tapped && opensVideo(previous, null) && opensVideo(reply.task, next.on)) return finished(plan, job)
                             on = next.on
                             job.goesBack = job.goesBack && (reply.task.goesBack || reply.task.steps.all { it.action == ScreenAction.Done })
                             task = reply.task
                         }
                         is DecodedReply.CannotDo -> return reply.reason
-                        is DecodedReply.Answer -> return reply.text
+                        is DecodedReply.Answer -> return if (next.guessed) phrases.answerOnScreen() else reply.text
                         is DecodedReply.Means -> return phrases.planStuck(job.lastTouched)
                         // "Ne yazayım?" in the middle of a job: the job rests here, the answer goes on with it (the talk is known).
                         is DecodedReply.Question -> return reply.text
@@ -554,6 +589,30 @@ class LanguageModelLayer(
                 break
             }
         }
+    }
+
+    private fun byFinger(task: PlannedTask, on: PlanScreen?): PlannedTask {
+        if (on == null) return task
+        return task.copy(steps = task.steps.map { s -> (s.action as? ScreenAction.Tap)?.takeIf { s.named == null && onWebPage(on.screen, it) }?.let { s.copy(action = it.copy(touch = true)) } ?: s })
+    }
+
+    /** A link on a web page takes a few seconds; asked too early, the model would only press it again. */
+    private fun awaitWebPage(done: PlannedTask?, before: ScreenSnapshot?) {
+        val tap = done?.let(::counted)?.lastOrNull() as? ScreenAction.Tap ?: return
+        if (pause == null || before == null || !onWebPage(before, tap)) return
+        val size = before.elements.size
+        repeat(MAX_LOOKS) {
+            val now = screen() ?: return
+            if (address(now) != address(before) || kotlin.math.abs(now.elements.size - size) > size / 6) return
+            pause.invoke(LOOK_MS)
+        }
+    }
+
+    private fun address(s: ScreenSnapshot) = s.elements.firstOrNull { it.editable && it.viewId?.contains("url") == true }?.label
+
+    private fun opensVideo(task: PlannedTask?, on: PlanScreen?): Boolean {
+        val tap = task?.let(::counted)?.let { if (on == null) it.lastOrNull() else it.firstOrNull() } as? ScreenAction.Tap ?: return false
+        return tr.yasliasistan.core.guide.VideoPick.isVideoName(on?.screen?.element(tap.target.id)?.label ?: tap.target.label.orEmpty())
     }
 
     /** A button of a phone or messaging app that calls somebody ("Geri ara", "Sesli arama"). */
@@ -583,6 +642,21 @@ class LanguageModelLayer(
         return if (!job.goesBack && leavesChoice(plan.command)) phrases.chooseYourself() else phrases.planDone()
     }
 
+    /**
+     * "Yazı tipini değiştir" does not say to which one (28.12.2026: the plan picked "Gothic Bold" by itself). A touch
+     * on one row of a list of choices is only made when the command names it.
+     */
+    private fun choosesForUser(task: PlannedTask, on: PlanScreen?, command: String): Boolean {
+        val words = TurkishText.tokens(command.substringBefore('\n'))
+        if (words.none { w -> OPEN_CHOICE.any(w::startsWith) }) return false
+        val tap = task.steps.firstOrNull { it.action is ScreenAction.Tap && it.named == null }?.action as? ScreenAction.Tap ?: return false
+        val screen = on?.screen ?: return false
+        val radios = screen.elements.filter { it.role == ElementRole.RADIO }
+        val row = screen.element(tap.target.id) ?: return false
+        val isChoice = radios.size >= MIN_CHOICES && radios.any { r -> r.id == row.id || (r.bounds.centerY in row.bounds.top..row.bounds.bottom && r.bounds.left < row.bounds.right && r.bounds.right > row.bounds.left) }
+        return isChoice && TurkishText.tokens(row.label.orEmpty()).none { l -> words.any { w -> w == l || PlanNotes.sameWord(w, l) } }
+    }
+
     private fun leavesChoice(command: String): Boolean =
         Regex("\\b(duvar kag\\w*|tema\\w*|arka plan\\w*|yazi tip\\w*|zil ses\\w*|melodi\\w*|profil (foto|resm)\\w*)( \\w+)? (degistir|sec|ayarla|koy)\\w*").containsMatchIn(TurkishText.normalize(command.substringBefore('\n')))
 
@@ -594,7 +668,11 @@ class LanguageModelLayer(
     /** B5: what one running task has tried so far (memory only). */
     private class Job {
         private val tried = HashSet<String>()
+        private val pressed = HashSet<String>()
         private val lines = ArrayDeque<String>()
+
+        /** Touches by name, as the model wrote them. */
+        private var names: Map<ScreenAction, String> = emptyMap()
         private var repeats = 0
 
         /** The job only changes something: afterwards the user is brought back. */
@@ -628,7 +706,8 @@ class LanguageModelLayer(
                 return
             }
             val element = (step as? ScreenAction.Targeted)?.target?.let { on?.screen?.element(it.id) }
-            trace = PlanNotes.stepOf(step, element)?.let { steps + it }
+            // What a web page shows today is another page's tomorrow.
+            trace = if (step is ScreenAction.Tap && on != null && onWebPage(on.screen, step)) null else PlanNotes.stepOf(step, element)?.let { steps + it }
         }
 
         /** The last thing really touched, as the user saw it. */
@@ -642,13 +721,20 @@ class LanguageModelLayer(
             val first = counted(task).firstOrNull() ?: return false
             if (on == null) return false
             val page = on.screen.elements.map { Triple(it.role, it.label, it.checked) }.hashCode()
-            return !tried.add("${on.screen.frontPackage()}/$page/${name(first)}/${(first as? ScreenAction.Targeted)?.target?.id}")
+            return !tried.add("${on.screen.frontPackage()}/$page/${name(first)}/${(first as? ScreenAction.Targeted)?.target?.let { if (it.id > 0) it.id else it.label }}")
+        }
+
+        /** [task] with its first press on a web page done the other way; null when it is no such press, or both were tried. */
+        fun otherWay(task: PlannedTask, on: PlanScreen?): PlannedTask? {
+            val tap = task.steps.firstOrNull { it.action is ScreenAction.Tap }?.takeIf { it.named == null }?.action as? ScreenAction.Tap ?: return null
+            return task.takeIf { !tap.touch && on != null && onWebPage(on.screen, tap) && pressed.add("${tap.target.packageName}/${tap.target.label}") }
         }
 
         fun nextRecovery(): Recovery? = Recovery.entries.getOrNull(repeats++)
 
         fun note(task: PlannedTask, outcome: TaskOutcome, on: PlanScreen?) {
             val steps = counted(task)
+            names = task.steps.mapNotNull { s -> s.named?.let { s.action to it } }.toMap()
             steps.take(outcome.stepsDone).forEach { step ->
                 add(step, on, "oldu")
                 trace(step, on)
@@ -662,7 +748,7 @@ class LanguageModelLayer(
         private fun add(step: ScreenAction, on: PlanScreen?, result: String) {
             val id = (step as? ScreenAction.Targeted)?.target?.id
             // Only what was already sent, and nothing that stands for a person or number.
-            val label = id?.let { on?.sentLabels?.get(it) }?.takeIf { '[' !in it && it.length <= MAX_LABEL && it.isNotBlank() }
+            val label = (names[step] ?: id?.let { on?.sentLabels?.get(it) })?.takeIf { '[' !in it && it.length <= MAX_LABEL && it.isNotBlank() }
             lines += name(step) + (label?.let { " '$it'" } ?: "") + ": " + result
             while (lines.size > MAX_LINES) lines.removeFirst()
         }
@@ -740,7 +826,9 @@ class LanguageModelLayer(
      * Element ids come from the screen the plan was made on; no blind search scrolls. The step's
      * result page is derived from the action (G-22); the model's free-text expectation is not trusted.
      */
-    private fun toTaskStep(step: PlannedStep) = TaskStep(
+    private fun toTaskStep(step: PlannedStep) = if (step.named != null) {
+        TaskStep(NamedTap((step.action as ScreenAction.Tap).target.label.orEmpty()), explore = tr.yasliasistan.core.action.ScrollDirection.DOWN, name = step.action.target.label, verify = false)
+    } else TaskStep(
         StepPlanner.fixed(step.action), explore = null,
         // A tap may rightly lead into another app (a link, the file picker): the new screen is judged by the
         // next plan. Whether the assistant may touch that app is checked again there.
@@ -799,15 +887,27 @@ class LanguageModelLayer(
     private companion object {
         const val TAG = "LanguageModel"
 
+        fun onWebPage(s: ScreenSnapshot, tap: ScreenAction.Tap): Boolean = tap.target.bounds.let { spot ->
+            s.elements.any { it.role == ElementRole.WEB && spot.centerY in it.bounds.top..it.bounds.bottom && spot.centerX in it.bounds.left..it.bounds.right }
+        }
+
         /** At most this often a page that is still opening is looked at again. */
         const val MAX_LOOKS = 4
         const val LOOK_MS = 600L
+
+        val OPEN_CHOICE = listOf("degis", "sec", "baska", "farkli", "yenile")
+        const val MIN_CHOICES = 3
 
         /** The words of a message inside our own question. */
         val QUOTED = Regex("\"[^\"]*\"")
 
         /** Badly formed answers asked for again in one task. */
         const val MAX_BAD_ANSWERS = 1
+
+        val LOOK_UP = Regex("\\b(hangi|kac|ne kadar|ne zaman|kim|neler|var mi)\\b")
+
+        /** Something in the phone is to be looked up by the user; not "doktorunuza sorabilirsiniz". */
+        val PUTS_OFF = Regex("\\b(ayarlar|uygulama|bolum|sayfa|menu|ekran)\\w*\\b.*\\b(bakabilir|ogrenebilir|gorebilir|kontrol edebilir|inceleyebilir|ulasabilir|yapabilir|silebilir)(siniz|sin)\\b|\\bbu (konuda|islemi) .*(yardimci olam|yapam)\\w*$")
 
         /** With "numara" in the same question: it asks about the screen, not about the wish. */
         val SCREEN_WORDS = listOf("satir", "oge", "menu", "secene", "bolum")

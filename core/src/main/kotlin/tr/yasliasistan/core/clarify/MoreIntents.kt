@@ -2,6 +2,7 @@ package tr.yasliasistan.core.clarify
 
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.PhotoAlbum
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledAppsSource
 import tr.yasliasistan.core.decision.PhoneMove
@@ -96,7 +97,7 @@ internal object MoreIntents {
         Site("Çeviri", "https://translate.google.com/?hl=tr", Regex("^(ceviri|translate|google ceviri|google translate)(yi|ye|i|e)?( uygulamasi\\w*)?$"), Regex("ceviri|translate")),
     )
     private val address = Regex("(?<![\\p{L}\\d.@])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:com|net|org|gov|edu|tr|tv|io|info|biz|co|app|me))(?![\\p{L}\\d@])")
-    private val siteVerbs = Regex("^(ac\\w*|gir\\w*|git\\w*|goster\\w*|al|alalim|almak|bak\\w*|istiyorum|sitesi\\w*|sayfasi\\w*|web|internet|adresi\\w*|siteye|i|yi|ye|e|a|ya|na|ne)$")
+    private val siteVerbs = Regex("^(ac\\w*|gir\\w*|git\\w*|goster\\w*|al|alalim|almak|bak\\w*|istiyorum|sitesi\\w*|sayfasi\\w*|web|internet|adresi\\w*|siteye|i|yi|ye|e|a|ya|na|ne|u|yu|a|na)$")
 
     private fun site(command: Command, apps: InstalledAppsSource): Decision? {
         val folded = command.raw.lowercase(java.util.Locale.forLanguageTag("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ç', 'c').replace('ö', 'o').replace('ü', 'u')
@@ -180,10 +181,14 @@ internal object MoreIntents {
             return DailyAction.ScrollPage(down = Regex("\\b(alt\\w*|asagi\\w*|son\\w*)\\b").containsMatchIn(text), toEnd = true).let { Daily.act(it, DailyTexts.scrolling(it), DailyTexts.scrolling(it)) }
         }
         if (Regex("^(galeri\\w* |galeriden )?(en )?son (cektigim |cekilen )?(video|fotograf|resim|resm)\\w*( $SHOW)?$").matches(text)) return photos(true)
+        albumOf(text)?.let { a -> return Daily.act(DailyAction.ShowPhotos(false, a), "${a.spoken} açılıyor.", DailyTexts.confirmPhotos()) }
         if (Regex("^(fotograf )?album(ler|leri|lerim|lerimi)( $SHOW)$").matches(text)) return photos(false)
         if (Regex("^(son|en son) (arayani|arayan kisiyi|arayan numarayi) (ara|geri ara)\\w*$").matches(text)) return Daily.act(DailyAction.ShowCalls, DailyTexts.calls(), DailyTexts.confirmCalls())
         if (Regex("^(bana )?(bir )?taksi (cagir\\w*|bul\\w*|lazim|ara|istiyorum)$").matches(text)) return map("taksi durağı")
         near.matchEntire(text)?.let { if (it.groupValues[2].isNotEmpty() || it.groupValues[1].isNotEmpty() || it.groupValues[5].isNotEmpty()) return map((if (it.groupValues[2].isEmpty()) "" else "en yakın ") + placeName(command, it.groupValues[4])) }
+        SiteSearch.find(command)?.takeIf { tr.yasliasistan.core.llm.InAppSearch.parse(command.raw, apps.launchableApps()) == null }?.let {
+            return Daily.act(DailyAction.OpenSite(it.name, it.url), "${it.name} içinde arıyorum: ${it.query}.", "${it.name} içinde ${it.query} arayayım mı?")
+        }
         site(command, apps)?.let { return it }
         return lookUp(t, command.raw)
     }
@@ -191,6 +196,18 @@ internal object MoreIntents {
     /** A letter by e-mail has no number to go to: the mail app is where it is written. */
     fun mail(t: List<String>): Decision? =
         if (t.size <= 6 && Regex("\\b(e ?posta|e ?mail|mail)\\w*\\b").containsMatchIn(t.joinToString(" ")) && t.any { CommandWords.isVerbOf(it, "gonder", "yaz", "at", "yolla") }) thing(PhoneThing.MAIL) else null
+
+    private fun albumOf(text: String): PhotoAlbum? {
+        val pic = "(foto|fotograf|resim|resm)\\w*"
+        return when {
+            Regex("^(galeri\\w* )?ekran (goruntu|resim|resm|foto)(ler|lar)\\w*( klasoru\\w*)? $SHOW$").matches(text) -> PhotoAlbum.SCREENSHOTS
+            Regex("^(galeri\\w* |son |yeni )?(sildigim|silinen|silinmis) $pic( (geri getir|geri al|kurtar|bul|$SHOW))\\w*$|^(galeri\\w* |fotograf\\w* )(cop kutu|geri donusum)\\w*( $SHOW)?$").matches(text) -> PhotoAlbum.TRASH
+            Regex("^(galeri\\w* )?(indirdigim|indirilen|internetten indirdigim) $pic $SHOW$").matches(text) -> PhotoAlbum.DOWNLOADS
+            Regex("^(galeri\\w* )?whatsapp\\w*( gelen)? $pic( klasoru\\w*)? $SHOW$").matches(text) -> PhotoAlbum.WHATSAPP
+            Regex("^(galeri\\w* )?kamera (klasor|album)\\w* $SHOW$").matches(text) -> PhotoAlbum.CAMERA
+            else -> null
+        }
+    }
 
     private fun placeName(command: Command, found: String): String =
         SpokenWords.of(command.raw).words.filter { w -> found.split(' ').any { w.norm.startsWith(it) } }.joinToString(" ") { it.stem }.ifEmpty { found }

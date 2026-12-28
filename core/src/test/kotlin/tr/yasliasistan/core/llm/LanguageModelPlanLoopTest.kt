@@ -137,6 +137,29 @@ class LanguageModelPlanLoopTest {
     }
 
     @Test
+    fun beingSentToTheSettingsIsNoAnswer() {
+        val away = """{"geri_okuma":"","komut":null,"anlam":"yok","cevap":"Bunu göremem, Ayarlar'dan veri kullanımına bakabilirsiniz.","netlestirme_sorusu":null,"yapamam":null,"guven":"yuksek","adimlar":[]}"""
+        val transport = FakeTransport { if (it == 1) FakeTransport.ok(away) else FakeTransport.ok(plan(TAP_2)) }
+        val act = layer(transport, FakeExecutor { completed() }).decide(Command("hangi uygulama çok internet harcıyor")) as Decision.Act
+        assertTrue(act.action is Action.RunPlan)
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test
+    fun aChoiceTheCommandDoesNotNameIsLeftToTheUser() {
+        val radio = tr.yasliasistan.core.screen.ElementRole.RADIO
+        snapshot = CloudFixtures.screen(CloudFixtures.el(1, "Varsayılan", role = radio), CloudFixtures.el(2, "Gothic Bold", role = radio), CloudFixtures.el(3, "Roboto", role = radio))
+        fun run(said: String): Int {
+            val executor = FakeExecutor { completed() }
+            val l = layer(FakeTransport { FakeTransport.ok(plan(TAP_2)) }, executor)
+            l.run((l.decide(Command(said)) as Decision.Act).action as Action.RunPlan)
+            return executor.runs.size
+        }
+        assertEquals(0, run("yazı tipimi değiştir"))
+        assertTrue(run("yazı tipimi gothic bold olarak değiştir") > 0)
+    }
+
+    @Test
     fun aRuleAnswerMakesNoModelCall() {
         val transport = FakeTransport()
         val executor = FakeExecutor { completed() }

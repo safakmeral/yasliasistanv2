@@ -77,8 +77,9 @@ class MaskingSession(
             scope.allows(e.packageName) &&
                 (e.label == null || ScreenUiLexicon.key(e.label) !in hidden)
         }
+        val publicPage = PublicPages.shows(snapshot)
         val parts = kept.map { e ->
-            ScreenTextClassifier.parts(e, scope.uiLexicon, said).filterNot { ScreenUiLexicon.key(it.text) in hidden }
+            ScreenTextClassifier.parts(e, scope.uiLexicon, said, publicPage, scope.makers).filterNot { ScreenUiLexicon.key(it.text) in hidden }
         }
         val labels = when (val r = maskParts(parts)) {
             is PartsResult.Block -> return ScreenMaskResult.Blocked(r.reason)

@@ -95,6 +95,7 @@ object AccessibilityServiceStatus {
 class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, TypedCommands.Listener {
 
     private var overlay: OverlayController? = null
+    private val appWords by lazy { tr.yasliasistan.app.device.AppWords(applicationContext) }
     private var captionJob: Job? = null
     private var pagesJob: Job? = null
     private var writingJob: Job? = null
@@ -319,9 +320,12 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             val (allowed, hidden) = apps.launchableApps().partition { AssistantAppPolicy.verdict(it.packageName, it.label) == tr.yasliasistan.core.risk.AppVerdict.ALLOWED }
             // Parts of Settings without a launcher icon are read too; dropped, the model got an empty page there.
             val packages = allowed.mapTo(HashSet()) { it.packageName } + AppPolicy.SETTINGS_PARTS.filter(AssistantAppPolicy::allows)
-            ScreenScope(allowedPackages = packages, hiddenAppNames = hidden.map { it.label }, alsoAllowed = AssistantAppPolicy::allows)
+            // The names of these apps go along as a list anyway; on a page that lists apps they are no secret either.
+            val names = allowed.mapTo(HashSet()) { it.label.trim() }
+            ScreenScope(allowedPackages = packages, hiddenAppNames = hidden.map { it.label }, alsoAllowed = AssistantAppPolicy::allows, makers = { pkg, text -> text.trim() in names || appWords.has(pkg, text) })
         },
         installedApps = apps::launchableApps,
+        device = tr.yasliasistan.app.device.PhoneInfo.current().describe(),
         notes = tr.yasliasistan.core.llm.PlanNotes(tr.yasliasistan.app.device.GuideMemory.planNotes),
         executor = PlanExecutor { steps, budget ->
             // The help ends with the choosing: what is done with the photos (and asked about) is the waiting task's business.

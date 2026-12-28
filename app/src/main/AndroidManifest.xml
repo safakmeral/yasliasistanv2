@@ -61,6 +61,30 @@
       not a permission (no QUERY_ALL_PACKAGES); the list stays on the device (NFG-71).
     -->
     <queries>
+        <!-- Parts of the phone's settings without an icon of their own: their own texts are read (AppWords). -->
+        <package android:name="com.android.settings" />
+        <package android:name="com.samsung.android.lool" />
+        <package android:name="com.samsung.accessibility" />
+        <package android:name="com.wssyncmldm" />
+        <package android:name="com.samsung.android.app.dressroom" />
+        <package android:name="com.samsung.android.app.soundpicker" />
+        <package android:name="com.samsung.android.app.routines" />
+        <package android:name="com.samsung.android.app.smartcapture" />
+        <package android:name="com.samsung.android.themestore" />
+        <package android:name="com.google.android.permissioncontroller" />
+        <package android:name="com.google.android.packageinstaller" />
+        <package android:name="com.google.android.apps.wallpaper" />
+        <package android:name="com.android.wallpaper" />
+        <package android:name="com.google.android.soundpicker" />
+        <package android:name="com.android.systemui" />
+        <package android:name="com.google.android.gms" />
+        <package android:name="com.samsung.android.forest" />
+        <package android:name="com.google.android.apps.wellbeing" />
+        <package android:name="com.miui.securitycenter" />
+        <package android:name="com.miui.powerkeeper" />
+        <package android:name="com.coloros.phonemanager" />
+        <package android:name="com.oplus.battery" />
+        <package android:name="com.huawei.systemmanager" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

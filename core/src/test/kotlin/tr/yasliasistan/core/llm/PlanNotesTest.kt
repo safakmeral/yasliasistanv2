@@ -62,10 +62,15 @@ class PlanNotesTest {
 
     @Test
     fun aNoteFromInsideAnAppCountsOnlyThere() {
-        notes.add("ilk videoyu aç", "Açıyorum.", yt, listOf(tap("İlk")))
-        assertNotNull(notes.find("ilk videoyu aç", yt))
-        assertNull(notes.find("ilk videoyu aç", "com.android.settings"))
-        assertFalse(notes.add("bunu yap", "x", null, listOf(tap("İlk")))) // nobody knows where it began
+        notes.add("sesini kapat", "Kapatıyorum.", yt, listOf(tap("Sesi kapat")))
+        assertNotNull(notes.find("sesini kapat", yt))
+        assertNull(notes.find("sesini kapat", "com.android.settings"))
+        assertFalse(notes.add("sesini kapat", "x", null, listOf(tap("Sesi kapat")))) // nobody knows where it began
+    }
+
+    @Test
+    fun whatStandsOnTheScreenOfThatMomentIsNotLearned() {
+        for (said in listOf("ilk haberi aç", "ikinci sonuca gir", "şunu beğen", "alttaki düğmeye bas")) assertFalse(said, notes.add(said, "x", yt, listOf(tap("Deprem"))))
     }
 
     @Test

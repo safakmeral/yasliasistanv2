@@ -553,6 +553,20 @@ object DailyTexts {
         MediaKey.RESTART -> "Baştan başlattım."
     }
 
+    fun player(a: DailyAction.SetPlayer) = when {
+        a.speed == 100 -> "Videoyu normal hıza alıyorum."
+        a.speed != null -> if (a.speed > 100) "Videoyu hızlandırıyorum." else "Videoyu yavaşlatıyorum."
+        a.sharper == true -> "Görüntüyü netleştiriyorum."
+        else -> "Görüntü kalitesini düşürüyorum."
+    }
+
+    fun playerDone(a: DailyAction.SetPlayer) = when {
+        a.speed == 100 -> "Video normal hızda."
+        a.speed != null -> if (a.speed > 100) "Videoyu hızlandırdım." else "Videoyu yavaşlattım."
+        a.sharper == true -> "Görüntü daha net olacak."
+        else -> "Video artık daha az internet harcayacak."
+    }
+
     fun play(p: DailyAction.Play) = "YouTube'da açıyorum: ${p.query}."
     fun confirmPlay(p: DailyAction.Play) = "YouTube'da ${p.query} açayım mı?"
     fun played(watch: Boolean) = if (watch) "Açıldı. İyi seyirler." else "Açıldı. İyi dinlemeler."

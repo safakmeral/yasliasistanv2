@@ -120,8 +120,49 @@ internal object MediaIntents {
         return Daily.act(DailyAction.PressMedia(key, seconds.coerceIn(5, 600)), DailyTexts.media(key), DailyTexts.confirmMedia(key))
     }
 
+    private val ordinals = listOf("(ilk|birinci|en ustteki|bastaki|1)", "(ikinci|2)", "(ucuncu|3)", "(dorduncu|4)", "(besinci|5)").map { Regex("^(listedeki |ekrandaki |cikan |su )*$it (cikan |siradaki )?(video|sarki|turku|klib|klip)\\w* (ac|cal|oynat|izle|dinle|izlet|gir|sec|tikla|bas|dokun)\\w*$") }
+
+    /** "İkinci videoyu aç": counted on the page in front. */
+    private fun nth(t: List<String>): Decision? {
+        val text = t.filterNot { it in setOf("lutfen", "simdi", "hemen", "misin", "misiniz", "bana", "tamam") }.joinToString(" ")
+        val n = ordinals.indexOfFirst { it.matches(text) }
+        return if (n < 0) null else Daily.act(DailyAction.OpenNth(n), "Açıyorum.", "Açayım mı?")
+    }
+
+    private val isVideo = Regex("\\b(video|film|dizi|oynatma)\\w*")
+    private val quicker = Regex("\\b(hizlandir|hizli)\\w*|\\bhiz\\w* (biraz )?(artir|arttir|yukselt)\\w*")
+    private val slower = Regex("\\byavas\\w*|\\bhiz\\w* (biraz )?(azalt|dusur)\\w*")
+    private val sharpness = Regex("^(video|goruntu|film|dizi)\\w* ((goruntu )?kalite\\w* )?(biraz |daha )*(net|kalite|artir|yukselt|arttir|dusur|azalt)\\w*( (yap|olsun|izle|getir|goster)\\w*)?$")
+
+    /** "Videoyu hızlandır", "videonun hızını bir buçuk yap", "video kalitesini yükselt". */
+    private fun player(t: List<String>): Decision? {
+        val text = t.filterNot { it in setOf("lutfen", "simdi", "hemen", "misin", "misiniz", "bana", "bu", "su") }.joinToString(" ")
+        if (t.size > 8 || !isVideo.containsMatchIn(text) || TOLD.containsMatchIn(text)) return null
+        val a = when {
+            Regex("\\bkalite|\\bnet(les|\\b)").containsMatchIn(text) && sharpness.matches(text) -> DailyAction.SetPlayer(sharper = !Regex("dusur|azalt").containsMatchIn(text))
+            !Regex("\\b(hiz|yavas)").containsMatchIn(text) -> return null
+            else -> DailyAction.SetPlayer(speed = speed(text) ?: return null)
+        }
+        return Daily.act(a, DailyTexts.player(a), DailyTexts.player(a))
+    }
+
+    private val TOLD = Regex("\\b(ac|bul|indir|ara|cek|gonder|nasil|neden|nerede)\\b|\\bhizli (ve|ofkeli)")
+
+    private fun speed(text: String): Int? = when {
+        Regex("\\bnormal|\\beski hiz|\\bkendi hiz").containsMatchIn(text) -> 100
+        Regex("\\b(bir|1) (bucuk|5|nokta bes)\\b|\\b1[.,]5").containsMatchIn(text) -> 150
+        Regex("\\b1[.,]?25|\\b(bir|1) (yirmi ?bes|25)\\b").containsMatchIn(text) -> 125
+        Regex("\\b(yari|yarim|yarisi)\\w*|\\b0 ?[.,]? ?5\\b|\\bsifir (nokta )?bes\\b").containsMatchIn(text) -> 50
+        Regex("\\b(iki|2)( kat\\w*| katina|x| yap\\w*| olsun)").containsMatchIn(text) -> 200
+        quicker.containsMatchIn(text) -> if ("biraz" in text) 125 else 150
+        slower.containsMatchIn(text) -> 75
+        else -> null
+    }
+
     fun decide(t: List<String>): Decision? {
         move(t)?.let { return it }
+        player(t)?.let { return it }
+        nth(t)?.let { return it }
         val rest = Daily.rest(t)
         val next = rest.any { it.startsWith("siradaki") || it.startsWith("sonraki") || it.startsWith("oburu") || it == "digerine" }
         val previous = rest.any { it.startsWith("onceki") }

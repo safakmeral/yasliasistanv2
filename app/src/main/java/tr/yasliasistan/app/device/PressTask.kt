@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import tr.yasliasistan.app.accessibility.ScreenActions
 import tr.yasliasistan.app.session.DeviceResult
-import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.action.StepPlanner
 import tr.yasliasistan.core.action.TaskOutcome
 import tr.yasliasistan.core.action.TaskStep
@@ -31,7 +30,7 @@ internal class PressTask {
                 when {
                     outcome is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
                     outcome is TaskOutcome.Completed -> done(DeviceResult.Done(if (button.already) "Bu zaten yapılmış." else DailyTexts.pressed(a.deed)))
-                    !last && DeedButton.hidesButtons(a.deed) -> runner.runTask(listOf(TaskStep(Picture, explore = null, verify = false, approved = true, told = false))) { press(last = true) }
+                    !last && DeedButton.hidesButtons(a.deed) -> runner.runTask(listOf(TaskStep(tr.yasliasistan.core.guide.PlayBar.buttons, explore = null, verify = false, approved = true, told = false))) { press(last = true) }
                     !last -> press(last = true)
                     else -> onMissing()
                 }
@@ -40,12 +39,30 @@ internal class PressTask {
         press(last = false)
     }
 
-    /** A video hides its buttons until it is touched: the biggest picture in the upper half. */
-    private object Picture : StepPlanner {
-        override fun plan(screen: tr.yasliasistan.core.screen.ScreenSnapshot): ScreenAction? {
-            val bottom = screen.elements.maxOfOrNull { it.bounds.bottom } ?: return null
-            return screen.elements.filter { it.clickable && it.packageName != "com.android.systemui" && it.bounds.top < bottom / 3 && it.bounds.height > bottom / 8 }
-                .maxByOrNull { it.bounds.width.toLong() * it.bounds.height }?.let { ScreenAction.Tap(tr.yasliasistan.core.action.ElementRef.of(it)) }
+    fun nth(a: DailyAction.OpenNth, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        runner.runTask(listOf(TaskStep(tr.yasliasistan.core.guide.VideoPick.Nth(a.index), explore = tr.yasliasistan.core.action.ScrollDirection.DOWN, name = "video", verify = false, told = false, patienceMs = 700))) { outcome ->
+            when (outcome) {
+                is TaskOutcome.Completed -> done(DeviceResult.Done("Açıldı."))
+                is TaskOutcome.Stopped, is TaskOutcome.Declined -> done(DeviceResult.Failed("Durdum.", final = true))
+                else -> onMissing()
+            }
+        }
+    }
+
+    /** The speed or the picture quality of the video in front; [onMissing] when its player has no such menu. */
+    fun player(a: DailyAction.SetPlayer, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        val m = tr.yasliasistan.core.guide.PlayerMenu(a)
+        fun step(p: StepPlanner, patience: Long) = TaskStep(p, explore = null, name = "video", verify = false, approved = true, told = false, patienceMs = patience)
+        val steps = listOf(step(tr.yasliasistan.core.guide.PlayBar.buttons, 300), step(m.menu, 900), step(m.row, 1_500)) + List(m.turns) { step(m.value, 1_500) } + step(m.close, 0)
+        runner.runTask(steps) { outcome ->
+            SafeLog.event(TAG, "player ${outcome::class.java.simpleName} done=${outcome.stepsDone}")
+            when {
+                outcome is TaskOutcome.Stopped -> done(DeviceResult.Failed("Durdum.", final = true))
+                outcome is TaskOutcome.Completed -> done(DeviceResult.Done(DailyTexts.playerDone(a)))
+                else -> onMissing()
+            }
         }
     }
 

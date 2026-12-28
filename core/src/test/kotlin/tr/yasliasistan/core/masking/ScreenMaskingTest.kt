@@ -49,6 +49,34 @@ class ScreenMaskingTest {
     }
 
     @Test
+    fun measuresStayOnlyWhereNobodyWrites() {
+        for (t in listOf("43,2 GB / 128 GB", "%85", "85%", "1 saat 20 dakika", "840 MB", "24 °C", "1 sa 16 dk • %9", "1 – 31 Ara kullanıldı", "Yaklaşık 2 gün 5 saat kaldı", "28 Aralık, 14:30")) {
+            assertEquals(listOf(t), masked(el(1, t, TextKind.LIST_CONTENT, pkg = SETTINGS, inList = true)))
+            assertEquals(listOf("[METIN_1]"), masked(el(1, t, TextKind.LIST_CONTENT, pkg = WHATSAPP, inList = true)))
+        }
+        for (t in listOf("850 TL", "Ev 5 GB", "72 kg")) assertEquals(t, listOf("[METIN_1]"), masked(el(1, t, TextKind.LIST_CONTENT, pkg = SETTINGS, inList = true)))
+    }
+
+    @Test
+    fun onlyPagesThatAreTheSameForEverybodyAreOpened() {
+        val browser = "com.android.chrome"
+        val open = ScreenScope(allowedPackages = setOf(browser), hiddenAppNames = emptyList())
+        fun page(address: String?, vararg lines: String): List<String> {
+            val bar = address?.let { listOf(el(1, it, TextKind.USER_INPUT, pkg = browser, role = ElementRole.TEXT_FIELD, editable = true).copy(viewId = "url_bar")) }.orEmpty()
+            val rows = lines.mapIndexed { i, l -> el(bar.size + i + 1, l, TextKind.LIST_CONTENT, pkg = browser, inList = true) }
+            return (session().maskScreen(snapshot(*(bar + rows).toTypedArray()), open) as ScreenMaskResult.Masked).screen.elements.map { it.label }.drop(bar.size)
+        }
+        val news = "Marmara'da kuvvetli yağış bekleniyor"
+        assertEquals(listOf(news), page("tr.wikipedia.org/wiki/Marmara", news))
+        assertEquals(listOf(news), page("https://www.google.com/search?q=yağış", news))
+        for (closed in listOf("mail.google.com/mail", "google.com/maps/place", "wikipedia.org.sahte.com", "isbank.com.tr", null)) {
+            assertTrue(closed.toString(), page(closed, news).single().startsWith("[METIN_"))
+        }
+        val own = page("www.google.com/search?q=a", "Google Hesabı: Deniz Örnek", "Nuri Örnek kimdir", "0599 000 00 10", "Keşan, konumunuza göre")
+        assertTrue(own.toString(), own[0].startsWith("[METIN_") && "Nuri" !in own[1] && "0599" !in own[2] && own[3].startsWith("[METIN_"))
+    }
+
+    @Test
     fun themeOptionsStayOnlyInSettings() {
         // G-38K: "Aydınlık"/"Karanlık" are Settings options; the same word in a chat stays masked.
         val labels = masked(

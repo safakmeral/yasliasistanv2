@@ -14,6 +14,8 @@ data class ScreenScope(
     val uiLexicon: ScreenUiLexicon = ScreenUiLexicon.DEFAULT,
     /** Apps without a launcher icon of their own (the system's file picker): judged when they are met. */
     val alsoAllowed: (String) -> Boolean = { false },
+    /** Whether a text is one the app's maker wrote into the app ([MakerWords]); package name, text. */
+    val makers: (String, String) -> Boolean = { _, _ -> false },
 ) {
     fun allows(packageName: String?): Boolean = packageName != null && (packageName in allowedPackages || alsoAllowed(packageName))
 

@@ -29,7 +29,8 @@ internal object ScreenTextClassifier {
         ElementRole.SWITCH, ElementRole.CHECKBOX, ElementRole.RADIO, ElementRole.TAB, ElementRole.SLIDER,
     )
 
-    fun parts(e: ScreenElement, lexicon: ScreenUiLexicon, said: SaidWords? = null): List<ScreenPart> {
+    /** [publicPage]: the browser shows a page that is the same for everybody ([PublicPages]). */
+    fun parts(e: ScreenElement, lexicon: ScreenUiLexicon, said: SaidWords? = null, publicPage: Boolean = false, makers: (String, String) -> Boolean = { _, _ -> false }): List<ScreenPart> {
         if (e.secret || e.role == ElementRole.PASSWORD_FIELD) return listOf(ScreenPart(ScreenTextClass.SECRET, ""))
         val label = e.label ?: return emptyList()
         if (e.labelSource == LabelSource.HINT) return listOf(ScreenPart(ScreenTextClass.UI, label))
@@ -44,12 +45,16 @@ internal object ScreenTextClassifier {
         ) {
             return listOf(ScreenPart(ScreenTextClass.UI, label))
         }
+        // Where people write (chats, contacts, mail), a row may hold somebody's "Tamam": only labels outside lists are asked about.
+        val asked = e.packageName?.takeIf { !PersonalApps.holdsPeople(it) || (e.textKind == TextKind.UI_LABEL && !e.inListItem) }
+        fun made(text: String) = asked != null && makers(asked, text)
+        if (made(label)) return listOf(ScreenPart(ScreenTextClass.UI, label))
         // Video titles: public words. Numbers, addresses and saved names in them are still hidden (UI rule).
-        if (tr.yasliasistan.core.risk.OpenApps.isPublic(e.packageName)) return listOf(ScreenPart(ScreenTextClass.UI, label))
+        if (tr.yasliasistan.core.risk.OpenApps.isPublic(e.packageName) || publicPage && PublicPages.opens(e)) return listOf(ScreenPart(ScreenTextClass.UI, label))
         // Merged row texts ("Wi-Fi, Ev ağı") are judged part by part; other texts as a whole.
         val pieces = if (e.labelSource == LabelSource.CHILD_TEXT) label.split(MERGE_SEPARATOR) else listOf(label)
         return pieces.map { p ->
-            val open = lexicon.isUiPhrase(p, e.packageName) || said?.coversAll(p) == true
+            val open = lexicon.isUiPhrase(p, e.packageName) || made(p) || said?.coversAll(p) == true || (Figures.only(p) && !PersonalApps.holdsPeople(e.packageName))
             ScreenPart(if (open) ScreenTextClass.UI else ScreenTextClass.CONTENT, p)
         }
     }

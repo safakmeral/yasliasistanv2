@@ -115,7 +115,7 @@ class AndroidDeviceActions(
             is DailyAction.MoveAlarm -> clock.moveAlarm(action, daily::run, done)
             is DailyAction.ScrollPage -> if (action.toEnd) things.toEnd(action, done) else scroll(action, done)
             is DailyAction.OpenThing -> things.run(action, done)
-            is DailyAction.ShowPhotos -> run(action).let { if (action.latest && it is DeviceResult.Done) things.newestPhoto(it, done) else done(it) }
+            is DailyAction.ShowPhotos -> run(action).let { if (action.latest && it is DeviceResult.Done) things.newestPhoto(it, done) else if (action.album != null && it is DeviceResult.Done) things.album(action.album!!, done) else done(it) }
             is DailyAction.ReadScreen -> things.readScreen(action.notifications, done)
             is DailyAction.LookUp -> LookUpTask(context, masking) { daily.run(it) }.run(action, done)
             is DailyAction.WithPerson -> withPerson(action, done)
@@ -126,6 +126,8 @@ class AndroidDeviceActions(
                 tr.yasliasistan.core.decision.MediaKey.RESTART -> PressTask().seek(null, action.key, done) { run(action) }
                 else -> done(run(action))
             }
+            is DailyAction.OpenNth -> PressTask().nth(action, done, onMissing = { done(DeviceResult.Failed(null)) })
+            is DailyAction.SetPlayer -> PressTask().player(action, done, onMissing = { done(DeviceResult.Failed(null)) })
             is DailyAction.WriteComment -> CommentTask(context, findWay).run(action, done)
             is DailyAction.Play -> PlayTask(context).run(action, done, onMissing = { done(daily.run(action)) })
             is DailyAction.Press -> PressTask().run(action, done, onMissing = { done(DeviceResult.Failed(null)) })

@@ -16,6 +16,17 @@ enum class PhonePage {
     LOCATION, SIM, APP_NOTIFICATIONS, APP_INFO,
 }
 
+/** Folders of the gallery, by the names galleries give them; [spoken] is how the assistant says it. */
+enum class PhotoAlbum(val spoken: String, val way: List<String>, val names: List<String>) {
+    SCREENSHOTS("Ekran görüntüleriniz", ALBUMS, listOf("Ekran görüntüleri", "Ekran resimleri", "Screenshots", "Screenshot")),
+    CAMERA("Çektiğiniz fotoğraflar", ALBUMS, listOf("Kamera", "Camera")),
+    DOWNLOADS("İndirdiğiniz resimler", ALBUMS, listOf("İndirilenler", "İndirilen", "Download", "Downloads")),
+    WHATSAPP("WhatsApp resimleriniz", ALBUMS, listOf("WhatsApp Images", "WhatsApp Resimleri", "WhatsApp")),
+    TRASH("Silinen fotoğraflarınız", listOf("Menü", "Menu", "Koleksiyonlar", "Collections", "Kitaplık", "Library", "Albümler", "Albums"), listOf("Çöp kutusu", "Çöp", "Geri dönüşüm kutusu", "Son silinenler", "Trash", "Recycle bin", "Recently deleted")),
+}
+
+private val ALBUMS get() = listOf("Albümler", "Albums", "Koleksiyonlar", "Collections", "Kitaplık", "Library")
+
 /** Things every phone has under some name: an app of that kind or a page of the map. */
 enum class PhoneThing { RECORDER, STOPWATCH, WORLD_CLOCK, CONTACTS, MESSAGES, MAIL, FILES, CALENDAR, STORE_UPDATES, TRAFFIC, MY_PLACE, QR }
 
@@ -176,8 +187,8 @@ sealed interface DailyAction : Action {
         override val spokenName get() = "kamera"
     }
 
-    /** The gallery; [latest] = the newest picture is asked for. */
-    data class ShowPhotos(val latest: Boolean) : DailyAction {
+    /** The gallery; [latest] = the newest picture is asked for; [album] = one of its folders every phone has. */
+    data class ShowPhotos(val latest: Boolean, val album: PhotoAlbum? = null) : DailyAction {
         override val spokenName get() = "fotoğraflar"
     }
 
@@ -195,6 +206,16 @@ sealed interface DailyAction : Action {
     /** "Şarkıyı durdur", "sıradakine geç": pressed like the key of a headset, whatever app is playing. */
     data class PressMedia(val key: MediaKey, /** For [MediaKey.FORWARD] and [MediaKey.BACK]. */ val seconds: Int = 10) : DailyAction {
         override val spokenName get() = "oynatma"
+    }
+
+    /** "İkinci videoyu aç": one of the videos on the page in front, counted from 0. */
+    data class OpenNth(val index: Int) : DailyAction {
+        override val spokenName get() = "video"
+    }
+
+    /** How the video in front plays: [speed] in percent of its own, or a [sharper] or lighter picture. */
+    data class SetPlayer(val speed: Int? = null, val sharper: Boolean? = null) : DailyAction {
+        override val spokenName get() = "video"
     }
 
     /** An app is fetched or renewed from the phone's own store; only free ones, nothing is ever bought. */

@@ -3,6 +3,7 @@ package tr.yasliasistan.core.guide
 import tr.yasliasistan.core.action.ElementRef
 import tr.yasliasistan.core.action.ScreenAction
 import tr.yasliasistan.core.action.StepPlanner
+import tr.yasliasistan.core.screen.Bounds
 import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
@@ -41,6 +42,36 @@ object PlayBar {
         when {
             find(screen) != null || biggest == null || screen.elements.size > ALONE -> null
             else -> ScreenAction.Tap(ElementRef.of(biggest).copy(rowName = "video"), touch = true)
+        }
+    }
+
+    private val button = Regex("duraklat|oynat(in|ma)?\\b|\\bpause|\\bplay\\b|tam ekran|full ?screen")
+
+    /** The edge of the picture over the bar [bar], clear of the buttons in its middle. */
+    fun pictureOver(bar: Bounds): Bounds {
+        val up = bar.width * 9 / 16
+        return Bounds(bar.left + bar.width / 20, maxOf(0, bar.top - up / 2), bar.left + bar.width * 3 / 20, maxOf(1, bar.top - up / 3))
+    }
+
+    /** Its buttons are out: one of them lies on the picture. */
+    fun showsButtons(screen: ScreenSnapshot): Boolean {
+        val bar = find(screen)?.first?.bounds
+        return screen.elements.any { e ->
+            e.clickable && e.role != ElementRole.SLIDER && e.packageName != "com.android.systemui" && button.containsMatchIn(tr.yasliasistan.core.text.TurkishText.normalize(e.label.orEmpty())) &&
+                (bar == null || e.bounds.centerY in bar.top - bar.width..bar.bottom)
+        }
+    }
+
+    /** Brings a player's buttons out, wherever its picture is; nothing is touched when they are there. */
+    val buttons = StepPlanner { screen ->
+        val bottom = screen.elements.maxOfOrNull { it.bounds.bottom } ?: 0
+        val bar = find(screen)?.first
+        when {
+            showsButtons(screen) -> ScreenAction.Wait(1)
+            bar != null && bar.bounds.top > bar.bounds.width / 4 -> ScreenAction.Tap(ElementRef.of(bar).copy(rowName = "video"), above = true)
+            else -> show.plan(screen)
+                ?: screen.elements.filter { it.clickable && it.packageName != "com.android.systemui" && it.bounds.top < bottom / 3 && it.bounds.height > bottom / 8 }
+                    .maxByOrNull { it.bounds.width.toLong() * it.bounds.height }?.let { ScreenAction.Tap(ElementRef.of(it)) }
         }
     }
 

@@ -138,6 +138,12 @@ Ham erişilebilirlik düğümünün sınıfa ayrılması G-19/G-32'nin işidir; 
 **Bütün metin kuralı:** (1) boşsa `""`; (2) metnin tamamı bir rehber adıysa `[KISI_n]`; (3) metnin tamamını tek bir yapısal/adres aralığı kaplıyorsa o kategori (`[TEL_n]`, `[ADRES_n]`…); (4) yalnız `LISTE/BILDIRIM/OZET` için metin `durum` listesinde, saat (`hh:mm`), gün adı ya da ≤3 haneli sayıysa kalır; (5) aksi hâlde bütünüyle `[METIN_n]`. Kısmi eşleşme ("Iban TR… Ayşe Test") bile tek `[METIN_n]` olur.
 Uygulama politikası: bilinmeyen uygulamada liste ögesi varsayılan olarak `LISTE`'dir (içerik). İzinli liste dışındaki uygulamaların adı ve ekranı hiç gönderilmez (NFG-71, V-14). Ekran görüntüsü hiç alınmaz (NFG-51).
 
+**Gizlemenin kimseyi korumadığı yerler (28.12.2026):**
+- `MakerWords`: metin, uygulamanın kendi metin kaynaklarında aynen varsa üreticinin sözüdür ve kalır. Kişi uygulamalarında (mesaj, telefon, rehber, e-posta) bu yalnız liste dışındaki arayüz etiketleri için geçerlidir.
+- `Figures`: kimsenin yazı yazmadığı uygulamalarda tutar, süre ve tarih ("43 GB", "1 sa 16 dk") kalır.
+- `PublicPages`: tarayıcıda adresi sabit listedeki herkese açık bir site ya da Google sonuç sayfasıysa yazılar kalır. Adres okunamazsa sayfa gizlidir. Hesap, oturum ve konum satırları açılmaz.
+- Üçünde de §5.1-5.4, §5.7 ve §5.9 dedektörleri ile son denetim (§7) çalışmaya devam eder.
+
 ## 7. Son denetim
 
 Gidecek her dize (komut, düğümler, varsa ek alanlar) gönderimden hemen önce yeniden taranır; yer tutucular saydam kabul edilir. Aşağıdakilerden biri bulunursa **ENGELLE** (`MaskingRejected`), istek gönderilmez, neden kodu (içerik değil) yerelde sayılır. İlk eşleşen neden raporlanır:

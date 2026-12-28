@@ -87,7 +87,7 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
     @Synchronized
     fun find(command: String, frontPackage: String?): Found? {
         val said = words(command)
-        if (said.isEmpty()) return null
+        if (said.isEmpty() || pointsAtScreen(command)) return null
         return read().filter { it.startsIn == null || it.startsIn == frontPackage }
             .firstNotNullOfOrNull { note -> match(note.words, said, command)?.let { Found(note, it.ifEmpty { null }) } }
     }
@@ -101,7 +101,7 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
     /** Writes the finished job down; false when it cannot be repeated from its steps. */
     @Synchronized
     fun add(command: String, readback: String, startedIn: String?, steps: List<NoteStep>, goesBack: Boolean = false): Boolean {
-        if (steps.isEmpty() || steps.size > MAX_STEPS || onlyOpens(command, steps)) return false
+        if (steps.isEmpty() || steps.size > MAX_STEPS || onlyOpens(command, steps) || pointsAtScreen(command)) return false
         val opens = steps.first().kind == ActionKind.OPEN_APP
         if (!opens && startedIn == null) return false
         val typed = steps.firstOrNull { it.kind == ActionKind.TYPE }?.text
@@ -188,6 +188,14 @@ class PlanNotes(private val store: NoteStore, private val clock: () -> Long = Sy
         private val GENERIC = setOf("istiyorum", "isterim", "istesem", "goster", "gosterir", "yapar", "yapsana", "acar", "acsana", "acabilir", "bakar", "bulur", "soyle", "soyler")
 
         /** The steps only open an app, but the command says more than the app's name and "aç". */
+        /** "İlk haberi aç", "şunu beğen": what is meant stands on the screen of that moment and is another one tomorrow. */
+        internal fun pointsAtScreen(command: String): Boolean = TurkishText.tokens(command.substringBefore('\n')).any { it in POINTING }
+
+        private val POINTING = setOf(
+            "ilk", "ilkini", "birinci", "ikinci", "ikincisini", "ucuncu", "ucuncusunu", "dorduncu", "besinci", "son", "sonuncu", "sonuncusunu", "sonraki", "siradaki", "onceki", "diger", "digerini", "oteki", "obur",
+            "bu", "bunu", "buna", "su", "sunu", "suna", "onu", "ona", "ustteki", "alttaki", "sagdaki", "soldaki", "ortadaki", "bastaki", "ekrandaki", "listedeki", "buradaki", "suradaki",
+        )
+
         internal fun onlyOpens(command: String, steps: List<NoteStep>): Boolean {
             if (steps.isEmpty() || steps.any { it.kind != ActionKind.OPEN_APP }) return false
             return opensOnly(command, steps.last().appLabel.orEmpty())

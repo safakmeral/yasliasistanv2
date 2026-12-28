@@ -153,7 +153,7 @@ class RiskClassifier : RiskAssessor {
         // Showing how changes nothing: the user does every step.
         is DailyAction.Teach -> (action.task as? Action.OpenApp)?.let { if (BankBlock.isBlocked(it.app.packageName, it.app.label)) high(RiskReason.BANK_APP) else null } ?: low()
         is DailyAction.SetAlarm, DailyAction.ShowAlarms, is DailyAction.CancelAlarm, DailyAction.CancelTimer, is DailyAction.StartTimer, is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage,
-        is DailyAction.PressMedia, is DailyAction.Torch, is DailyAction.Silence,
+        is DailyAction.PressMedia, is DailyAction.SetPlayer, is DailyAction.OpenNth, is DailyAction.Torch, is DailyAction.Silence,
         is DailyAction.SetVolumeLevel, is DailyAction.AddContact, is DailyAction.AddEvent, DailyAction.ShowCalls, is DailyAction.Move, is DailyAction.OpenCamera,
         is DailyAction.ShowPhotos, is DailyAction.Search, is DailyAction.Play, is DailyAction.StoreJob, is DailyAction.FindPharmacy, is DailyAction.Restore, DailyAction.ShowDownloads, DailyAction.Emergency,
         -> low()
@@ -242,7 +242,8 @@ class RiskClassifier : RiskAssessor {
 
         // Touching or typing: target, its words, the screen around it.
         if (input.targetSecret) raise(Risk.HIGH, RiskReason.SECRET_FIELD)
-        val words = TurkishText.tokens(input.targetLabel.orEmpty())
+        // "1 - 31 Ara": December, not "call".
+        val words = TurkishText.tokens(input.targetLabel.orEmpty()).let { all -> all.filterIndexed { i, w -> w != "ara" || all.getOrNull(i - 1)?.all(Char::isDigit) != true } }
         val phrase = words.joinToString(" ")
         when {
             relaxed && OpenApps.isFollowerCount(words) && words.none { DangerWords.isHigh(it) && !it.startsWith("abone") } && DangerWords.HIGH_PHRASES.none { it in phrase } -> Unit
@@ -349,7 +350,7 @@ internal object DangerWords {
     )
 
     /** "İndirilenler" is a folder, "indir" a deed. */
-    private val PLACES = listOf("indirilen", "indirme", "yuklenen", "kaydedilen", "paylasilan", "eklenen", "gonderilen", "guncellemeler", "bildirimler", "cagrilar")
+    private val PLACES = listOf("indirilen", "indirme", "yuklenen", "kaydedilen", "paylasilan", "eklenen", "gonderilen", "guncellemeler", "guncellemesi", "bildirimler", "cagrilar")
 
     fun isMedium(word: String) = PLACES.none(word::startsWith) && (word in MEDIUM_WORDS || MEDIUM_STEMS.any(word::startsWith))
 

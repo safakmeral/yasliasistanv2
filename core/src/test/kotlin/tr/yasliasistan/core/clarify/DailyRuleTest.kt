@@ -42,7 +42,7 @@ internal fun action(a: Action): String = when (a) {
     DailyAction.ShowCalls -> "CALLS"
     is DailyAction.Move -> a.move.name
     is DailyAction.OpenCamera -> if (a.video) "VIDEO" else "CAMERA"
-    is DailyAction.ShowPhotos -> if (a.latest) "LAST_PHOTO" else "PHOTOS"
+    is DailyAction.ShowPhotos -> if (a.album != null) "ALBUM ${a.album}" else if (a.latest) "LAST_PHOTO" else "PHOTOS"
     is DailyAction.Search -> "${a.place} ${a.query}"
     is DailyAction.Play -> "PLAY ${a.query}"
     DailyAction.ShowDownloads -> "DOWNLOADS"
@@ -64,6 +64,8 @@ internal fun action(a: Action): String = when (a) {
     is DailyAction.StoreJob -> "STORE ${a.deed} ${a.name}"
     is DailyAction.RemoveApp -> "REMOVE ${a.app.label}"
     is DailyAction.PressMedia -> "MEDIA ${a.key}"
+    is DailyAction.SetPlayer -> "PLAYER ${a.speed ?: if (a.sharper == true) "SHARP" else "LIGHT"}"
+    is DailyAction.OpenNth -> "NTH ${a.index}"
     is DailyAction.FindPharmacy -> "PHARMACY ${a.place}"
     is DailyAction.Restore -> "RESTORE ${a.what}"
     is DailyAction.ScrollPage -> "SCROLL ${if (a.down) "DOWN" else "UP"}${if (a.toEnd) " END" else ""}"

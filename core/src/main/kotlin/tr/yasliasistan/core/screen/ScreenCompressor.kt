@@ -150,7 +150,7 @@ class ScreenCompressor(private val limits: ScreenLimits = ScreenLimits()) {
     }
 
     private fun clean(text: String?): String? {
-        if (text.isNullOrBlank()) return null
+        if (text.isNullOrBlank() || MACHINE_TEXT.containsMatchIn(text)) return null
         return cut(WHITESPACE.replace(text.trim(), " "))
     }
 
@@ -161,6 +161,9 @@ class ScreenCompressor(private val limits: ScreenLimits = ScreenLimits()) {
 
     private companion object {
         val WHITESPACE = Regex("\\s+")
+
+        /** Web pages name pictures without a name by their file or their data. */
+        val MACHINE_TEXT = Regex("^\\S{0,30};base64,|^\\S*https?%3A%2F%2F\\S*$")
         /** Roles whose meaning comes only from a label; toggles and fields have a role of their own. */
         val ICON_LIKE = setOf(
             ElementRole.BUTTON, ElementRole.ICON_BUTTON, ElementRole.IMAGE, ElementRole.OTHER, ElementRole.LIST_ITEM,

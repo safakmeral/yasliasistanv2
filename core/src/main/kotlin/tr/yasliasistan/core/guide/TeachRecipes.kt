@@ -149,6 +149,8 @@ class TeachRecipes(private val apps: HelperApps) {
         is DailyAction.Press -> Lesson.Tell("Ekrandaki düğmeler arasında buna ait olanı arayın. İsterseniz bana söyleyin, ben basayım.")
         is DailyAction.FindPharmacy -> topic(TeachTopic.WEB_SEARCH)
         is DailyAction.Restore -> Lesson.Tell("Ekranın üstünden parmağınızı aşağı çekin. Parlaklık çubuğu orada durur; sesi yandaki düğmelerle, yazıları Ayarlar'da Ekran bölümünden değiştirirsiniz.")
+        is DailyAction.OpenNth -> Lesson.Tell("İstediğiniz videonun resmine bir kez dokunun.")
+        is DailyAction.SetPlayer -> Lesson.Tell("Videoya bir kez dokunun. Sağ üstteki üç noktaya basın. Hız ve kalite oradadır.")
         is DailyAction.PressMedia -> Lesson.Tell("Ekranın üstünden parmağınızı aşağı çekin. Çalanın yanındaki durdurma ve ileri düğmeleri orada durur.")
         DailyAction.ShowDownloads -> open(HelperApp.FILES, "İndirdiğiniz dosyalar bu ekranda.", tap("İndirilenler", "İndirmeler", "Downloads", "Download"))
         DailyAction.ShowCalls -> open(

@@ -48,7 +48,12 @@ sealed interface ParseResult {
 }
 
 /** One executable step: an action checked against the planning snapshot, with its expected state. */
-data class PlannedStep(val action: ScreenAction, val expected: String) {
+data class PlannedStep(
+    val action: ScreenAction,
+    val expected: String,
+    /** A touch on something the model has not seen yet, by the name it knows ([NamedTap]); in the form that was sent. */
+    val named: String? = null,
+) {
     override fun toString() = "PlannedStep(action=$action)"
 }
 

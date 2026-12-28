@@ -118,7 +118,9 @@ sealed interface ScreenAction {
         val target: ElementRef
     }
 
-    data class Tap(override val target: ElementRef, /** With a finger's touch: some buttons take the accessibility press and do nothing. */ val touch: Boolean = false) : Targeted {
+    data class Tap(override val target: ElementRef, /** With a finger's touch: some buttons take the accessibility press and do nothing. */ val touch: Boolean = false,
+        /** The picture right above the bar [target] is touched: a player does not name its picture. */ val above: Boolean = false,
+    ) : Targeted {
         override val kind get() = ActionKind.TAP
     }
 

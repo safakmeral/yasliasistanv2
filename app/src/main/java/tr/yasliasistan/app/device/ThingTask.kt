@@ -125,6 +125,19 @@ internal class ThingTask(private val context: Context) {
         }, OPEN_MS)
     }
 
+    /** The gallery is open; one of its folders is looked for by the names galleries give it. */
+    fun album(album: tr.yasliasistan.core.decision.PhotoAlbum, done: (DeviceResult) -> Unit) {
+        val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
+        val way = tr.yasliasistan.core.guide.AlbumWay(album)
+        fun step(planner: StepPlanner, look: ScrollDirection?) = TaskStep(planner, explore = look, name = album.names.first(), verify = false, approved = true, told = false, patienceMs = 2_500)
+        main.postDelayed({
+            runner.runTask(listOf(step(way.page, null), step(way.folder, ScrollDirection.DOWN))) { outcome ->
+                SafeLog.event("ThingTask", "album ${outcome::class.java.simpleName} steps=${outcome.stepsDone}")
+                done(DeviceResult.Done(if (outcome is TaskOutcome.Completed) "${album.spoken} ekranda." else "Galeri açık ama o klasörü bulamadım. Albümlerden bakabilirsiniz."))
+            }
+        }, OPEN_MS)
+    }
+
     /** All notifications the phone lets go at once. */
     fun clearNotifications(done: (DeviceResult) -> Unit) {
         val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))

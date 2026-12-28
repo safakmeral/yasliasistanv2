@@ -202,7 +202,7 @@ class ActionExecutor(
     }
 
     private fun perform(action: ScreenAction.Targeted, element: ScreenElement, on: ScreenSnapshot): Boolean = when (action) {
-        is ScreenAction.Tap -> if (action.touch) performer.touch(element) else performer.tap(element)
+        is ScreenAction.Tap -> if (action.above) performer.touch(element.copy(bounds = tr.yasliasistan.core.guide.PlayBar.pictureOver(element.bounds))) else if (action.touch) performer.touch(element) else performer.tap(element)
         is ScreenAction.LongPress -> performer.longPress(element)
         is ScreenAction.TypeText -> performer.type(element, action.text) && (!SearchField.isField(element, on) || submit(element))
         is ScreenAction.SetSlider -> performer.setSlider(element, action.to, action.by, action.touch)

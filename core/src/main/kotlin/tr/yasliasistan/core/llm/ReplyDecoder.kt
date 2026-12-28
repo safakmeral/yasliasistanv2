@@ -47,13 +47,22 @@ class ReplyDecoder(
         val shut = all.indexOfFirst { it.action.kind == ActionKind.TYPE.wireName && snapshot.element(it.action.element ?: -1)?.let { e -> !e.editable && !e.secret && e.clickable } == true }
         // "Tap Ara, type into Ara": the first touch opens it already; on the new page the same number is another thing.
         val opened = shut > 0 && all[shut - 1].action.let { it.kind == ActionKind.TAP.wireName && it.element == all[shut].action.element }
-        val steps = if (shut < 0) all else if (opened) all.take(shut) else all.take(shut) + all[shut].let { it.copy(action = it.action.copy(kind = ActionKind.TAP.wireName, text = null)) }
-        val leaves = steps.indexOfFirst { it.action.kind in LEAVES_PAGE }
-        return if (leaves < 0) steps else steps.take(leaves + 1)
+        val shown = if (shut < 0) all else if (opened) all.take(shut) else all.take(shut) + all[shut].let { it.copy(action = it.action.copy(kind = ActionKind.TAP.wireName, text = null)) }
+        // Touches by name need no page: they may follow one another, but nothing else follows them.
+        // Scrolling there first is not needed: the name is looked for down the whole list.
+        val steps = shown.filterIndexed { i, s -> s.action.kind !in WAITS || shown.drop(i).firstOrNull { it.action.kind !in WAITS }?.let(::isNamed) != true }
+        val leaves = steps.indexOfFirst { it.action.kind in LEAVES_PAGE || isNamed(it) }
+        if (leaves < 0) return steps
+        val seen = steps.take(if (isNamed(steps[leaves])) leaves else leaves + 1)
+        return seen + steps.drop(seen.size).takeWhile { isNamed(it) && usable(it) }
     }
+
+    private fun isNamed(s: WireStep) = s.action.kind == ActionKind.TAP.wireName && s.action.element == null && !s.action.text.isNullOrBlank()
+    private fun usable(s: WireStep) = NamedTap.allows(unmask(s.action.text.orEmpty()))
 
     private fun step(step: WireStep): PlannedStep {
         val wire = step.action
+        if (isNamed(step)) return PlannedStep(NamedTap.action(unmask(wire.text!!)), unmask(step.expected), named = wire.text)
         val sentIds = sentScreen?.elements?.mapTo(HashSet()) { it.id }.orEmpty()
         if (wire.element != null && wire.element !in sentIds) throw Invalid(ReplyError.ELEMENT_NOT_SENT)
         val unmasked = wire.copy(text = wire.text?.let(::unmask))
@@ -70,6 +79,7 @@ class ReplyDecoder(
     }
 
     private companion object {
+        val WAITS = setOf(ActionKind.SCROLL, ActionKind.WAIT).map { it.wireName }
         val LEAVES_PAGE = setOf(ActionKind.OPEN_APP, ActionKind.BACK, ActionKind.HOME, ActionKind.SCROLL).map { it.wireName }
     }
 

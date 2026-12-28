@@ -60,6 +60,8 @@ internal object PageIntents {
     fun page(t: List<String>): Decision? {
         if (t.size > 9 || t.any { it == "ogret" || it.startsWith("ogretir") }) return null
         val text = t.joinToString(" ")
+        // "Ekran süremi söyle": how long the phone was used, not when the screen goes dark.
+        if (Regex("\\bekran\\w* sure\\w*").containsMatchIn(text) && !Regex("\\b(uzat|kisalt|degistir|ayar|kapan|dakika|saniye|yap|ac)\\w*").containsMatchIn(text)) return null
         for ((page, name) in pages) {
             val m = name.find(text) ?: continue
             val rest = text.removeRange(m.range).split(' ').filter(String::isNotEmpty)
@@ -140,7 +142,7 @@ internal object PageIntents {
         val text = t.joinToString(" ")
         if (t.size > 9) return null
         val asks = Regex("\\b(ne|nedir|kac|kadar|hangi|soyle|neymis|var mi|dolu mu|doldu mu|kaldi)\\b").containsMatchIn(text)
-        if (Regex("\\b(bos|kalan|dolu) (yer|alan|hafiza|depolama)|\\b(yer|hafiza|depolama|bellek)\\w* (ne kadar |kac gb |az |dolu |doldu )?(kaldi|var|bos|dolu|doldu)|\\bhafiza\\w* (dolu|doldu)|\\bkac (gb|giga)\\w* (yer|bos|kaldi)").containsMatchIn(text) && Regex("telefon|hafiza|depolama|bellek|yer|gb|giga").containsMatchIn(text) && t.none { it.startsWith("sarj") || it.startsWith("park") || it.startsWith("otopark") }) {
+        if (Regex("\\b(bos|kalan|dolu) (yer|alan|hafiza|depolama)|\\b(yer|hafiza|depolama|bellek)\\w* (ne kadar |kac gb |az |dolu |doldu )?(kal(di|mis)\\w*|var|bos|dolu|doldu)|\\bhafiza\\w* (dolu|doldu)|\\bkac (gb|giga)\\w* (yer|bos|kaldi|kalmis)").containsMatchIn(text) && Regex("telefon|hafiza|depolama|bellek|yer|gb|giga").containsMatchIn(text) && t.none { it.startsWith("sarj") || it.startsWith("park") || it.startsWith("otopark") }) {
             facts.storage()?.let { return Decision.Say(DailyTexts.storage(it)) }
         }
         if (asks && Regex("\\btelefon\\w* (model|marka)\\w*|\\b(hangi|ne) telefon\\w* (kullan|var)\\w*|\\btelefon\\w* (ne|hangi) (model|marka)\\w*").containsMatchIn(text)) facts.model()?.let { return Decision.Say("Telefonunuz $it.") }

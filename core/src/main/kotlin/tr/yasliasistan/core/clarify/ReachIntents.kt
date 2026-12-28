@@ -171,6 +171,8 @@ internal object ReachIntents {
             return play(known, watch = false, certain = sure)
         }
         if (!open || name.size !in 2..4 || name.any { it.length < 3 || it.any(Char::isDigit) || aboutPhone.containsMatchIn(it) }) return null
+        // "İlk haberi aç", "ikinci sonucu aç" mean something on the screen.
+        if (name.first() in PLACED) return null
         // "Çalışma masasını aç" names a thing; a title is said without that ending.
         if (name.last().length > 4 && accusative.containsMatchIn(name.last())) return null
         if (tr.yasliasistan.core.decision.rules.AppNameMatcher.match(name.joinToString(""), apps.launchableApps()).apps.isNotEmpty()) return null
@@ -178,11 +180,12 @@ internal object ReachIntents {
         return if (q.isEmpty()) null else play(q, watch = false, certain = false)
     }
 
+    private val PLACED = setOf("ilk", "birinci", "ikinci", "ucuncu", "dorduncu", "besinci", "son", "sonraki", "siradaki", "onceki", "alttaki", "ustteki", "ortadaki", "sagdaki", "soldaki", "diger", "obur", "oteki", "bastaki", "ekrandaki", "listedeki")
     private val accusative = Regex("[yn][iu]$")
     private val aboutPhone = Regex(
         "^(ayar|menu|ekran|klavye|depolama|hafiza|bellek|pil|sarj|guncelle|yazilim|bilgi|uygulama|numara|rehber|kisi|arama|mesaj|bildirim|parola|sifre|kilit|parmak|yuz|dil|tarih|saat|" +
             "hesap|tasarruf|sayfa|klasor|dosya|belge|sekme|site|kapi|pencere|televizyon|radyo|lamba|isik|klima|musluk|ocak|firin|perde|mod|modu|sim|hat|hiz|nokta|erisim|baglanti|paylas|" +
-            "ses|zil|titres|alarm|foto|resim|galeri|kamera|harita|konum|internet|veri|wifi|bluetooth|yazi|punto|tema|arka|duvar|widget|simge|asistan|yardim|not|takvim|hava|telefon)\\w*$",
+            "ses|zil|titres|alarm|gecmis|foto|resim|galeri|kamera|harita|konum|internet|veri|wifi|bluetooth|yazi|punto|tema|arka|duvar|widget|simge|asistan|yardim|not|takvim|hava|telefon)\\w*$",
     )
 
     private fun namesOtherApp(t: List<String>, apps: InstalledAppsSource): Boolean = apps.launchableApps().any { a ->

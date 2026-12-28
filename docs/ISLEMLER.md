@@ -1,9 +1,8 @@
 # Telefonda en sık yapılan işlemler
 
-Bu liste 247 yaygın işlemi birer cümleyle gösterir. **Telefon** = kuralla, internetsiz ve hemen yapılır; **Bulut** = kural yoktur, yapay zekâ ya cevabı söyler ya da ekranda adım adım yapar. Liste `CapabilityListTest` ile her testte yeniden denenir.
+Bu liste 276 yaygın işlemi birer cümleyle gösterir. **Telefon** = kuralla, internetsiz ve hemen yapılır; **Bulut** = kural yoktur, yapay zekâ ya cevabı söyler ya da ekranda adım adım yapar. Liste `CapabilityListTest` ile her testte yeniden denenir.
 
-Kuralla: 209 · Bulutla: 38
-
+Kuralla: 232 · Bulutla: 44
 
 ## Telefon: uygulama
 
@@ -114,7 +113,7 @@ Kuralla: 209 · Bulutla: 38
 | ekranı kilitle | Telefon |
 | ekran koruyucuyu aç | Telefon |
 
-## Telefon: bağlantı
+## Telefon: baglanti
 
 | Cümle | Kim yapar |
 |---|---|
@@ -130,7 +129,7 @@ Kuralla: 209 · Bulutla: 38
 | hangi wifi'ye bağlıyım | Telefon |
 | internet hızımı ölç | Bulut |
 
-## Telefon: bilgi ve bakım
+## Telefon: bilgi ve bakim
 
 | Cümle | Kim yapar |
 |---|---|
@@ -148,7 +147,7 @@ Kuralla: 209 · Bulutla: 38
 | telefonumu bul | Bulut |
 | telefon neden ısınıyor | Bulut |
 
-## Telefon: güvenlik ve hesap
+## Telefon: guvenlik ve hesap
 
 | Cümle | Kim yapar |
 |---|---|
@@ -178,7 +177,7 @@ Kuralla: 209 · Bulutla: 38
 | indirdiğim PDF'yi aç | Telefon |
 | belgelerimi göster | Telefon |
 
-## Telefon: araçlar
+## Telefon: arac
 
 | Cümle | Kim yapar |
 |---|---|
@@ -186,9 +185,9 @@ Kuralla: 209 · Bulutla: 38
 | hesapla 25 kere 18 | Telefon |
 | yüz elli artı kırk beş kaç eder | Telefon |
 | yüzde on sekizi kaç eder beş yüz liranın | Bulut |
-| bir dolar kaç lira | Telefon + tarayıcı + bulut özeti |
-| bugün hava nasıl | Telefon + tarayıcı + bulut özeti |
-| yarın yağmur yağacak mı | Telefon + tarayıcı + bulut özeti |
+| bir dolar kaç lira | Telefon |
+| bugün hava nasıl | Telefon |
+| yarın yağmur yağacak mı | Telefon |
 | pusulayı aç | Bulut |
 | ses kaydet | Telefon |
 | ses kaydediciyi aç | Telefon |
@@ -211,7 +210,10 @@ Kuralla: 209 · Bulutla: 38
 | bu fotoğrafı sil | Telefon, onay alır |
 | bu fotoğrafı duvar kağıdı yap | Bulut |
 | fotoğraflarda köpek ara | Bulut |
-| silinen fotoğraflarımı bul | Bulut |
+| silinen fotoğraflarımı bul | Telefon |
+| ekran görüntülerimi göster | Telefon |
+| WhatsApp'tan gelen fotoğrafları göster | Telefon |
+| indirdiğim resimleri aç | Telefon |
 | favorilere ekle | Telefon |
 | albümleri göster | Telefon |
 
@@ -237,7 +239,7 @@ Kuralla: 209 · Bulutla: 38
 | son mesajı sil | Bulut |
 | WhatsApp profil fotoğrafımı değiştir | Bulut |
 
-## YouTube ve müzik
+## YouTube ve muzik
 
 | Cümle | Kim yapar |
 |---|---|
@@ -253,19 +255,26 @@ Kuralla: 209 · Bulutla: 38
 | videoyu on saniye ileri al | Telefon |
 | reklamı geç | Telefon |
 | videoyu başa sar | Telefon |
-| video hızını artır | Bulut |
+| video hızını artır | Telefon |
+| videoyu yavaşlat | Telefon |
+| videonun hızını bir buçuk yap | Telefon |
+| videoyu iki kat hızlı oynat | Telefon |
+| videoyu normal hıza al | Telefon |
+| videonun kalitesini yükselt | Telefon |
+| ikinci videoyu aç | Telefon |
+| ilk haberi aç | Bulut |
 | altyazıyı aç | Telefon |
-| izleme geçmişimi aç | Telefon |
+| izleme geçmişimi aç | Bulut |
 | daha sonra izle listeme ekle | Telefon |
 | radyo aç | Telefon |
 
-## İnternet
+## Internet
 
 | Cümle | Kim yapar |
 |---|---|
 | Google'da mercimek çorbası ara | Telefon |
 | Google'dan gül resmi göster | Telefon |
-| hava durumuna bak | Telefon + tarayıcı + bulut özeti |
+| hava durumuna bak | Telefon |
 | haberleri aç | Telefon |
 | hurriyet.com.tr'yi aç | Telefon |
 | yeni sekme aç | Telefon |
@@ -277,7 +286,7 @@ Kuralla: 209 · Bulutla: 38
 | en üste çık | Telefon |
 | bu resmi indir | Bulut |
 
-## Harita ve ulaşım
+## Harita ve ulasim
 
 | Cümle | Kim yapar |
 |---|---|
@@ -292,7 +301,7 @@ Kuralla: 209 · Bulutla: 38
 | taksi çağır | Telefon |
 | arabamı nereye park ettim | Bulut |
 
-## E-posta, sorular ve diğerleri
+## E-posta ve diger
 
 | Cümle | Kim yapar |
 |---|---|
@@ -301,22 +310,25 @@ Kuralla: 209 · Bulutla: 38
 | yeni gelen mailleri göster | Telefon |
 | e-devlete gir | Telefon |
 | e-nabız aç | Telefon |
-| maç kaç kaç | Telefon + tarayıcı + bulut özeti |
+| maç kaç kaç | Telefon |
 | Atatürk kaç yılında doğdu | Bulut |
 | 2003 kaç sene önceydi | Telefon |
 | Türkiye'nin başkenti neresi | Bulut |
 | bana fıkra anlat | Bulut |
 | bugün ne pişireyim | Bulut |
-| dolar kaç lira oldu | Telefon + tarayıcı + bulut özeti |
-| ezan saat kaçta | Telefon + tarayıcı + bulut özeti |
-| iftara ne kadar kaldı | Telefon + tarayıcı + bulut özeti |
+| dolar kaç lira oldu | Telefon |
+| ezan saat kaçta | Telefon |
+| iftara ne kadar kaldı | Telefon |
 | burada ne yazıyor | Telefon |
 | ekranda ne var | Telefon |
 | ekranı oku | Telefon |
 | sen kimsin | Telefon |
+| Wikipedia'da Atatürk ara | Telefon |
+| Trendyol'da terlik bul | Telefon |
+| sahibindende kiralık ev ara | Telefon |
 | neler yapabilirsin | Telefon |
 
-## Not, liste, kişi ve canlı bilgi
+## Ek cumleler
 
 | Cümle | Kim yapar |
 |---|---|
@@ -336,14 +348,14 @@ Kuralla: 209 · Bulutla: 38
 | WhatsApp'tan Mehmet'e canlı konumumu gönder | Telefon, onay alır |
 | Mehmet'in numarası kaç | Telefon |
 | Mehmet'in sohbetini aç | Telefon |
-| euro ne kadar | Telefon + tarayıcı + bulut özeti |
-| gram altın kaç para | Telefon + tarayıcı + bulut özeti |
-| bugün haberlerde ne var | Telefon + tarayıcı + bulut özeti |
-| son dakika haberleri | Telefon + tarayıcı + bulut özeti |
-| yarın hava nasıl olacak | Telefon + tarayıcı + bulut özeti |
+| euro ne kadar | Telefon |
+| gram altın kaç para | Telefon |
+| bugün haberlerde ne var | Telefon |
+| son dakika haberleri | Telefon |
+| yarın hava nasıl olacak | Telefon |
 | Berlin'de saat kaç | Telefon |
 | hastaneden randevu almak istiyorum | Telefon |
-| trt haber nokta com'u aç | Bulut |
+| trt haber nokta com'u aç | Telefon |
 | e-devleti aç | Telefon |
 | çeviriyi aç | Telefon |
 | en yakın market nerede | Telefon |
@@ -351,3 +363,19 @@ Kuralla: 209 · Bulutla: 38
 | sayfanın en altına in | Telefon |
 | mesajım var mı | Telefon, onay alır |
 | şifre koy | Bulut |
+| saat kaçta geleceksin | Bulut |
+| Mehmet nerede | Bulut |
+| hava çok güzel | Bulut |
+| haberim yok | Bulut |
+| not defteri aldım | Bulut |
+| liste uzun | Bulut |
+| konum | Bulut |
+| bugün altın gibi bir gün | Bulut |
+| para lazım | Bulut |
+| internetten bak: son galatasaray maçı kaç kaç bitti | Telefon |
+| müze yarın kaçta açılıyor internetten öğren | Telefon |
+| google'a sor dünyanın en uzun nehri hangisi | Telefon |
+| galeride en son çektiğim fotoğrafı aç | Telefon |
+| biraz geri sar | Telefon |
+| filmi beş dakika ileri sar | Telefon |
+| şarkıyı baştan başlat | Telefon |

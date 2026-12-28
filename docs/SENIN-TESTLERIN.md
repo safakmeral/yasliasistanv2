@@ -29,6 +29,12 @@ Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denen
 | A7 | "(kişi)'ye WhatsApp'tan konumumu gönder" | Onay sorar, gönderir | **Denenmedi** | |
 | A8 | "Bildirimleri temizle" | Bildirimler gider | **Sonuna kadar denenmedi** | |
 | A9 | Televizyon açıkken 30 dakika otur | En çok 1 kez boşa açılır | Denenmedi | |
+| A10 | "Pilim en çok hangi uygulamaya gidiyor", "telefonumda ne kadar yer kalmış" | Cevabı söyler | Sessiz denendi | |
+| A11 | "Ekran görüntülerimi göster", "silinen fotoğraflarımı bul" | O klasör açılır | Sessiz denendi | |
+| A12 | YouTube'da "videoyu yavaşlat", "videoyu normal hıza al", "üçüncü videoyu aç" | Yapar | Sessiz denendi | |
+| A13 | "trthaber.com'u aç", sonra "ilk haberi aç" | Haber açılır | Sessiz denendi | |
+| A14 | "Wikipedia'da Atatürk ara", sonra "bu sayfada cumhuriyet kelimesini bul" | Kelime sayfada işaretlenir | Sessiz denendi | |
+| A15 | "Yazı tipimi değiştir" | Listeyi açar, seçimi sana bırakır | Sessiz denendi | |
 
 ## 1. Duyma karşılaştırması (en önemli bölüm)
 Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.

@@ -149,7 +149,10 @@ bu fotoğrafı paylaş	PRESS SHARE
 bu fotoğrafı sil	PRESS DELETE
 bu fotoğrafı duvar kağıdı yap
 fotoğraflarda köpek ara
-silinen fotoğraflarımı bul
+silinen fotoğraflarımı bul	ALBUM TRASH
+ekran görüntülerimi göster	ALBUM SCREENSHOTS
+WhatsApp'tan gelen fotoğrafları göster	ALBUM WHATSAPP
+indirdiğim resimleri aç	ALBUM DOWNLOADS
 favorilere ekle	PRESS FAVOURITE
 albümleri göster	PHOTOS
 # WhatsApp
@@ -183,9 +186,16 @@ videoyu paylaş	PRESS SHARE
 videoyu on saniye ileri al	MEDIA FORWARD
 reklamı geç	PRESS SKIP_AD
 videoyu başa sar	MEDIA RESTART
-video hızını artır
+video hızını artır	PLAYER 150
+videoyu yavaşlat	PLAYER 75
+videonun hızını bir buçuk yap	PLAYER 150
+videoyu iki kat hızlı oynat	PLAYER 200
+videoyu normal hıza al	PLAYER 100
+videonun kalitesini yükselt	PLAYER SHARP
+ikinci videoyu aç	NTH 1
+ilk haberi aç
 altyazıyı aç	PRESS CAPTIONS
-izleme geçmişimi aç	?PLAY izleme geçmişimi
+izleme geçmişimi aç
 daha sonra izle listeme ekle	PRESS WATCH_LATER
 radyo aç	OPEN Radyo
 # Internet
@@ -232,6 +242,9 @@ burada ne yazıyor	ReadScreen
 ekranda ne var	ReadScreen
 ekranı oku	ReadScreen
 sen kimsin	SAY Adım Levi. Telefonda size yardım ederim. Bana “Liva” diye seslenin.
+Wikipedia'da Atatürk ara	SITE https://tr.wikipedia.org/w/index.php?search=Atat%C3%BCrk
+Trendyol'da terlik bul	SITE https://www.trendyol.com/sr?q=terlik
+sahibindende kiralık ev ara	SITE https://www.google.com/search?q=kiral%C4%B1k%20ev%20site%3Asahibinden.com
 neler yapabilirsin	SAY Birini ararım, mesaj ve fotoğraf gönderirim. Alarm kurar, ilacınızı hatırlatırım. Şarkı ve video açar, uygulama indiririm. Sorularınızı yanıtlarım. Sesi, ekranı, yazıları ve internet ayarlarını değiştiririm. Bilmediğim bir işi de söyleyin, yolunu bulmaya çalışırım. Hangisini yapayım?
 # Ek cumleler
 not al: yarın kargo gelecek	NOTE ADD yarın kargo gelecek

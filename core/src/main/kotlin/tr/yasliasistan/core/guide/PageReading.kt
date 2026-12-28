@@ -14,7 +14,7 @@ object PageReading {
         var left = MAX_ALOUD
         for (raw in texts) {
             val s = raw.replace(Regex("[\\u200e\\u200f\\u00a0\\s]+"), " ").trim().let { half(it) }
-            if (s.count(Char::isLetter) < 2 || !said.add(s) || said.any { it !== s && it.length > s.length && s in it }) continue
+            if (s.count(Char::isLetter) < 2 || machine.containsMatchIn(s) || !said.add(s) || said.any { it !== s && it.length > s.length && s in it }) continue
             left -= s.length
             if (left < 0) break
         }
@@ -28,7 +28,11 @@ object PageReading {
         return if (s.length > 5 && s.length % 2 == 1 && s[mid] == ' ' && s.substring(0, mid) == s.substring(mid + 1)) s.substring(0, mid) else s
     }
 
+    /** File names and data of pictures without a name of their own. */
+    private val machine = Regex("^\\S{0,30};base64,|^\\d+x\\d+\\S*$|^[a-z0-9_.%=&/:-]{9,}$|%3A%2F")
+
     /** The user's own account shows in the head of a result page; such lines are never part of a question about the page. */
+    fun isOwn(line: String): Boolean = own.containsMatchIn(tr.yasliasistan.core.text.TurkishText.tokens(line).joinToString(" ")) || '@' in line
     private val own = Regex("\\bhesab|\\bhesap|\\boturum|\\bkonum|\\bev adres|\\bis adres|@|\\baccount|\\bsign", RegexOption.IGNORE_CASE)
     private val noise = Regex("^(tumu|gorseller|resimler|haberler|videolar|haritalar|kitaplar|alisveris|daha fazla|araclar|geri bildirim|paylas|kaydet|menu|google|arama|ara|sesle ara|temizle|web|forumlar|kisa videolar|yapay zeka modu)$")
 
