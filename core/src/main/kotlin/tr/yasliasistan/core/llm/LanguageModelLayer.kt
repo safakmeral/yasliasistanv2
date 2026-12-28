@@ -173,6 +173,8 @@ class LanguageModelLayer(
     private val pause: ((Long) -> Unit)? = null,
     /** The fixed line about the phone (brand, model, Android version). */
     private val device: String? = null,
+    /** The package of the app in front, known without reading its page; null = the page is read for it. */
+    private val front: (() -> String?)? = null,
 ) : DecisionLayer, Interpreter {
 
     private enum class Mode { FIRST, ANSWER, REPLAN, STEPS, CONFIRM }
@@ -253,9 +255,9 @@ class LanguageModelLayer(
 
     /** What needs no call: a job done before, or a search inside an app. */
     fun local(command: Command): Decision? {
-        if (executor == null) return null
+        if (executor == null || Asking.aboutTheWorld(command.raw)) return null
         val text = command.raw
-        val found = notes?.find(text, screen()?.frontPackage()) ?: run {
+        val found = notes?.find(text, if (front != null) front.invoke() else screen()?.frontPackage()) ?: run {
             val open = scope().allowedPackages
             InAppSearch.parse(text, installedApps().filter { it.packageName in open })?.let(InAppSearch::noteOf)
         } ?: return null
@@ -322,8 +324,10 @@ class LanguageModelLayer(
     private fun call(text: String, mode: Mode, history: List<String> = emptyList(), recovery: Recovery? = null, touched: String? = null, plainStart: Boolean = false, question: String? = null, meanwhile: String? = null): Called {
         client.precheck()?.let { return Called.Ended(sentence(it), it) }
         val masking = newMasking()
+        val began = clock()
         try {
             val prepared = prepare(masking, text, question, meanwhile, opening = mode == Mode.REPLAN, withPage = mode != Mode.FIRST || !Asking.aboutTheWorld(text)) ?: return Called.Ended(phrases.privateData())
+            SafeLog.event(TAG, "prepared in ${clock() - began} ms")
             // Asked with an empty page the model starts over and leaves the page the user wanted.
             if (touched != null && prepared.sentScreen?.elements.isNullOrEmpty() && prepared.outsidePage) {
                 return Called.Ended(phrases.pageHandedOver(touched))
@@ -396,6 +400,16 @@ class LanguageModelLayer(
         val question: String?,
     )
 
+    /** Goes through everything that comes before a request once, so the first real one does not wait for it. Nothing is sent or kept. */
+    fun warmUp() {
+        val masking = newMasking()
+        try {
+            prepare(masking, "ekranı aşağı kaydır", null, null, opening = false)
+        } finally {
+            masking.clear()
+        }
+    }
+
     /** Masks and audits; null when anything must not leave the phone (nothing is sent then). */
     private fun prepare(masking: MaskingSession, text: String, question: String?, meanwhile: String?, opening: Boolean, withPage: Boolean = true): Prepared? {
         val currentScope = scope()
@@ -405,11 +419,13 @@ class LanguageModelLayer(
         val asked = question?.let { line(it) ?: return null }
         val before = talk().flatMap { e -> listOfNotNull(line("Kullanıcı: ${e.said}"), e.done?.let { line("Asistan: $it") }) } +
             listOfNotNull(meanwhile?.let { line("Kullanıcı iş sürerken şunu dedi: $it") })
+        val t0 = clock()
         val command = when (val m = masking.maskCommand(text, inputSource(), apps.map { it.label })) {
             is CommandMaskResult.Blocked -> return null
             is CommandMaskResult.Masked -> m.text
         }
-        var snapshot = screen()
+        // A question about the world goes without the page: reading it (and waiting for it to stand still) would only cost time.
+        var snapshot = if (withPage) screen() else null
         // Between two pages there is no app in front for a moment; asked about that, the model starts all over.
         if (opening && pause != null) repeat(MAX_LOOKS) {
             if (snapshot?.frontPackage() == null) {
@@ -417,12 +433,14 @@ class LanguageModelLayer(
                 snapshot = screen()
             }
         }
+        val t1 = clock()
         val masked = snapshot?.takeIf { withPage }?.let { now ->
             when (val s = masking.maskScreen(now, currentScope)) {
                 is ScreenMaskResult.Blocked -> return null
                 is ScreenMaskResult.Masked -> s.screen
             }
         }
+        val t2 = clock()
         // The question goes in a note of its own, but it is looked through like everything else that leaves the phone.
         if (asked != null && masking.audit(asked, null) is AuditResult.Blocked) return null
         val request = when (val a = masking.audit(command, masked, before)) {
@@ -430,6 +448,7 @@ class LanguageModelLayer(
             // Something in the earlier sentences may not leave the phone: the command goes without them.
             is AuditResult.Blocked -> (masking.audit(command, masked) as? AuditResult.Passed ?: return null).request
         }
+        SafeLog.event(TAG, "page ${t1 - t0} ms, masked ${t2 - t1} ms, audited ${clock() - t2} ms")
         val front = snapshot?.frontPackage()
         return Prepared(request, snapshot ?: ScreenSnapshot.EMPTY, masked, apps, !currentScope.allows(front), asked?.text)
     }
@@ -566,7 +585,7 @@ class LanguageModelLayer(
             while (true) {
                 if (gaveUpAt >= began) return phrases.planStopped()
                 if (left <= 0 || replans <= 0 || clock() >= until) return stuck(plan, job) // FG-27
-                val front = if (pause != null && !TastePages.contains(job.startedIn)) screen()?.frontPackage() else null
+                val front = if (pause != null && !TastePages.contains(job.startedIn)) (if (this.front != null) this.front.invoke() else screen()?.frontPackage()) else null
                 if (TastePages.contains(front)) {
                     finished(plan, job)
                     returnsAfterRun = false // the user goes on here

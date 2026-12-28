@@ -43,10 +43,10 @@ object StableScreen {
         return visible * 2 > own.size
     }
 
-    /** Layout fingerprint (memory only): which elements, where. */
+    /** Layout fingerprint (memory only): which elements, where. A running clock or counter does not make the page move. */
     private fun signature(s: ScreenSnapshot): Int =
         s.elements.fold(s.windows.map { it.packageName to it.kind }.hashCode()) { h, e ->
-            31 * h + listOf(e.role, e.label, e.bounds, e.windowId).hashCode()
+            31 * h + listOf(e.role, e.label?.takeUnless { l -> l.any(Char::isDigit) }, e.bounds, e.windowId).hashCode()
         }
 
     const val POLL_MS = 150L

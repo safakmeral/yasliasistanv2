@@ -119,3 +119,4 @@ Plan
 10. [x] Sayfadaki cevabı sesli söyleme (pil, mobil internet), YouTube kanalı açma (7. versiyon, telefonda denendi). Çalan alarmı susturma/erteleme yazıldı, gerçek alarmla denenmedi.
 11. [x] İş sürerken yeni komut (eskisi hemen bırakılır), öndeki ekrana göre anlama, listede doğru satıra dokunma, site içi arama (8. versiyon, telefonda sessiz denendi).
 12. [x] Yazıyı bütün cümlelerle ve parça parça okuma, reklamsız "ilk sonucu aç", adıyla site açma, eşya yeri hatırlama, okunanların buluta gitmemesi (9. versiyon, telefonda sessiz denendi).
+13. [x] Hız (10. versiyon): bulut öncesi hazırlık 1,5-2 sn yerine 0,1-0,5 sn (telefonda ölçüldü). Kalan: ücretsiz modeller ara sıra 5-9 sn sürüyor.

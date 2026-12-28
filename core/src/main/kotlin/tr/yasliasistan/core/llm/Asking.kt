@@ -8,12 +8,12 @@ import tr.yasliasistan.core.text.TurkishText
  */
 object Asking {
     private val ASKS = Regex(
-        "\\bnasil (yapil|pisir|ekil|dikil|temizlen|cikar|yazil|saklan|kullanil|olus|sulan|buda|haslan|demlen|iyiles)\\w*|\\bnasil \\w{2,}(lir|lur|nir|nur)$|\\bne demek\\b|\\bnedir\\b|\\bne ise yarar\\b|\\bkim(dir|di)\\b|\\btarifi( ver| soyle| anlat| lazim)?$|" +
+        "\\bnasil (yapil|pisir|ekil|dikil|temizlen|cikar|yazil|saklan|kullanil|olus|sulan|buda|haslan|demlen|iyiles)\\w*|\\bnasil \\w{2,}(lir|lur|nir|nur)$|\\bne demek\\b|\\bnasil (denir|soylenir|okunur|yazilir)$|\\bne (pisir|yese|giyse|hediye al|izlese|okusa|yemek yap)\\w*|\\bne yapabilir(im|iz)$|\\b(fikra|bilmece|masal|hikaye|siir|saka|atasozu|ninni)\\w* (\\w+ )?(anlat|sor|soyle|oku|yap|patlat)\\w*$|\\b(film|dizi|kitap|yemek|hediye|isim|spor|oyun) (oner|tavsiye)\\w*|\\bnedir\\b|\\bne ise yarar\\b|\\bkim(dir|di)\\b|\\btarifi( ver| soyle| anlat| lazim)?$|" +
             "\\b(neden|niye|nicin) \\w+|\\bne zaman (kuruldu|dogdu|oldu|fethedildi|basladi|bitti|icat edildi|yapildi|yazildi|budanir|ekilir|dikilir|toplanir|sulanir|acar|yenir)\\b|\\b(kim) (buldu|icat etti|yapti|yazdi|kurdu)\\b|\\b(en \\w+ (\\w+ )?)(hangisi|neresi|kim|nerede)\\b",
     )
 
     /** Words that make it a question about this phone, this page or somebody's own things. */
-    private val HERE = Regex("^(bu|su|o|bunu|sunu|bunun|sunun|bunlar|bunlari|buradaki|burada|burasi)$|^(ekran|sayfa|telefon|uygulama|pil|sarj|mesaj|bildirim|ayar|internet|wifi|ses|foto|resim|resm|video|kamera|alarm|arama|numara|whatsap|youtub|google)\\w*$")
+    private val HERE = Regex("^(bu|su|o|bununla|sununla|onunla|bundan|bunu|sunu|bunun|sunun|bunlar|bunlari|buradaki|burada|burasi)$|^(ekran|sayfa|telefon|uygulama|pil|sarj|mesaj|bildirim|ayar|internet|wifi|ses|foto|resim|resm|video|kamera|alarm|arama|numara|whatsap|youtub|google)\\w*$")
     private val SEARCHES = setOf("ara", "arat", "bul", "goster", "ac", "site", "sitesi")
 
     fun aboutTheWorld(raw: String): Boolean {

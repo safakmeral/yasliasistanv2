@@ -26,6 +26,11 @@ class AppWords(private val context: Context) {
         return known.getOrPut(packageName) { load(packageName) }.has(text)
     }
 
+    /** The texts of [packages] are read beforehand, so the first question about their pages does not wait. */
+    fun prepare(packages: Collection<String?>) = Thread({
+        packages.filterNotNull().distinct().filterNot(known::containsKey).forEach { has(it, "x") }
+    }, "app-words").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+
     private fun load(packageName: String): MakerWords {
         val started = SystemClock.elapsedRealtime()
         val words = runCatching {

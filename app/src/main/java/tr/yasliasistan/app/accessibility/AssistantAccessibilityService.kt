@@ -273,6 +273,17 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         val decisions = DecisionCoordinator(engine, texts, context = conversation, apps = AssistantAppPolicy, repair = tr.yasliasistan.core.clarify.CommandRepair(finder::isNameWord), cloud = model)
         val worker = WorkerThread().also { worker = it }
         val ears = SelectedSpeechEngine(this)
+        // The first sentence after the phone was switched on should be as quick as the tenth.
+        Thread({
+            SystemClock.sleep(WARM_UP_AFTER_MS)
+            val began = SystemClock.elapsedRealtime()
+            appWords.prepare(listOf(appInFront(), "com.android.settings", "com.google.android.youtube", "com.android.chrome", "com.android.vending"))
+            runCatching {
+                decisions.isWholeAndHarmless("bu cümle yalnızca bir ısınma turu için söylendi")
+                model.warmUp()
+            }
+            SafeLog.event(TAG, "warmed up in ${SystemClock.elapsedRealtime() - began} ms")
+        }, "warm-up").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
         return AssistantSession(
             scheduler = HandlerScheduler(),
             decisions = decisions,
@@ -313,10 +324,10 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         newMasking = { MaskingSession(contacts.book().maskingIndex) },
         // U-5: the model plans on a screen that stopped moving (a sliding page gives stale bounds).
         screen = {
-            tr.yasliasistan.core.screen.StableScreen.read(
-                { screenReader?.snapshot() }, SystemClock::sleep,
+            val began = SystemClock.elapsedRealtime()
+            tr.yasliasistan.core.screen.StableScreen.read(                { screenReader?.snapshot() }, SystemClock::sleep,
                 screenWidth = resources.displayMetrics.widthPixels, // G-38K: a page still sliding in is off the screen
-            )
+            ).also { SafeLog.event(TAG, "page read in ${SystemClock.elapsedRealtime() - began} ms, ${it?.elements?.size} elements") }
         },
         scope = {
             val (allowed, hidden) = apps.launchableApps().partition { AssistantAppPolicy.verdict(it.packageName, it.label) == tr.yasliasistan.core.risk.AppVerdict.ALLOWED }
@@ -327,6 +338,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             ScreenScope(allowedPackages = packages, hiddenAppNames = hidden.map { it.label }, alsoAllowed = AssistantAppPolicy::allows, makers = { pkg, text -> text.trim() in names || appWords.has(pkg, text) })
         },
         installedApps = apps::launchableApps,
+        front = ::appInFront,
         device = tr.yasliasistan.app.device.PhoneInfo.current().describe(),
         notes = tr.yasliasistan.core.llm.PlanNotes(tr.yasliasistan.app.device.GuideMemory.planNotes),
         executor = PlanExecutor { steps, budget ->
@@ -434,7 +446,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             overlay?.render(state)
         }
 
-        override fun launch(app: InstalledApp): Boolean = launchApp(app)
+        override fun launch(app: InstalledApp): Boolean = launchApp(app).also { appWords.prepare(listOf(app.packageName)) }
 
         override fun openTyping() = startOwnActivity(TypeCommandActivity::class.java)
 
@@ -492,6 +504,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         override fun quietMusic(on: Boolean) = music.set(on)
 
         override fun prefetchApps() = worker.execute {
+            appWords.prepare(listOf(appInFront()))
             apps.launchableApps()
             contacts.prefetch()
         }
@@ -643,6 +656,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         const val TAG = "A11yService"
         /** A job that is still running after this is named; quicker ones only say their result. */
         const val ANNOUNCE_AFTER_MS = 1_500L
+        const val WARM_UP_AFTER_MS = 2_000L
         const val CAPTION_SWITCH_WAIT_MS = 300L
     }
 

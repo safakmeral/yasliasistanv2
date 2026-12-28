@@ -47,10 +47,15 @@ class PhraseBook(private val store: NoteStore, private val clock: () -> Long = S
     fun softWords(): Set<String> = read().soft.toSet()
 
     @Synchronized
-    fun find(command: Command): Meaning? = lookUp(command)?.takeUnless { it is Meaning.Same && (losesThePage(command, it.command) || tr.yasliasistan.core.llm.Asking.told(it.command, command.raw) != it.command || isLookedUp(it.command, command)) }
+    fun find(command: Command): Meaning? = lookUp(command)?.takeUnless { it is Meaning.Same && (losesThePage(command, it.command) || isLookedUp(it.command, command)) }
 
     /** A question whose answer the model knows by itself must not go through the internet for good because it did once. */
-    private fun isLookedUp(meant: String, said: Command) = meant.startsWith("internetten bak") && tr.yasliasistan.core.llm.Asking.aboutTheWorld(said.raw)
+    private fun isLookedUp(meant: String, said: Command) = tr.yasliasistan.core.llm.Asking.aboutTheWorld(said.raw) ||
+        // "İnternet neden yavaş" became a search once; nobody asked for a search.
+        (SEARCHED.containsMatchIn(TurkishText.normalize(meant)) && said.tokens.none { it in SEARCH_VERBS })
+
+    private val SEARCHED = Regex("^internet\\w* bak|^(internet|google)\\w* .+ ara$")
+    private val SEARCH_VERBS = setOf("ara", "arat", "arastir", "bul", "bak", "goster", "aratir", "arar", "googlela")
 
     /** Learned by an earlier version: "klavye ayarlarının olduğu sayfayı aç" as "ayarları aç". */
     private fun losesThePage(said: Command, meant: String): Boolean =
