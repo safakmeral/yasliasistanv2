@@ -27,6 +27,15 @@
             android:name=".device.ScreenProbeReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- The live voice model measured with recorded sentences; silent. -->
+        <receiver
+            android:name=".live.LiveLineProbe"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <receiver
+            android:name=".live.AgentProbe"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <activity
             android:name=".wake.FileProbeActivity"
             android:exported="true"

@@ -6,6 +6,7 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import tr.yasliasistan.core.log.SafeLog
 
 /** One open line; [send] returns false when it is closed. */
 interface LiveLine {
@@ -52,6 +53,8 @@ class LiveGateway {
                 override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) = listener.onMessage(bytes.utf8())
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                     webSocket.close(NORMAL, null)
+                    // The provider's own words about the setup or the allowance; nothing of the talk.
+                    if (code != NORMAL) SafeLog.event("Live", "closed $code ${reason.take(120)}")
                     listener.onGone(quota = code == TROUBLE && "quota" in reason)
                 }
 
