@@ -111,6 +111,9 @@ interface LlmPhrases {
     /** The page of a matter of taste is open (wallpaper, ringtone): the user chooses. */
     fun chooseYourself(): String = planDone()
 
+    /** A switch or option of the phone's settings that the command does not name. */
+    fun changeSetting(what: String): String = "Bunun için telefonun ayarını değiştirmem gerekiyor: $what. Değiştireyim mi?"
+
     fun nothingFound(): String = "Aradım ama sonuç çıkmadı."
 
     /** The answer is on the page, in a text that is not sent anywhere: the user reads it. */
@@ -337,13 +340,13 @@ class LanguageModelLayer(
                 is ParseResult.Rejected -> null.also { rejected(parsed.error) }
                 is ParseResult.Ok -> ReplyDecoder(masking, prepared.snapshot, prepared.sentScreen, prepared.apps).decode(parsed.reply)
             }
-            var answer = when (val outcome = insist(prepared.request, extras)) {
+            var answer = when (val outcome = insist(prepared.request, extras, began)) {
                 is CloudOutcome.Failed -> return Called.Ended(sentence(outcome.failure), outcome.failure)
                 is CloudOutcome.Answer -> outcome.result
             }
             var read = read(answer)
             // An answer that breaks the form is no answer: it is asked for once more (a running job counts these itself).
-            if (mode != Mode.REPLAN && (read == null || read is DecodedReply.Rejected)) {
+            if (mode != Mode.REPLAN && gaveUpAt <= began && (read == null || read is DecodedReply.Rejected)) {
                 SafeLog.event(TAG, "unusable answer, asked again")
                 (client.generate(prepared.request, extras.copy(badForm = true)) as? CloudOutcome.Answer)?.let { second ->
                     answer = second.result
@@ -368,7 +371,9 @@ class LanguageModelLayer(
      * One question, put until it is answered: a chain that ended at busy models and a connection that dropped for a
      * moment are both over in a second or two. What will not change (no consent, quota) is not tried again.
      */
-    private fun insist(request: AuditedRequest, extras: PromptExtras): CloudOutcome {
+    private fun insist(request: AuditedRequest, extras: PromptExtras, began: Long): CloudOutcome {
+        // Something else was said while the page was being read: nothing is asked, the new command need not wait for it.
+        if (gaveUpAt > began) return CloudOutcome.Failed(CloudFailure.NETWORK).also { SafeLog.event(TAG, "given up before it was asked") }
         val since = clock()
         var outcome = client.generate(request, extras)
         for (rest in RETRY_AFTER_MS) {
@@ -562,12 +567,17 @@ class LanguageModelLayer(
             } else if (choosesForUser(task, shown, plan.command)) {
                 SafeLog.event(TAG, "a choice the user did not name, left to them")
                 return phrases.chooseYourself()
+            } else if (plan.stays && task.leaves()) {
+                SafeLog.event(TAG, "would leave the page it is about, not done")
+                return stuck(plan, job)
+            } else if (!agreesTo(task, shown, plan.command)) {
+                return phrases.planStopped()
             } else if (task.steps.any { it.named == null && startsCall(it.action, shown) }) {
                 // Calls have their own rule (name read back, then a yes); a plan never leads to one by itself.
                 SafeLog.event(TAG, "plan wanted a call, not done", SafeLog.Level.WARN)
                 return stuck(plan, job)
             } else {
-                val outcome = runner.run(task.steps.map(::toTaskStep), left)
+                val outcome = runner.run(task.steps.map { toTaskStep(it, plan.command) }, left)
                 left -= charged(task, outcome)
                 job.note(task, outcome, shown)
                 SafeLog.event(TAG, "plan part: steps=${task.steps.size} outcome=${outcome.javaClass.simpleName} " +
@@ -701,6 +711,13 @@ class LanguageModelLayer(
         val row = screen.element(tap.target.id) ?: return false
         val isChoice = radios.size >= MIN_CHOICES && radios.any { r -> r.id == row.id || (r.bounds.centerY in row.bounds.top..row.bounds.bottom && r.bounds.left < row.bounds.right && r.bounds.right > row.bounds.left) }
         return isChoice && TurkishText.tokens(row.label.orEmpty()).none { l -> words.any { w -> w == l || PlanNotes.sameWord(w, l) } }
+    }
+
+    /** A setting the user did not name is changed only after a yes ([UnaskedChange]). */
+    private fun agreesTo(task: PlannedTask, on: PlanScreen?, command: String): Boolean {
+        val what = task.steps.firstNotNullOfOrNull { s -> (s.action as? ScreenAction.Tap)?.takeIf { s.named == null }?.let { t -> on?.screen?.let { UnaskedChange.of(t, it, command) } } } ?: return true
+        SafeLog.event(TAG, "a setting the user did not name, asked first")
+        return confirmer.confirm(StepConfirmRequest(Risk.MEDIUM, setOf(RiskReason.UNCERTAIN), phrases.changeSetting(what), null))
     }
 
     private fun leavesChoice(command: String): Boolean =
@@ -872,12 +889,12 @@ class LanguageModelLayer(
      * Element ids come from the screen the plan was made on; no blind search scrolls. The step's
      * result page is derived from the action (G-22); the model's free-text expectation is not trusted.
      */
-    private fun toTaskStep(step: PlannedStep) = if (step.named != null && step.action is ScreenAction.TypeText) {
+    private fun toTaskStep(step: PlannedStep, command: String) = if (step.named != null && step.action is ScreenAction.TypeText) {
         TaskStep(NamedTap.Typing(step.action.text), explore = null, name = "yazı alanı", verify = false, patienceMs = 2_500)
     } else if (step.named != null && NamedTap.isSearch((step.action as ScreenAction.Tap).target.label.orEmpty())) {
         TaskStep(InAppSearch.Opener(null), explore = null, name = "arama", verify = false, patienceMs = 2_500)
     } else if (step.named != null) {
-        TaskStep(NamedTap((step.action as ScreenAction.Tap).target.label.orEmpty()), explore = tr.yasliasistan.core.action.ScrollDirection.DOWN, name = step.action.target.label, verify = false)
+        TaskStep(NamedTap((step.action as ScreenAction.Tap).target.label.orEmpty(), command), explore = tr.yasliasistan.core.action.ScrollDirection.DOWN, name = step.action.target.label, verify = false)
     } else TaskStep(
         StepPlanner.fixed(step.action), explore = null,
         // A tap may rightly lead into another app (a link, the file picker): the new screen is judged by the

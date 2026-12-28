@@ -121,6 +121,7 @@ class ScreenCompressor(private val limits: ScreenLimits = ScreenLimits()) {
                 longClickable = node.longClickable,
                 scrollable = node.scrollable,
                 moreBelow = node.moreBelow,
+                moreAbove = node.moreAbove,
                 editable = node.editable,
                 checkable = node.checkable || childCheckable,
                 checked = if (node.checkable) node.checked else childChecked,

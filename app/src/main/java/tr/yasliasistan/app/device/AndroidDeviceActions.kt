@@ -133,7 +133,7 @@ class AndroidDeviceActions(
             is DailyAction.SetPlayer -> PressTask().player(action, done, onMissing = { done(DeviceResult.Failed(null)) })
             is DailyAction.WriteComment -> CommentTask(context, findWay).run(action, done)
             is DailyAction.Play -> PlayTask(context).run(action, done, onMissing = { done(daily.run(action)) })
-            is DailyAction.Press -> PressTask().run(action, done, onMissing = { done(if (action.deed == tr.yasliasistan.core.decision.ScreenDeed.COMMENTS) DeviceResult.Failed("Burada yorum göremedim. Yorumlar kapalı olabilir.", final = true) else DeviceResult.Failed(null)) })
+            is DailyAction.Press -> PressTask().run(action, done, onMissing = { done(if (action.deed == tr.yasliasistan.core.decision.ScreenDeed.COMMENTS) DeviceResult.Failed("Burada yorum göremedim. Yorumlar kapalı olabilir.", final = true) else DeviceResult.Failed("Bu sayfada öyle bir düğme göremedim.")) })
             is DailyAction.Move -> when (action.move) {
                 tr.yasliasistan.core.decision.PhoneMove.CLOSE_APPS -> PressTask().closeApps(done)
                 tr.yasliasistan.core.decision.PhoneMove.PREVIOUS_APP -> PressTask().previousApp(done)

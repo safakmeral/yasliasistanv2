@@ -60,6 +60,8 @@ data class RawNode(
     val rangeValue: Float? = null,
     /** The list can still be scrolled down (it offers that action now). */
     val moreBelow: Boolean = false,
+    /** The list was already scrolled: there is something above what is seen. */
+    val moreAbove: Boolean = false,
 ) {
     val isSecret: Boolean get() = SecretField.isSecret(isPassword, inputType, dataSensitive)
 }

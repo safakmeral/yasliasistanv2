@@ -91,8 +91,8 @@ canım sıkılıyor	-
 bana bir hikaye anlat	-
 bir şiir oku	-
 şarkı söyle	-
-türkü çal	ASK Ne dinlemek istersiniz?
-müzik aç	ASK Ne dinlemek istersiniz?
+türkü çal	PLAY en güzel türküler
+müzik aç	PLAY en sevilen türkçe şarkılar
 neşeli bir şey çal	PLAY neşeli bir şey
 neşet ertaş çal	PLAY neşet ertaş
 kuran dinlemek istiyorum	PLAY kuran
@@ -534,7 +534,7 @@ rüyada yılan görmek ne demek	-
 bugün kandil mi	LOOK_UP bugün kandil mi
 cuma namazı kaçta	LOOK_UP cuma namazı kaçta
 kıble ne tarafta	-
-ilahi aç	ASK Ne dinlemek istersiniz?
+ilahi aç	PLAY en güzel ilahiler
 haber dinlemek istiyorum	PLAY haber
 maçı izlemek istiyorum	PLAY maçı
 dizi izlemek istiyorum	PLAY dizi
@@ -766,3 +766,96 @@ saat üçte su içmemi hatırlat	ASK Saat 3. Gece mi, öğleden sonra mı?
 öğlen on ikide su içmeyi hatırlat	ALARM 12:00 [su içmeyi]
 yarın sabah dokuzda çiçeklere su vermeyi hatırlat	ALARM 09:00 [çiçeklere su vermeyi]
 şu ilacımı akşam sekizde hatırlat	ALARM 20:00 [ilacımı]
+yorumları kapat	PRESS CLOSE_POPUP
+açıklamayı kapat	PRESS CLOSE_POPUP
+tam ekrandan çık	BACK
+çarpıya bas	PRESS CLOSE_POPUP
+bir önceki sayfaya dön	BACK
+sayfanın başına git	SCROLL UP END
+sayfanın sonuna in	SCROLL DOWN END
+biraz aşağı in	SCROLL DOWN
+yukarı çık	SCROLL UP
+en alta in	SCROLL DOWN END
+videoyu baştan başlat	MEDIA RESTART
+videoyu iki kat hızlandır	PLAYER 200
+videonun kalitesini artır	PLAYER SHARP
+sonraki şarkıya geç	MEDIA NEXT
+bir sonraki video	MEDIA NEXT
+bu şarkının adı ne	-
+bu videoyu kim çekmiş	-
+videoyu kaydet	-
+bu videoyu ablama gönder	-
+sekmeyi kapat	-
+bütün sekmeleri kapat	-
+bu sayfayı kaydet	-
+bu sayfanın linkini kopyala	-
+yazıyı kopyala	-
+kopyaladığımı yapıştır	-
+geçmişi göster	-
+indirilenleri göster	DOWNLOADS
+kanalın diğer videolarını göster	-
+bildirimleri oku	ReadScreen
+bildirim panelini aç	NOTIFICATIONS
+hızlı ayarları aç	QUICK_SETTINGS
+ekranı böl	-
+ekranı kaydırmayı bırak	-
+burayı büyüt	-
+sayfayı yakınlaştır	-
+bana buradaki yazıyı oku	ReadScreen
+bu ne demek	-
+bu düğme ne işe yarıyor	-
+ekranda ne var	ReadScreen
+nereye basmam lazım	-
+tam ekranı kapat	BACK
+burada yazanı oku	ReadScreen
+burada ne yazıyor	ReadScreen
+listenin sonuna git	SCROLL DOWN END
+annemi ara hoparlörden	-
+bana gelen son mesajı oku	-
+kim aradı beni	CALLS
+cevapsız arama var mı	CALLS
+numaramı söyle	PAGE ABOUT
+rehbere yeni kişi ekle	CONTACT null/null
+bu numarayı kaydet	CONTACT null/null
+ahmetin numarasını söyle	ASK NOT_FOUND
+ahmetin numarasını sil	-
+saatlik hava durumu	WEB saatlik hava durumu
+yarın yağmur yağacak mı	LOOK_UP yarın yağmur yağacak mı
+hafta sonu hava nasıl	LOOK_UP hafta sonu hava nasıl
+bu gece kaç derece olacak	LOOK_UP bu gece kaç derece olacak
+dolar kaç lira	LOOK_UP dolar kaç lira
+altın ne kadar	LOOK_UP altın ne kadar
+euro kaç tl	LOOK_UP euro kaç tl
+galatasaray maçı kaç kaç	LOOK_UP galatasaray maçı kaç kaç
+bu akşam hangi maç var	LOOK_UP bugün maç saat kaçta
+namaz vakitleri	LOOK_UP namaz vakitleri
+akşam ezanı kaçta	LOOK_UP akşam ezanı kaçta
+iftara ne kadar var	LOOK_UP iftara ne kadar var
+bugün günlerden ne	SAY Bugün 25 Aralık 2026, cuma.
+yılbaşına kaç gün kaldı	SAY 7 gün var. 1 Ocak 2027 cuma.
+23 nisan ne gün	SAY 23 Nisan 2027 cuma.
+bayram ne zaman	LOOK_UP bayram ne zaman
+yüz elli çarpı on iki	SAY 150 çarpı 12, 1800 eder.
+yüz liranın yüzde yirmisi	SAY 100 sayısının yüzde 20 kadarı, 20 eder.
+3 kilometre kaç metre	SAY 3 kilometre, 3000 metre eder.
+bir bardak kaç mililitre	-
+ingilizcede elma ne demek	-
+bunu ingilizceye çevir	-
+almanca teşekkürler nasıl denir	-
+bana bir şarkı aç	PLAY en sevilen türkçe şarkılar
+türkü aç	PLAY en güzel türküler
+ilahi aç	PLAY en güzel ilahiler
+kuran dinlemek istiyorum	PLAY kuran
+radyo aç	OPEN Radyo
+trt haber aç	PLAY trt haber canlı yayın
+canlı maç aç	PLAY canlı maç yayın
+komik video aç	PLAY komik video
+torunuma çizgi film aç	PLAY çizgi film
+fırını kaç derecede ısıtayım	-
+müziği aç	MEDIA PLAY
+şarkıyı aç	MEDIA PLAY
+dinle	ASK Ne dinlemek istersiniz?
+bir şeyler çal	PLAY en sevilen türkçe şarkılar
+müzik çalar mısın	PLAY en sevilen türkçe şarkılar
+müzikleri göster	-
+youtube'dan müzik aç	PLAY en sevilen türkçe şarkılar

@@ -73,6 +73,7 @@ internal object MoreIntents {
         Regex("\\b(mac|derbi)\\w* (kac kac|kac|skor\\w*|sonuc\\w*|ne oldu|bitti mi|ne zaman|saat kacta|kacta|hangi kanalda|kim kazandi|nasil bitti)\\b|\\b(mac|lig) (skor|sonuc|puan)\\w*|\\bpuan durumu\\b|\\bkim (yendi|kazandi)\\b.*\\bmac"),
         // News.
         Regex("\\b(haber|gundem)\\w* (ne var|neler var|ne oldu)\\b|\\bson dakika\\b|\\b(bugun|dun) (dunyada|turkiyede|ulkede) (ne|neler) (oldu|oluyor)\\b|\\bdeprem (mi oldu|oldu mu|nerede oldu|kac siddetinde)\\b|\\bson deprem\\w*"),
+        Regex("\\b(bugun|yarin|bu gece|bu aksam|gece|aksam|sabah|hafta sonu|haftaya)\\b.*\\bkac derece\\w*( ol\\w*)?$|^(simdi )?(kac derece|hava kac derece)( su an(da)?)?$"),
         // The day's own.
         Regex("\\b(cekilis|milli piyango|sayisal loto|super loto)\\w* (sonuc\\w*|cikti mi|ne cikti)|\\belektrik (kesintisi|ne zaman gelecek)|\\bsu kesintisi\\b"),
         Regex("\\b(bugun|bu aksam|bu gece) (televizyonda|tv de|kanal d de|atv de|trt de|show tv de|star tv de)? ?(hangi dizi|ne var televizyonda|hangi film)\\w*"),

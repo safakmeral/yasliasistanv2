@@ -68,6 +68,9 @@ data class PlannedTask(
     /** The job only changes something: the user is brought back to where they were. */
     val goesBack: Boolean = false,
 ) {
+    /** Begins somewhere else than on the page in front. */
+    fun leaves(): Boolean = steps.any { it.action is ScreenAction.OpenApp || it.action == ScreenAction.Home }
+
     override fun toString() = "PlannedTask(steps=${steps.size}, confident=$confident)"
 }
 

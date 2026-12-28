@@ -112,7 +112,7 @@ sealed interface Action {
      * command (with the clarification answer), kept in memory only so a re-plan can mask it again;
      * it is never logged or stored.
      */
-    data class RunPlan(val plan: PlannedTask, val command: String) : Action {
+    data class RunPlan(val plan: PlannedTask, val command: String, /** About the page in front only: another app is never opened for it. */ val stays: Boolean = false) : Action {
         override val spokenName get() = plan.readback
         override fun toString() = "RunPlan(steps=${plan.steps.size}, confident=${plan.confident})"
     }

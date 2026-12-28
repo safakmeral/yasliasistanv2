@@ -56,6 +56,8 @@ data class ScreenElement(
     val rangeValue: Float? = null,
     /** A list with more rows below the ones shown. */
     val moreBelow: Boolean = false,
+    /** The list was already scrolled: there is something above what is seen. */
+    val moreAbove: Boolean = false,
 ) {
     val actionable: Boolean get() = clickable || longClickable || scrollable || editable || checkable
 }

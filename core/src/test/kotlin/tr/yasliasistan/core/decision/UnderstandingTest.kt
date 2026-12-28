@@ -167,6 +167,12 @@ class UnderstandingTest {
         plan = runPlan
         assertEquals(runPlan.action, c.rescue(DailyAction.SetSwitch(PhoneToggle.BLUETOOTH, true), "bluetooth aç"))
         assertNull(c.rescue(DailyAction.CallNumber("05321112233"), "ara"))
+        // A button of the page in front: only looked for there, never by opening another app.
+        assertEquals(true, c.rescue(DailyAction.Press(tr.yasliasistan.core.decision.ScreenDeed.FULL_SCREEN), "tam ekran yap")?.stays)
+        val away = runPlan.action as Action.RunPlan
+        plan = runPlan.copy(action = away.copy(plan = away.plan.copy(steps = listOf(tr.yasliasistan.core.llm.PlannedStep(tr.yasliasistan.core.action.ScreenAction.Home, "")))))
+        assertNull(c.rescue(DailyAction.Press(tr.yasliasistan.core.decision.ScreenDeed.FULL_SCREEN), "tam ekran yap"))
+        plan = runPlan
         assertNull(c.rescue(DailyAction.SetSwitch(PhoneToggle.AIRPLANE, true), "uçak modunu aç"))
     }
 

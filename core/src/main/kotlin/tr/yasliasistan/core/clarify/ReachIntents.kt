@@ -160,9 +160,18 @@ internal object ReachIntents {
         if (q.isEmpty()) {
             // "YouTube'u aç" is an app; "müzik aç" lacks the subject.
             if (tube && !hear && !watch) return null
+            // "Bana bir türkü aç": something of that kind plays at once; "hayır, Neşet Ertaş aç" changes it.
+            if (!seen) anyOf(t)?.let { return play(it, watch = false) }
             return Decision.Ask(DailyTexts.askPlay(seen), { answerPlay(it, seen) }, 0)
         }
         return play(q, seen)
+    }
+
+    private fun anyOf(t: List<String>): String? = when {
+        t.any { it.startsWith("turku") } -> "en güzel türküler"
+        t.any { it.startsWith("ilahi") } -> "en güzel ilahiler"
+        t.any { it.startsWith("sarki") || it.startsWith("muzik") } -> "en sevilen türkçe şarkılar"
+        else -> null
     }
 
     /**

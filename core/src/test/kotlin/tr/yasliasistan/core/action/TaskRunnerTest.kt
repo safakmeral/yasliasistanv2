@@ -216,6 +216,17 @@ class TaskRunnerTest {
     }
 
     @Test
+    fun searchTurnsUpWhenThePageWasOpenedInItsMiddle() {
+        device.current = screen(list.copy(moreAbove = true), el(2, "Satır 1", Bounds(0, 300, 1080, 420)))
+        device.moves["scroll:1:up:medium"] = { page(0, el(3, "Wi-Fi", Bounds(0, 420, 1080, 540))) }
+        device.moves["tap:3"] = { displayPage }
+        val outcome = runner().run(listOf(TaskStep(tapLabel("Wi-Fi"))))
+        assertTrue(outcome is TaskOutcome.Completed)
+        assertEquals(listOf("scroll:1:down:medium", "scroll:1:up:medium", "tap:3"), performer.calls)
+        assertEquals(listOf("searching:down", "searching:up", "tapped:Wi-Fi"), said)
+    }
+
+    @Test
     fun searchGoesSidewaysWhenTheStepSaysSo() {
         runner(explore = 1).run(listOf(TaskStep(tapLabel("Wi-Fi"), explore = ScrollDirection.RIGHT)))
         assertEquals(listOf("scroll:1:right:medium"), performer.calls)

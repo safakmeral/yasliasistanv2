@@ -54,6 +54,13 @@ internal object OtherWords {
         Regex("^(en )?son kiminle (konustum|gorustum)$|^(en )?son kimi aradim$") to "son aramaları göster",
         Regex("^ilac(larimin)? saatler(im|imi|ini) (goster|soyle|ne|neler|ne zaman)$") to "alarmlarımı göster",
         Regex("^(bu )?ekran\\w* (resm|resim|goruntu|foto)\\w* (al|cek)\\w* (ve |da )?goster\\w*$") to "ekran görüntüsü al",
+        Regex("^(video\\w* )?tam ekran(dan|i)? (cik|kapat|kucult)\\w*$") to "geri dön",
+        Regex("^(bu )?(sayfa|liste)\\w* (en )?(basina|ustune|tepesine) (git|cik|don)\\w*$") to "en yukarı çık",
+        Regex("^(bu )?(sayfa|liste)\\w* (en )?(sonuna|altina|dibine) (git|in|kaydir)\\w*$") to "en alta in",
+        Regex("^bildirim (panel|cubug|perde|menu)\\w* (ac|indir|goster)\\w*$") to "bildirimleri göster",
+        Regex("^(bana )?(burada|burda|surada)(ki)? (yazan\\w*|yazi\\w*|yaziyi) oku\\w*$|^(bana )?burada ne yaziyor$") to "ekranı oku",
+        Regex("^(muzigi|sarkiyi|turkuyu) (ac|baslat|surdur)\\w*$") to "müziğe devam et",
+        Regex("^(bana )?(youtube ?(dan|da|den|de)? )?(bir )?(seyler|sey|muzik|sarki) (ac|cal)\\w*$") to "müzik aç",
         // Around the house and the day.
         Regex("^yarin (semsiye|mont|kaban|hirka|ceket)\\w* (alayim mi|almali miyim|lazim mi|gerekir mi|alsam mi|giyeyim mi|giysem mi)$") to "yarın hava nasıl olacak",
         Regex("^(yanima )?(semsiye|mont|kaban|hirka)\\w* (alayim mi|almali miyim|lazim mi|gerekir mi|alsam mi|giyeyim mi)( bugun)?$|^(bugun )(semsiye|mont|kaban)\\w* (alayim mi|lazim mi|gerekir mi)$") to "bugün hava nasıl olacak",

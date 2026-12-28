@@ -73,11 +73,12 @@ class LanguageModelPlanLoopTest {
         confirmer: StepConfirmer = StepConfirmer { asked += it; false },
         budget: Int = 10,
         replans: Int = 3,
+        onLook: () -> Unit = {},
     ) = LanguageModelLayer(
         client = CloudClient(gate, { CloudFixtures.config }, transport),
         phrases = Phrases,
         newMasking = { MaskingSession(CloudFixtures.contacts) },
-        screen = { snapshot },
+        screen = { onLook(); snapshot },
         scope = { CloudFixtures.scope },
         installedApps = { CloudFixtures.apps },
         executor = executor,
@@ -116,6 +117,21 @@ class LanguageModelPlanLoopTest {
         fun plan(vararg steps: String, sure: Boolean = true) =
             """{"geri_okuma":"Yazı boyutunu açayım.","netlestirme_sorusu":null,"yapamam":null,"guven":"${if (sure) "yuksek" else "dusuk"}",""" +
                 """"adimlar":[${steps.joinToString(",")}]}"""
+    }
+
+    /** The next command came while the page was still being read: nothing is sent, so that one is not kept waiting. */
+    @Test
+    fun givenUpWhileThePageIsReadAsksNothing() {
+        val transport = FakeTransport { FakeTransport.ok(FakeTransport.PLAN_RESULT) }
+        lateinit var l: LanguageModelLayer
+        var other = true
+        l = layer(transport, FakeExecutor { completed() }, onLook = { now += 5; if (other) l.giveUp() })
+        l.plan(Command("tam ekran yap"))
+        assertEquals(0, transport.requests.size)
+        other = false
+        now += 5
+        l.plan(Command("ekran ayarını aç"))
+        assertEquals("the next one is asked as always", 1, transport.requests.size)
     }
 
     // --- acceptance: clarification, rules first, readback ---

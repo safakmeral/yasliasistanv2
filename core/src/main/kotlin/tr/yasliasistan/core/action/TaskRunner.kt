@@ -207,10 +207,23 @@ class TaskRunner(
             val direction = step.explore ?: return notFound(step, now)
             narrator.say(texts.searching(direction))
             var latest = now
-            repeat(maxExploreScrolls) {
+            // The page may have been opened in its middle: what is not further down is looked for above.
+            val turns = direction == ScrollDirection.DOWN && startedInTheMiddle(now)
+            var way = direction
+            var down = 0
+            var left = maxExploreScrolls
+            while (true) {
+                if (left == 0) {
+                    if (!turns || way == ScrollDirection.UP) return notFound(step, latest)
+                    way = ScrollDirection.UP
+                    left = down + maxExploreScrolls
+                    narrator.say(texts.searching(way))
+                }
+                left--
+                if (way == ScrollDirection.DOWN) down++
                 if (actions >= budget) return Planned.End(overBudget(latest))
                 actions++
-                val scroll = ScreenAction.Scroll(null, direction, ScrollLength.MEDIUM)
+                val scroll = ScreenAction.Scroll(null, way, ScrollLength.MEDIUM)
                 val r = executor.execute(scroll, step.inPackage ?: latest.frontPackage())
                 when (r.code) {
                     ExecutionCode.SUCCESS -> Unit
@@ -223,10 +236,18 @@ class TaskRunner(
                 latest = r.screen ?: fresh() ?: return Planned.End(refused(RefusalReason.NO_ACTIVE_TASK))
                 alerted(latest)?.let { return Planned.End(it) }
                 if (windows.foundOn(latest)) return Planned.End(ask(StepProblem.UNEXPECTED_WINDOW, latest))
-                if (!r.screenChanged) return notFound(step, latest) // end of the list
+                if (!r.screenChanged) { // end of the list
+                    if (way == ScrollDirection.DOWN) down--
+                    left = 0
+                    continue
+                }
                 step.planner.plan(latest)?.let { return Planned.Act(it, latest) }
             }
-            return notFound(step, latest)
+        }
+
+        private fun startedInTheMiddle(now: ScreenSnapshot): Boolean {
+            val front = now.frontPackage()
+            return now.elements.filter { it.scrollable && it.packageName == front }.maxByOrNull { it.bounds.width.toLong() * it.bounds.height }?.moreAbove == true
         }
 
         /** Looks again while a slow page loads; the last screen seen, whether or not it became [ready]. */

@@ -17,7 +17,7 @@ import tr.yasliasistan.core.text.TurkishText
  * there, the job goes on with a new plan from where it is. Never among people's rows and never a button that sends or
  * calls: those are only touched on a page the model has seen.
  */
-internal class NamedTap(name: String) : StepPlanner {
+internal class NamedTap(name: String, /** What the user said: a setting it does not name is left for a step that asks. */ private val command: String? = null) : StepPlanner {
     private val wanted = TurkishText.normalize(name)
     private val words = TurkishText.tokens(name)
 
@@ -26,7 +26,7 @@ internal class NamedTap(name: String) : StepPlanner {
         if (PersonalApps.reachesPeople(front)) return null
         val all = screen.elements.filter { it.packageName == front && it.enabled && !it.secret && !it.editable && it.clickable && !it.label.isNullOrBlank() }
         val found = all.firstOrNull { title(it) == wanted } ?: all.filter { near(it) }.singleOrNull() ?: all.filter { alike(it) }.singleOrNull()
-        return found?.let { ScreenAction.Tap(ElementRef.of(it)) }
+        return found?.takeIf { command == null || UnaskedChange.of(it, screen, command) == null }?.let { ScreenAction.Tap(ElementRef.of(it)) }
     }
 
     private fun title(e: ScreenElement) = TurkishText.normalize(e.label.orEmpty().substringBefore(','))
