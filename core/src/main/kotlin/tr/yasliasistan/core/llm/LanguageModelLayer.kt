@@ -190,6 +190,15 @@ class LanguageModelLayer(
     var returnsAfterRun = false
         private set
 
+    @Volatile
+    private var gaveUpAt = Long.MIN_VALUE
+
+    /** The user wants something else: the answer waited for now is not asked for again. */
+    fun giveUp() { gaveUpAt = clock() }
+
+    /** Steps of a plan are being done now. */
+    val busy: Boolean get() = running
+
     /** Words said during a running plan ("seçtim", "öteki", "biraz aşağıda"); false when none runs. */
     fun hear(text: String): Boolean {
         if (!running) return false
@@ -359,6 +368,7 @@ class LanguageModelLayer(
         val since = clock()
         var outcome = client.generate(request, extras)
         for (rest in RETRY_AFTER_MS) {
+            if (gaveUpAt >= since) return outcome
             val failure = (outcome as? CloudOutcome.Failed)?.failure ?: return outcome
             if (failure !in PASSING || clock() - since > INSIST_MS) return outcome
             // Right away the first time, unless there is no connection at all: that needs a moment.
@@ -473,7 +483,8 @@ class LanguageModelLayer(
 
     private fun work(plan: Action.RunPlan): String {
         val runner = executor ?: return phrases.planNotRunnable()
-        val until = clock() + maxTaskMs
+        val began = clock()
+        val until = began + maxTaskMs
         val job = Job().also { it.goesBack = plan.plan.goesBack }
         var task = plan.plan
         var left = stepBudget
@@ -553,6 +564,7 @@ class LanguageModelLayer(
                 SafeLog.event(TAG, "replan after ${outcome.javaClass.simpleName}")
             }
             while (true) {
+                if (gaveUpAt >= began) return phrases.planStopped()
                 if (left <= 0 || replans <= 0 || clock() >= until) return stuck(plan, job) // FG-27
                 val front = if (pause != null && !TastePages.contains(job.startedIn)) screen()?.frontPackage() else null
                 if (TastePages.contains(front)) {
@@ -596,7 +608,11 @@ class LanguageModelLayer(
 
     private fun byFinger(task: PlannedTask, on: PlanScreen?): PlannedTask {
         if (on == null) return task
-        return task.copy(steps = task.steps.map { s -> (s.action as? ScreenAction.Tap)?.takeIf { s.named == null && onWebPage(on.screen, it) }?.let { s.copy(action = it.copy(touch = true)) } ?: s })
+        return task.copy(steps = task.steps.map { s ->
+            val tap = (s.action as? ScreenAction.Tap)?.takeIf { s.named == null } ?: return@map s
+            val exact = ListTap.into(tap, on.screen)
+            if (onWebPage(on.screen, exact)) s.copy(action = exact.copy(touch = true)) else if (exact !== tap) s.copy(action = exact) else s
+        })
     }
 
     /** A search that ended with an empty page is not "istediğiniz oldu". */

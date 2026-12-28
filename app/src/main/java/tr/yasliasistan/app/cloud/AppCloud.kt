@@ -39,15 +39,21 @@ object AppCloud {
     /** Cloud request in flight, updated on the main thread. */
     val busy: StateFlow<Boolean> = mutableBusy.asStateFlow()
 
+    private var giveUp: () -> Unit = {}
+
+    /** The user said something else: whoever waits for an answer now stops waiting. */
+    fun giveUp() = giveUp.invoke()
+
     fun init(context: Context) {
         if (::client.isInitialized) return
         val app = context.applicationContext
         settings = CloudSettingsStore(app)
         auditCopies = AuditCopyStore(File(app.noBackupFilesDir, AUDIT_DIR))
+        val transport = tr.yasliasistan.core.cloud.HedgedTransport(GatewayCloudTransport(HttpGateway())).also { giveUp = it::giveUp }
         client = CloudClient(
             gate = AppConsents.cloudGate,
             config = settings,
-            transport = tr.yasliasistan.core.cloud.HedgedTransport(GatewayCloudTransport(HttpGateway())),
+            transport = transport,
             audit = auditCopies,
             indicator = CloudIndicator { on -> main.post { mutableBusy.value = on } },
         )

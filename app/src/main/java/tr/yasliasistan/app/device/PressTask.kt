@@ -41,7 +41,18 @@ internal class PressTask {
 
     fun nth(a: DailyAction.OpenNth, done: (DeviceResult) -> Unit, onMissing: () -> Unit) {
         val runner = ScreenActions.runner ?: return done(DeviceResult.Failed(NEEDS_SERVICE))
-        runner.runTask(listOf(TaskStep(tr.yasliasistan.core.guide.VideoPick.Nth(a.index), explore = tr.yasliasistan.core.action.ScrollDirection.DOWN, name = "video", verify = false, told = false, patienceMs = 700))) { outcome ->
+        val picture = a.kind == tr.yasliasistan.core.decision.NthKind.PICTURE
+        val pick = if (picture) tr.yasliasistan.core.guide.PicturePick(a.index) else tr.yasliasistan.core.guide.VideoPick.Nth(a.index)
+        val step = TaskStep(pick, explore = if (picture) null else tr.yasliasistan.core.action.ScrollDirection.DOWN, name = if (picture) "resim" else "video", verify = false, told = false, patienceMs = if (a.kind == tr.yasliasistan.core.decision.NthKind.VIDEO) 700 else 2_000)
+        // The front page of a channel mixes old and new; its list of videos begins with the newest.
+        if (a.kind == tr.yasliasistan.core.decision.NthKind.NEWEST_VIDEO) {
+            val tab = TaskStep(LabelTap(listOf("Videolar", "Videos")), explore = null, name = "Videolar", verify = false, approved = true, told = false, patienceMs = 1_200)
+            return runner.runTask(listOf(tab)) { first ->
+                if (first is TaskOutcome.Stopped) done(DeviceResult.Failed("Durdum.", final = true))
+                else main.postDelayed({ nth(DailyAction.OpenNth(0), done, onMissing) }, SWITCH_MS)
+            }
+        }
+        runner.runTask(listOf(step)) { outcome ->
             when (outcome) {
                 is TaskOutcome.Completed -> done(DeviceResult.Done("Açıldı."))
                 is TaskOutcome.Stopped, is TaskOutcome.Declined -> done(DeviceResult.Failed("Durdum.", final = true))

@@ -114,6 +114,10 @@ internal object PageIntents {
     // --- The buttons of what is open in front ----------------------------------------------------
 
     private val deeds: List<Pair<ScreenDeed, Regex>> = listOf(
+        ScreenDeed.COMMENTS to Regex("^(video\\w* |gonderi\\w* |bunun )?yorumlar\\w* (goster|ac|gor|bak)\\w*$|^yorumlara (bak|gir|git)\\w*$"),
+        ScreenDeed.DISLIKE to Regex("^(bu )?(video|sarki)\\w* (begenme|begenmedim|dislike\\w*)( at| yap)?$"),
+        ScreenDeed.CLOSE_POPUP to Regex("^(bu |su |acilan |cikan |ekrandaki )*(pencere|kutu|kutucug|mesaj kutusu|uyari|pop ?up|acilir pencere)\\w* kapat\\w*$|^carpiya (bas|dokun|tikla)\\w*$"),
+        ScreenDeed.REFUSE_COOKIES to Regex("^(tum )?(cerez|cookie)\\w* (reddet|kapat|kabul etme|istemiyorum)\\w*$"),
         ScreenDeed.LIKE to Regex("^(video|sarki|gonderi|fotograf|paylasim|bun|resm|klib)\\w* (begen|like|kalp)\\w*( at| et)?$|^begen$"),
         ScreenDeed.SUBSCRIBE to Regex("^((bu )?kanal\\w* |buna )?abone ol\\w*$"),
         ScreenDeed.SHARE to Regex("^(video|sarki|gonderi|fotograf|resm|sayfa|haber|link|bun|dosya|klib)\\w* paylas\\w*$|^paylas$"),

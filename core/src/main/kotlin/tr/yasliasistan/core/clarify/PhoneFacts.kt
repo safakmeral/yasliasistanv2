@@ -18,6 +18,9 @@ interface PhoneFacts {
     /** Pharmacies on duty found a moment ago ("Serap Eczanesi, adres"), to choose one of them. */
     fun duty(): List<String> = emptyList()
 
+    /** The package of the app in front; null = not known. Only looked at on the phone. */
+    fun front(): String? = null
+
     /** What sounds now; null = not known, then nothing is guessed from it. */
     fun sound(): Sound? = null
 

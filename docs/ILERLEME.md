@@ -117,3 +117,4 @@ Plan
 8. [x] Söyleyiş taraması (5. versiyon): 633 günlük cümle kurallardan geçirildi, yanlış çıkanlar düzeltildi ve kalıcı teste kondu (`soyleyisler.txt`). Genel bilgi soruları ekransız sorulup 2-3 sn'de cevaplanıyor.
 9. [x] Tek nefeste iki iş (6. versiyon, telefonda sessiz denendi): `ikiis.txt` içinde 50 cümle. Turlar arası mikrofon devri ile art arda sorular kaybolmuyor.
 10. [x] Sayfadaki cevabı sesli söyleme (pil, mobil internet), YouTube kanalı açma (7. versiyon, telefonda denendi). Çalan alarmı susturma/erteleme yazıldı, gerçek alarmla denenmedi.
+11. [x] İş sürerken yeni komut (eskisi hemen bırakılır), öndeki ekrana göre anlama, listede doğru satıra dokunma, site içi arama (8. versiyon, telefonda sessiz denendi).

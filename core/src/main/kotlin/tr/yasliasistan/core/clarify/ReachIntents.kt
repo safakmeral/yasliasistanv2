@@ -204,7 +204,7 @@ internal object ReachIntents {
     private val appEndings = setOf("da", "de", "dan", "den", "ta", "te", "tan", "ten", " da", " de", " dan", " den", " ta", " te", " tan", " ten")
 
     private fun playQuery(words: List<SpokenWords.Word>): String {
-        val left = words.filterNot { w -> w.norm.split(' ').any { isYouTube(it) || isHear(it) || isWatch(it) || isTurnOn(it) } || w.norm in setOf("biraz", "bana", "bize", "birazcik") }
+        val left = words.filterNot { w -> w.norm.split(' ').any { it.startsWith("uygulama") || isYouTube(it) || isHear(it) || isWatch(it) || isTurnOn(it) } || w.norm in setOf("biraz", "bana", "bize", "birazcik") }
             .dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
         // "Bir şarkı", "müzik" alone say nothing to look for.
         if (left.all { Daily.isPolite(it.norm) || isSong(it.norm) || isVideo(it.norm) }) return ""

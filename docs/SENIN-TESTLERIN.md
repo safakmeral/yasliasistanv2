@@ -44,6 +44,9 @@ Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denen
 | A22 | "Ev adresimi kaydet", sonra "eve nasıl giderim" | Adresi bir kez sorar, sonra yolu açar | Kısmen denendi | |
 | A23 | Alarm çalarken "Liva, sustur" / "beş dakika daha" | Çalan alarm susar ya da ertelenir; öbür alarmlar açık kalır | Yalnız birim testi | |
 | A24 | "En çok pili ne yiyor", "bu ay ne kadar internet kullandım" | Sayfayı açar ve cevabı söyler | Sessiz denendi | |
+| A25 | Uzun süren bir iş yaparken "Liva, vazgeç, feneri aç" | Eski işi bırakır, feneri hemen açar, eski işe geri dönmez | Sessiz denendi | |
+| A26 | YouTube kanalındayken "son videosunu aç"; yorumu olan bir videoda "yorumları aç" | En yeni video açılır; yorumlar açılır | İlki denendi, yorumlar denenmedi | |
+| A27 | "Vikipedi'den Çanakkale'yi aç", sonra "sayfayı oku" | Madde açılır, okunur | Sessiz denendi | |
 
 ## 1. Duyma karşılaştırması (en önemli bölüm)
 Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.

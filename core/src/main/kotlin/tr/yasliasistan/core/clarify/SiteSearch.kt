@@ -30,15 +30,30 @@ internal object SiteSearch {
     )
     private val inIt = Regex("(da|de|ta|te|dan|den|tan|ten)$")
 
+    /** "Chrome'da vikipedi sitesinde ...", "vikipedi'yi aç ve ... ara": the same wish as "vikipedi'de ... ara". */
+    private val through = Regex("^(?:chrome|google|internet|tarayıcı|safari)['’]?(?:d[ae]n?|t[ae]n?) (?=\\S+ \\S+ )", RegexOption.IGNORE_CASE)
+    private val inSite = Regex("^((?:\\S+ ){0,2}?\\S+?)(?:['’]\\S+)? (?:sitesinden?|sayfasından?|(?:sitesini |sitesine )?(?:aç|gir|açıp|girip)(?: ve| sonra| ardından)?) ", RegexOption.IGNORE_CASE)
+
+    fun plain(raw: String): String {
+        val said = raw.trim().trimEnd('.', '!', '?').replace(through, "")
+        val m = inSite.find(said) ?: return said
+        val name = TurkishText.normalize(m.groupValues[1])
+        return if (sites.any { it.words.matches(name) }) m.groupValues[1] + "'de " + said.drop(m.range.last + 1) else said
+    }
+
     fun find(command: Command): Found? {
-        val words = SpokenWords.of(command.raw).words.dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
+        val words = SpokenWords.of(plain(command.raw)).words.dropWhile { Daily.isPolite(it.norm) }.dropLastWhile { Daily.isPolite(it.norm) }
         val verb = words.lastOrNull()?.norm ?: return null
-        if (words.size !in 3..12 || !(CommandWords.isVerbOf(verb, "ara", "bul", "arat", "arastir", "bak", "goster") || verb in setOf("arar", "aratir", "bulur"))) return null
+        // "Çanakkale'yi aç" only where there is one page about each thing.
+        val opens = CommandWords.isVerbOf(verb, "ac", "oku", "git", "gir")
+        if (words.size !in 3..12 || !(opens || CommandWords.isVerbOf(verb, "ara", "bul", "arat", "arastir", "bak", "goster") || verb in setOf("arar", "aratir", "bulur"))) return null
         for (n in minOf(3, words.size - 2) downTo 1) {
             val said = words.take(n).joinToString(" ") { it.norm }
             if (!inIt.containsMatchIn(said) && !inIt.matches(words[n - 1].ending)) continue
             val site = sites.firstOrNull { it.words.matches(said) || it.words.matches(said.replace(Regex(" (da|de|ta|te|dan|den|tan|ten)$"), "")) } ?: continue
-            val query = words.drop(n).dropLast(1).joinToString(" ") { it.raw }.take(MAX_QUERY)
+            if (opens && site.name !in ONE_PAGE_EACH) return null
+            val asked = words.drop(n).dropLast(1).let { q -> if (q.size > 1 && PAGE.matches(q.last().norm)) q.dropLast(1) else q }
+            val query = (asked.dropLast(1).map { it.raw } + listOfNotNull(asked.lastOrNull()?.let { if (opens || '\'' in it.raw || '’' in it.raw) it.raw.substringBefore('\'').substringBefore('’') else it.raw })).joinToString(" ").take(MAX_QUERY)
             if (TurkishText.normalize(query).length < 2) return null
             val q = java.net.URLEncoder.encode(query, "UTF-8").replace("+", "%20")
             return Found(site.name, site.search?.plus(q) ?: "https://www.google.com/search?q=$q%20site%3A${site.host}", query)
@@ -46,5 +61,7 @@ internal object SiteSearch {
         return null
     }
 
+    private val ONE_PAGE_EACH = setOf("Vikipedi", "Sözlük")
+    private val PAGE = Regex("^(sayfa|madde|makale|konu|baslig)\\w*$")
     private const val MAX_QUERY = 80
 }

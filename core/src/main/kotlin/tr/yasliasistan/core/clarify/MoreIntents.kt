@@ -247,7 +247,7 @@ internal object MoreIntents {
         if (Regex("^(son|en son) (arayani|arayan kisiyi|arayan numarayi) (ara|geri ara)\\w*$").matches(text)) return Daily.act(DailyAction.ShowCalls, DailyTexts.calls(), DailyTexts.confirmCalls())
         if (Regex("^(bana )?(bir )?taksi (cagir\\w*|bul\\w*|lazim|ara|istiyorum)$").matches(text)) return map("taksi durağı")
         near.matchEntire(text)?.takeIf { Regex("\\bkargom").find(text) == null }?.let { if (it.groupValues[2].isNotEmpty() || it.groupValues[1].isNotEmpty() || it.groupValues[5].isNotEmpty()) return map((if (it.groupValues[2].isEmpty()) "" else "en yakın ") + placeName(command, it.groupValues[4])) }
-        SiteSearch.find(command)?.takeIf { tr.yasliasistan.core.llm.InAppSearch.parse(command.raw, apps.launchableApps()) == null }?.let {
+        SiteSearch.find(command)?.takeIf { tr.yasliasistan.core.llm.InAppSearch.parse(SiteSearch.plain(command.raw), apps.launchableApps()) == null }?.let {
             return Daily.act(DailyAction.OpenSite(it.name, it.url), "${it.name} içinde arıyorum: ${it.query}.", "${it.name} içinde ${it.query} arayayım mı?")
         }
         site(command, apps)?.let { return it }

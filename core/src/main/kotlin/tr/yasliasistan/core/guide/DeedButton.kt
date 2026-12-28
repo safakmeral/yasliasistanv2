@@ -56,6 +56,10 @@ class DeedButton(private val deed: ScreenDeed) : StepPlanner {
             ScreenDeed.NEW_TAB to r("^yeni sekme( ac)?$|^new tab$"),
             ScreenDeed.SHUTTER to r("^(fotograf|resim|video)? ?(cek|cekin|cekme|kaydi baslat|kaydet|kaydi durdur)$|deklansor|^take (picture|photo)|^shutter|^(start|stop) (recording|video)|^kayit\\w*$|^kaydi (baslat|durdur)"),
             ScreenDeed.SPEAKER to r("^hoparlor\\w*|^speaker\\b"),
+            ScreenDeed.COMMENTS to r("^yorumlar\\b|^yorum( yap)?$|^comment$|\\byorumu? (goster|goruntule)|^\\d[\\d.,]*( bin| b| mn)? yorum|^comments\\b|^view (all )?\\S* ?comments"),
+            ScreenDeed.DISLIKE to r("^begenme$|video\\w* begenme(yin)?$|^dislike\\b"),
+            ScreenDeed.CLOSE_POPUP to r("^(kapat|pencereyi kapat|simdi degil|daha sonra|hayir,? tesekkurler|atla|iptal|close|dismiss|not now|no,? thanks|maybe later|x|×)$"),
+            ScreenDeed.REFUSE_COOKIES to r("^(tumunu |hepsini |cerezleri )?reddet$|^(yalnizca |sadece )?(gerekli|zorunlu)( olan)?( cerez\\w*)?( kabul et\\w*| kullan\\w*)?$|^reject( all)?$|^(only )?necessary( only)?|^decline$"),
             ScreenDeed.FLIP_CAMERA to r("(on|arka) kamera\\w*|kamera\\w* (degistir|cevir|gec)\\w*|switch (to|camera)|^(flip|selfie)"),
         )
         private val undone: Map<ScreenDeed, Regex?> = mapOf(

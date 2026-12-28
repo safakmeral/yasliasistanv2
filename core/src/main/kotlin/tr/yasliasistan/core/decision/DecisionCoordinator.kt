@@ -71,7 +71,9 @@ class DecisionCoordinator(
     /** What to write down once the job this phrase led to is really started. */
     private var toLearn: Pair<Command, Meaning>? = null
 
+    @Volatile
     private var pendingChoice: List<Action>? = null
+    @Volatile
     private var pendingQuestion: PendingQuestion? = null
     private var questions = 0
 
@@ -275,15 +277,12 @@ class DecisionCoordinator(
     }
 
     /** "İptal et", "kapat" right after an alarm, a song or a switch: it belongs to that job, not to the assistant. */
-    @Synchronized
     fun takesBack(text: String): Boolean = context?.takesBack(Command(text)) == true
 
     /** "Liva" - "durdur": something plays and no question of ours is open, so the sound is meant. */
-    @Synchronized
     fun stopsSound(text: String): Boolean = pendingQuestion == null && pendingChoice == null && context?.stopsSound(Command(text)) == true
 
     /** "Bir tık daha", "şunu da yaz": goes on with the job done last (or still running), so that one is finished first. */
-    @Synchronized
     fun goesOn(text: String): Boolean = context?.goesOn(Command(text)) == true
 
     /** The sentence said at the end of a job, for understanding the next one. */
@@ -306,8 +305,8 @@ class DecisionCoordinator(
      * B4: [text] heard while a job runs is a command the device rules know for certain (then the old
      * job gives way). Nothing is remembered and nothing leaves the phone. While we are only [thinking],
      * naming a person or half a command counts too: nothing is broken off yet.
+     * Like the other quick looks it takes no lock: the decision that runs may wait seconds for the internet.
      */
-    @Synchronized
     fun isCertainCommand(text: String, thinking: Boolean = false): Boolean {
         val decision = byRules(Command(text))?.first?.decision
         if (thinking && decision is Decision.Ask) return true
@@ -315,8 +314,28 @@ class DecisionCoordinator(
         return act.certain && (act.action as? DailyAction.Teach)?.goal == null
     }
 
+    /** What becomes of words said while steps are being done on the screen. */
+    enum class Meanwhile {
+        /** A new command: the running job gives way. */
+        INSTEAD,
+
+        /** A question the phone answers itself: right after the job. */
+        AFTERWARDS,
+
+        /** A hint for the running job ("öteki", "biraz aşağıda", "geri dön"). */
+        FOR_THE_JOB,
+    }
+
+    fun meanwhile(text: String): Meanwhile {
+        val decision = byRules(Command(text))?.first?.decision
+        if (decision is Decision.Say) return Meanwhile.AFTERWARDS
+        val act = (decision as? Decision.Act)?.takeIf { it.certain } ?: return Meanwhile.FOR_THE_JOB
+        val a = act.action
+        val onThisPage = a is DailyAction.ScrollPage || a is DailyAction.Press || a is DailyAction.OpenNth || (a as? DailyAction.Move)?.move == PhoneMove.BACK || a is DailyAction.Teach
+        return if (onThisPage) Meanwhile.FOR_THE_JOB else Meanwhile.INSTEAD
+    }
+
     /** [text] is a whole command that does no harm (or a question the phone answers itself): no more words need be waited for. */
-    @Synchronized
     fun isWholeAndHarmless(text: String): Boolean {
         if (pendingQuestion != null || pendingChoice != null) return false
         return when (val d = byRules(Command(text))?.first?.decision) {

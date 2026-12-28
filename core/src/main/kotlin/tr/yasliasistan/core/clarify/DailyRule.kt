@@ -41,6 +41,7 @@ class DailyRule(
         MoreIntents.mail(t)?.let { return it }
         if (MessageWords.isToPerson(command.raw)) return null
         MathAnswer.of(command.raw)?.let { return Decision.Say(it) }
+        FrontIntents.decide(t, facts)?.let { return it }
         PageIntents.deed(t)?.let { return it }
         PageIntents.move(t, facts.sound()?.inCall)?.let { return it }
         PageIntents.fact(t, facts)?.let { return it }

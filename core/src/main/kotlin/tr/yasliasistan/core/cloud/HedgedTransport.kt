@@ -11,8 +11,22 @@ import java.util.concurrent.TimeUnit
  */
 class HedgedTransport(private val inner: CloudTransport, private val afterMs: Long = 3_500) : CloudTransport {
 
+    private val waiting = java.util.concurrent.CopyOnWriteArrayList<LinkedBlockingQueue<TransportResult>>()
+
+    /** The user said something else meanwhile: nobody waits for these answers any more. */
+    fun giveUp() = waiting.forEach { q -> q.clear(); repeat(2) { q.offer(TransportResult.NetworkError) } }
+
     override fun post(url: String, bearer: String, jsonBody: String): TransportResult {
         val answers = LinkedBlockingQueue<TransportResult>()
+        waiting += answers
+        try {
+            return firstGood(answers, url, bearer, jsonBody)
+        } finally {
+            waiting -= answers
+        }
+    }
+
+    private fun firstGood(answers: LinkedBlockingQueue<TransportResult>, url: String, bearer: String, jsonBody: String): TransportResult {
         fun ask(name: String) = Thread({
             answers.offer(runCatching { inner.post(url, bearer, jsonBody) }.getOrDefault(TransportResult.NetworkError))
         }, name).apply { isDaemon = true }.start()

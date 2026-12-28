@@ -67,7 +67,7 @@ internal fun action(a: Action): String = when (a) {
     is DailyAction.RemoveApp -> "REMOVE ${a.app.label}"
     is DailyAction.PressMedia -> "MEDIA ${a.key}"
     is DailyAction.SetPlayer -> "PLAYER ${a.speed ?: if (a.sharper == true) "SHARP" else "LIGHT"}"
-    is DailyAction.OpenNth -> "NTH ${a.index}"
+    is DailyAction.OpenNth -> "NTH ${a.index}" + (if (a.kind == tr.yasliasistan.core.decision.NthKind.VIDEO) "" else " ${a.kind}")
     is DailyAction.FindPharmacy -> "PHARMACY ${a.place}"
     is DailyAction.Restore -> "RESTORE ${a.what}"
     is DailyAction.ScrollPage -> "SCROLL ${if (a.down) "DOWN" else "UP"}${if (a.toEnd) " END" else ""}"
@@ -96,7 +96,9 @@ class DailyRuleTest {
         override fun now() = this@DailyRuleTest.now
         override fun battery() = this@DailyRuleTest.battery
         override fun sound() = this@DailyRuleTest.sound
+        override fun front() = this@DailyRuleTest.front
     }
+    private var front: String? = null
     private val access = FakeAccess(true, ContactBook.of(People.all))
     private val rules: List<Rule> = listOf(
         DailyRule(facts) { apps },
@@ -315,6 +317,19 @@ class DailyRuleTest {
     // --- 26.12.2026: what the user's own trial brought up ------------------------------------------
 
     private fun ringing(ringer: PhoneFacts.Ringer, playing: Boolean = false, call: Boolean = false) { sound = PhoneFacts.Sound(ringer, playing, call) }
+
+    @Test
+    fun whatIsOpenInFrontIsMeant() {
+        front = "com.google.android.youtube"
+        all(
+            check("NTH 0 NEWEST_VIDEO", "en son videosunu aç", "son videoyu aç", "bu kanalın son videosunu izle"),
+            check("PRESS COMMENTS", "yorumları göster", "yorumları aç"),
+            check("PRESS DISLIKE", "videoyu beğenme", "bu videoyu beğenmedim"),
+            check("PRESS CLOSE_POPUP", "pencereyi kapat", "çıkan pencereyi kapat", "çarpıya bas"),
+        )
+        front = "com.android.chrome"
+        all(check("NTH 1 PICTURE", "ikinci resmi aç", "ikinci fotoğrafı büyüt"), check("PRESS REFUSE_COOKIES", "çerezleri reddet"))
+    }
 
     /** While it rings "alarmı kapat" is about this ringing; the alarm of tomorrow stays on. */
     @Test

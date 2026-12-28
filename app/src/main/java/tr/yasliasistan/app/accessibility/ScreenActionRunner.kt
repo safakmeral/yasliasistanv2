@@ -201,12 +201,19 @@ class ScreenActionRunner internal constructor(
     )
 
     private fun <T> launch(debug: Boolean, work: () -> T, crashed: () -> T, describe: (T) -> String, onDone: (T) -> Unit) {
-        executor.newTask()
-        confirmer?.newTask() // UD-3: a "Dur" stays in force for the rest of its own task only
+        val id = started.incrementAndGet()
         thread.execute {
             if (debug) debugTaskOpen = true
             val result = try {
-                work()
+                // Only here, when the task before has really ended: lifted earlier, its "Dur" was forgotten and it went on.
+                if (id > stoppedUpTo) {
+                    executor.newTask()
+                    confirmer?.newTask() // UD-3: a "Dur" stays in force for the rest of its own task only
+                    if (id <= stoppedUpTo) stopNow()
+                    work()
+                } else {
+                    crashed()
+                }
             } catch (e: RuntimeException) {
                 SafeLog.event(TAG, "run crashed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
                 crashed()
@@ -218,7 +225,18 @@ class ScreenActionRunner internal constructor(
         }
     }
 
+    private val started = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Tasks up to this one were stopped, also those that had not begun. */
+    @Volatile
+    private var stoppedUpTo = 0
+
     fun stop() {
+        stoppedUpTo = started.get()
+        stopNow()
+    }
+
+    private fun stopNow() {
         executor.stop()
         confirmer?.cancel() // an open or about-to-open step question ends with "no" (FG-23, UD-3)
     }
@@ -255,6 +273,11 @@ object ScreenActions {
     /** The app plays on in a small floating window: opened anew it would stay in there, so it is brought back to full size first. */
     @Volatile
     var floating: ((String) -> Boolean)? = null
+        internal set
+
+    /** The package of the app in front; null = no service. */
+    @Volatile
+    var front: (() -> String?)? = null
         internal set
 
     /** Everything the page in front says, also below its visible part; used only for a public page the assistant itself opened. */

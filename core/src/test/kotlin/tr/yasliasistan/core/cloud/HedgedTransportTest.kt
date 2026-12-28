@@ -11,6 +11,16 @@ class HedgedTransportTest {
     private val bad = TransportResult.Response(503, "dolu")
 
     /** (wait, answer) of the first and the second request. */
+    /** A new command must not wait until the internet has answered the old one. */
+    @org.junit.Test(timeout = 3_000)
+    fun givingUpEndsTheWaitingAtOnce() {
+        val t = HedgedTransport({ _, _, _ -> Thread.sleep(10_000); TransportResult.NetworkError }, afterMs = 200)
+        for (wait in listOf(50L, 400L)) {
+            Thread { Thread.sleep(wait); t.giveUp() }.start()
+            org.junit.Assert.assertEquals(TransportResult.NetworkError, t.post("u", "b", "{}"))
+        }
+    }
+
     private fun ask(vararg plan: Pair<Long, TransportResult>): TransportResult = HedgedTransport({ _, _, _ ->
         val (wait, answer) = plan[calls.getAndIncrement()]
         Thread.sleep(wait)

@@ -379,7 +379,7 @@ videoyu tam ekran yap	PRESS FULL_SCREEN
 bu videoyu beğen	PRESS LIKE
 kanala abone ol	PRESS SUBSCRIBE
 yorum yaz çok güzel	COMMENT Çok güzel
-yorumları göster	-
+yorumları göster	PRESS COMMENTS
 altyazıyı aç	PRESS CAPTIONS
 google'da ayçiçeği yağı fiyatı ara	WEB ayçiçeği yağı fiyatı
 kedi resimleri göster	IMAGES kedi
@@ -601,7 +601,7 @@ yeni sekme aç	PRESS NEW_TAB
 sekmeleri kapat	-
 geçmişi temizle	-
 çerezleri kabul et	-
-şu pencereyi kapat	-
+şu pencereyi kapat	PRESS CLOSE_POPUP
 tamam de	-
 kabul et	-
 izin ver	-
@@ -648,3 +648,10 @@ Barış Özcan'ın kanalını aç	CHANNEL Barış Özcan
 refika'nın mutfağı youtube kanalını aç	CHANNEL refika'nın mutfağı
 trt haber kanalını aç	PLAY trt haber canlı yayın
 bu kanalı aç	-
+vikipedi'den çanakkale'yi aç	SITE https://tr.wikipedia.org/w/index.php?search=%C3%A7anakkale
+chrome'da vikipedi sitesinde anıtkabir sayfasını aç	SITE https://tr.wikipedia.org/w/index.php?search=an%C4%B1tkabir
+chrome'da vikipedi aç ve çanakkale ara	SITE https://tr.wikipedia.org/w/index.php?search=%C3%A7anakkale
+hepsiburada'da kışlık terlik ara	SITE https://www.hepsiburada.com/ara?q=k%C4%B1%C5%9Fl%C4%B1k%20terlik
+sahibinden'den kiralık daire bul	SITE https://www.google.com/search?q=kiral%C4%B1k%20daire%20site%3Asahibinden.com
+vikipedi sitesini aç	-
+amazon'u aç	-

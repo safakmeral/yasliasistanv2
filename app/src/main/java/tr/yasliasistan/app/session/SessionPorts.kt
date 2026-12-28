@@ -47,6 +47,9 @@ interface SessionPorts {
      */
     fun steer(text: String, working: Boolean): String? = null
 
+    /** Words for the steps being done on the screen now ("öteki", "biraz aşağıda"); false when there are none. */
+    fun hint(text: String): Boolean = false
+
     /** The app the user is in now (the launcher too); null = not known. */
     fun frontApp(): String? = null
 

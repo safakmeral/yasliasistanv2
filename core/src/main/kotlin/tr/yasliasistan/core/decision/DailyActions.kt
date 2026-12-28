@@ -34,7 +34,10 @@ enum class PhoneThing { RECORDER, STOPWATCH, WORLD_CLOCK, CONTACTS, MESSAGES, MA
 enum class PersonDeed { OPEN_CHAT, VOICE_MESSAGE, SAY_NUMBER, SHOW_CARD, SEND_LOCATION, SEND_LIVE_LOCATION, SEND_CONTACT }
 
 /** A button of what is open in front, by what it does; its name differs between apps. */
-enum class ScreenDeed { LIKE, SUBSCRIBE, SHARE, FULL_SCREEN, SKIP_AD, CAPTIONS, WATCH_LATER, FAVOURITE, DELETE, REFRESH, NEW_TAB, SHUTTER, SPEAKER, FLIP_CAMERA }
+enum class ScreenDeed { LIKE, SUBSCRIBE, SHARE, FULL_SCREEN, SKIP_AD, CAPTIONS, WATCH_LATER, FAVOURITE, DELETE, REFRESH, NEW_TAB, SHUTTER, SPEAKER, FLIP_CAMERA, COMMENTS, DISLIKE, CLOSE_POPUP, REFUSE_COOKIES }
+
+/** What is counted on the page in front. */
+enum class NthKind { VIDEO, /** Of a channel: its newest one. */ NEWEST_VIDEO, PICTURE }
 
 /** The keys of whatever plays now (the phone's own media keys). */
 enum class MediaKey { PAUSE, PLAY, NEXT, PREVIOUS, FORWARD, BACK, RESTART }
@@ -214,7 +217,7 @@ sealed interface DailyAction : Action {
     }
 
     /** "İkinci videoyu aç": one of the videos on the page in front, counted from 0. */
-    data class OpenNth(val index: Int) : DailyAction {
+    data class OpenNth(val index: Int, val kind: NthKind = NthKind.VIDEO) : DailyAction {
         override val spokenName get() = "video"
     }
 

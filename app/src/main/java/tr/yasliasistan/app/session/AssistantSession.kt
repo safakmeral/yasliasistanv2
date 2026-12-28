@@ -535,8 +535,11 @@ class AssistantSession(
             val working = state is DialogState.Working
             if (working && ports.steer(words, working = true) != null) return send(DialogEvent.ListenFailed)
             background.look(
-                work = { Triple(decisions.isCertainCommand(words, state is DialogState.Processing), working && decisions.goesOn(words), decisions.takesBack(words)) },
-                deliver = { (known, goesOn, takesBack) ->
+                work = { Triple(decisions.isCertainCommand(words, state is DialogState.Processing), working && decisions.goesOn(words), decisions.takesBack(words)) to if (working) decisions.meanwhile(words) else null },
+                deliver = { (judged, meanwhile) ->
+                    val (known, goesOn, takesBack) = judged
+                    // Steps are being done on the screen: only a clear new command ends them, other words help them on.
+                    if (meanwhile == DecisionCoordinator.Meanwhile.FOR_THE_JOB && ports.hint(words)) return@look send(DialogEvent.ListenFailed)
                     send(
                         when {
                             takesBack -> DialogEvent.NewCommand(words)

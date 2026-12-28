@@ -232,6 +232,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.global = ::performGlobalAction
         ScreenActions.floating = { pkg -> windows.any { it.isInPictureInPictureMode && it.root?.packageName?.toString() == pkg } }
         ScreenActions.pageTexts = ::pageTexts
+        ScreenActions.front = ::appInFront
         ScreenActions.readable = ::readable
         ScreenActions.pageHost = ::pageHost
         TypedCommands.register(this)
@@ -444,6 +445,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         override fun stopScreenActions() {
             tr.yasliasistan.app.device.PhotoPick.forget()
             screenActions?.stop()
+            planLayer?.giveUp()
+            AppCloud.giveUp()
         }
 
         override fun retellSteps() {
@@ -462,15 +465,16 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
                     }
                     return ""
                 }
-                if (planLayer?.hear(text) == true) return ""
                 // FG-39: "ben yapayım" during "Sen yap": the task stops and the rest is shown as a guide.
-                if (GuideCommands.match(text) == GuideCommand.SELF && screenActions?.switchToGuide() == true) {
+                if (planLayer?.busy != true && GuideCommands.match(text) == GuideCommand.SELF && screenActions?.switchToGuide() == true) {
                     SafeLog.event(TAG, "switch to guide")
                 }
                 return null
             }
             return tr.yasliasistan.app.device.GuideTask.onHeard(this@AssistantAccessibilityService, text)
         }
+
+        override fun hint(text: String): Boolean = planLayer?.hear(text) == true
 
         override fun frontApp(): String? = appInFront()
 
@@ -598,6 +602,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.global = null
         ScreenActions.floating = null
         ScreenActions.pageTexts = null
+        ScreenActions.front = null
         ScreenActions.readable = null
         ScreenActions.pageHost = null
         ScreenActions.guide = null

@@ -456,6 +456,10 @@ object DailyTexts {
         ScreenDeed.SHUTTER -> "Çekiyorum."
         ScreenDeed.SPEAKER -> "Hoparlöre dokunuyorum."
         ScreenDeed.FLIP_CAMERA -> "Kamerayı çeviriyorum."
+        ScreenDeed.COMMENTS -> "Yorumları açıyorum."
+        ScreenDeed.DISLIKE -> "Beğenmediğinizi işaretliyorum."
+        ScreenDeed.CLOSE_POPUP -> "Kapatıyorum."
+        ScreenDeed.REFUSE_COOKIES -> "Pencereyi kapatıyorum."
     }
 
     fun confirmPressing(d: ScreenDeed) = when (d) {
@@ -481,6 +485,10 @@ object DailyTexts {
         ScreenDeed.SHUTTER -> "Çektim."
         ScreenDeed.SPEAKER -> "Hoparlöre dokundum."
         ScreenDeed.FLIP_CAMERA -> "Kamerayı çevirdim."
+        ScreenDeed.COMMENTS -> "Yorumlar ekranda."
+        ScreenDeed.DISLIKE -> "Beğenmediğinizi işaretledim."
+        ScreenDeed.CLOSE_POPUP -> "Kapattım."
+        ScreenDeed.REFUSE_COOKIES -> "Çerez penceresini kapattım."
     }
 
     fun nextAlarm(at: java.time.LocalDateTime?, now: java.time.LocalDateTime): String {

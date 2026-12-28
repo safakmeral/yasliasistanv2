@@ -47,6 +47,8 @@ class AndroidPhoneFacts(context: Context) : PhoneFacts {
 
     override fun sound(): PhoneFacts.Sound? = sound.state()
 
+    override fun front(): String? = tr.yasliasistan.app.accessibility.ScreenActions.front?.invoke()
+
     override fun storage(): PhoneFacts.Storage? = runCatching {
         val s = android.os.StatFs(android.os.Environment.getDataDirectory().path)
         PhoneFacts.Storage(s.availableBytes, s.totalBytes)
