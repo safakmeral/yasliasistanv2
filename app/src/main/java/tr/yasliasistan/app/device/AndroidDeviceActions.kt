@@ -61,6 +61,7 @@ class AndroidDeviceActions(
     private val press = ApprovedPressTask(this.context)
     private val store = StoreTask(this.context)
     private val things = ThingTask(this.context)
+    private val usage = UsageTask { scroll(DailyAction.ScrollPage(down = true), it) }
     private val lessons = TeachTask(this.context) { CloudRouteAsker(AppCloud.client, masking) }
 
     override fun run(action: Action): DeviceResult = when (action) {
@@ -111,10 +112,12 @@ class AndroidDeviceActions(
             is DailyAction.Silence -> sound.silence(action)?.let(done) ?: SoundModeTask(context, sound).run(action, done)
             is DailyAction.CancelAlarm -> clock.cancelAlarm(action, done)
             DailyAction.CancelTimer -> clock.cancelTimer(done)
+            is DailyAction.Ringing -> RingingTask(context, sound).run(action, done)
             is DailyAction.ExtendTimer -> clock.extendTimer(action, daily::run, done)
             is DailyAction.MoveAlarm -> clock.moveAlarm(action, daily::run, done)
             is DailyAction.ScrollPage -> if (action.toEnd) things.toEnd(action, done) else scroll(action, done)
             is DailyAction.OpenThing -> things.run(action, done)
+            is DailyAction.OpenPage -> usage.run(action, run(action), done)
             is DailyAction.ShowPhotos -> run(action).let { if (action.latest && it is DeviceResult.Done) things.newestPhoto(it, done) else if (action.album != null && it is DeviceResult.Done) things.album(action.album!!, done) else done(it) }
             is DailyAction.ReadScreen -> things.readScreen(action.notifications, done)
             is DailyAction.LookUp -> LookUpTask(context, masking) { daily.run(it) }.run(action, done)

@@ -183,7 +183,7 @@ internal class DailyDeviceActions(private val context: Context) {
             DeviceResult.Done("Aramak için kırmızı düğmeye basın.")
         }
         // Several screen steps: AndroidDeviceActions.runAsync.
-        is DailyAction.SetSwitch, is DailyAction.CallNumber, is DailyAction.Teach, is DailyAction.CancelAlarm, DailyAction.CancelTimer,
+        is DailyAction.SetSwitch, is DailyAction.CallNumber, is DailyAction.Teach, is DailyAction.CancelAlarm, is DailyAction.Ringing, DailyAction.CancelTimer,
         is DailyAction.ExtendTimer, is DailyAction.MoveAlarm, is DailyAction.ScrollPage, is DailyAction.WriteComment,
         is DailyAction.OpenThing, is DailyAction.ReadScreen, is DailyAction.LookUp, is DailyAction.WithPerson,
         is DailyAction.Press, is DailyAction.OpenNth, is DailyAction.SetPlayer, is DailyAction.StoreJob, is DailyAction.RemoveApp, is DailyAction.FindPharmacy, is DailyAction.Restore -> DeviceResult.Failed(null)

@@ -42,6 +42,8 @@ Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denen
 | A20 | "Feneri aç ve pil yüzde kaç" | İkisini de yapar, tek cevapta söyler | Sessiz denendi | |
 | A21 | "Saat sekize alarm kur bir de hava nasıl" | Önce sabah mı akşam mı diye sorar, sonra havayı da söyler | Birim testi | |
 | A22 | "Ev adresimi kaydet", sonra "eve nasıl giderim" | Adresi bir kez sorar, sonra yolu açar | Kısmen denendi | |
+| A23 | Alarm çalarken "Liva, sustur" / "beş dakika daha" | Çalan alarm susar ya da ertelenir; öbür alarmlar açık kalır | Yalnız birim testi | |
+| A24 | "En çok pili ne yiyor", "bu ay ne kadar internet kullandım" | Sayfayı açar ve cevabı söyler | Sessiz denendi | |
 
 ## 1. Duyma karşılaştırması (en önemli bölüm)
 Aşağıdaki 15 cümleyi önce yeni izin **kapalıyken**, sonra **açıkken** söyle. Normal konuş, tane tane söylemeye çalışma. Ekranda yazan söz doğruysa ✓ koy.

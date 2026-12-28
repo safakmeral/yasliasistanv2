@@ -96,6 +96,7 @@ class TeachRecipes(private val apps: HelperApps) {
         )
         DailyAction.ShowAlarms -> clock(tap("Alarm", "Alarmlar", "Alarms"), finalLine = "Alarmlarınız bu ekranda.", last = true)
         is DailyAction.CancelAlarm -> clock(tap("Alarm", "Alarmlar", "Alarms"), finalLine = "Kapatmak istediğiniz alarmın sağındaki düğmeye dokunun.", last = true)
+        is DailyAction.Ringing -> Lesson.Unknown
         DailyAction.CancelTimer -> clock(tap("Zamanlayıcı", "Süre ölçer", "Timer"), finalLine = "İptal et düğmesine dokunun.", last = true)
         is DailyAction.StartTimer -> clock(
             tap("Zamanlayıcı", "Süre ölçer", "Timer"),

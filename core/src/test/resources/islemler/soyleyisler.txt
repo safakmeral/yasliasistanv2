@@ -18,7 +18,7 @@ on dakika sonra çayın altını kapatmamı hatırlat	TIMER 600 [çayın altın�
 her sabah dokuzda ilacımı hatırlat	ALARM 09:00 1234567 [ilacımı]
 pazartesi doktora gideceğimi hatırlat	ASK Saat kaç için kurayım?
 bu akşam maçı hatırlat	ASK Saat kaç için kurayım?
-alarmı sustur	-
+alarmı sustur	SAY Şu an çalan bir alarm yok.
 sesi kıs biraz	STEP DOWN
 sesi sonuna kadar aç	VOLUME 100
 çok kısık duyamıyorum	STEP UP
@@ -637,3 +637,14 @@ ekran çok karanlık	BRIGHTNESS true null
 haritayı aç	OPEN Haritalar
 ev adresimi sil	HOME_IS -
 ev adresimi kaydet	ASK Ev adresiniz nedir? Mahalle, sokak ve ilçeyi söyleyin. Yalnız bu telefonda saklarım.
+en çok pil yiyen uygulama hangisi	PAGE BATTERY_USE
+hangi uygulama çok pil yiyor	PAGE BATTERY_USE
+pilimi bitiren ne	PAGE BATTERY_USE
+bu ay ne kadar internet kullandım	PAGE DATA_USAGE
+kaç gb internet harcadım	PAGE DATA_USAGE
+ne kadar internetim kaldı	PAGE DATA_USAGE
+youtube'da trt haber kanalına gir	CHANNEL trt haber
+Barış Özcan'ın kanalını aç	CHANNEL Barış Özcan
+refika'nın mutfağı youtube kanalını aç	CHANNEL refika'nın mutfağı
+trt haber kanalını aç	PLAY trt haber canlı yayın
+bu kanalı aç	-

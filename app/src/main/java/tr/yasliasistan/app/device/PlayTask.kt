@@ -15,6 +15,7 @@ import tr.yasliasistan.core.action.TaskStep
 import tr.yasliasistan.core.clarify.DailyTexts
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.guide.VideoPick
+import tr.yasliasistan.core.guide.ChannelPick
 import tr.yasliasistan.core.log.SafeLog
 
 /**
@@ -32,7 +33,7 @@ internal class PlayTask(private val context: Context) {
             main.postDelayed({ run(action, done, onMissing, again = true) }, UNFLOAT_MS)
             return
         }
-        val link = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(action.query))
+        val link = Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(action.query) + if (action.channel) ONLY_CHANNELS else "")
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, link).setPackage(YOUTUBE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         } catch (e: ActivityNotFoundException) {
@@ -42,13 +43,13 @@ internal class PlayTask(private val context: Context) {
         }
         val runner = ScreenActions.runner ?: return done(DeviceResult.Done("Videolar ekranda."))
         main.postDelayed({
-            runner.runTask(listOf(TaskStep(VideoPick(action.query), inPackage = YOUTUBE, explore = ScrollDirection.DOWN, name = "video", patienceMs = 9_000, told = false))) { outcome ->
+            runner.runTask(listOf(TaskStep(if (action.channel) ChannelPick(action.query) else VideoPick(action.query), inPackage = YOUTUBE, explore = ScrollDirection.DOWN, name = if (action.channel) "kanal" else "video", patienceMs = 9_000, told = false))) { outcome ->
                 SafeLog.event("Play", "$outcome")
                 done(
                     when (outcome) {
-                        is TaskOutcome.Completed -> DeviceResult.Done(DailyTexts.played(action.watch))
+                        is TaskOutcome.Completed -> DeviceResult.Done(if (action.channel) "Kanal ekranda." else DailyTexts.played(action.watch))
                         is TaskOutcome.Stopped, is TaskOutcome.Declined -> DeviceResult.Failed("Durdum.", final = true)
-                        else -> DeviceResult.Done("Sonuçlar ekranda ama istediğiniz videoyu seçemedim.")
+                        else -> DeviceResult.Done(if (action.channel) "Kanallar ekranda, istediğinize dokunun." else "Sonuçlar ekranda ama istediğiniz videoyu seçemedim.")
                     },
                 )
             }
@@ -58,5 +59,8 @@ internal class PlayTask(private val context: Context) {
     private companion object {
         const val YOUTUBE = "com.google.android.youtube"
         const val OPEN_MS = 900L
+
+        /** The filter YouTube itself puts into its address for "only channels". */
+        const val ONLY_CHANNELS = "&sp=EgIQAg%253D%253D"
     }
 }

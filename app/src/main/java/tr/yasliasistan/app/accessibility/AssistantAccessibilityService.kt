@@ -257,7 +257,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         // B3: "öğret" reads the job with the same rules and shows it instead.
         val rules = RuleLayer(listOf(tr.yasliasistan.core.decision.rules.LockedPhoneRule(::phoneLocked, getString(tr.yasliasistan.app.R.string.phone_locked), jobs.first()), Rule(::guideHandover), TeachRule(jobs) { planLayer?.takeUnfinished() }) + jobs)
         // G-39 context, shared with the fixed "neden" command of G-17.
-        val conversation = ConversationContext(texts, book = tr.yasliasistan.core.context.PhraseBook(tr.yasliasistan.app.device.GuideMemory.phrases), soundOn = tr.yasliasistan.app.device.SoundControl(this)::playing)
+        val conversation = ConversationContext(texts, book = tr.yasliasistan.core.context.PhraseBook(tr.yasliasistan.app.device.GuideMemory.phrases), soundOn = tr.yasliasistan.app.device.SoundControl(this)::sounds)
         // G-38: language model last (NFG-24); silent like before when no proxy or no consent (no call).
         val model = languageModel(apps, contacts, conversation.talk::before).also { planLayer = it }
         val engine = DecisionEngine(rules, languageModel = CloudReadyLayer(AppCloud.client, model, local = model::local, offerConsent = {

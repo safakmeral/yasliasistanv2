@@ -347,6 +347,15 @@ object DailyTexts {
 
     fun readingScreen() = "Ekranda yazanları okuyorum."
     fun lookingUp() = "Hemen bakıyorum."
+    fun nothingRings() = "Şu an çalan bir alarm yok."
+    fun ringing(a: DailyAction.Ringing) = if (a.snooze == null) "Alarmı susturuyorum." else "Alarmı erteliyorum."
+    fun confirmRinging(a: DailyAction.Ringing) = if (a.snooze == null) "Çalan alarmı susturayım mı?" else "Çalan alarmı erteleyeyim mi?"
+    fun ringingDone(a: DailyAction.Ringing) = when (a.snooze) {
+        null -> "Alarmı susturdum."
+        0 -> "Alarmı erteledim, birazdan yine çalacak."
+        else -> "Alarmı erteledim."
+    }
+
     fun askNewHome() = "Ev adresiniz nedir? Mahalle, sokak ve ilçeyi söyleyin. Yalnız bu telefonda saklarım."
     fun askHome() = "Ev adresinizi bilmiyorum. Mahalle, sokak ve ilçeyi söyler misiniz? Yalnız bu telefonda saklarım."
     fun noting(n: DailyAction.Note) = when (n.deed) {
@@ -603,8 +612,8 @@ object DailyTexts {
         else -> "Video artık daha az internet harcayacak."
     }
 
-    fun play(p: DailyAction.Play) = "YouTube'da açıyorum: ${p.query}."
-    fun confirmPlay(p: DailyAction.Play) = "YouTube'da ${p.query} açayım mı?"
+    fun play(p: DailyAction.Play) = if (p.channel) "${p.query} kanalını açıyorum." else "YouTube'da açıyorum: ${p.query}."
+    fun confirmPlay(p: DailyAction.Play) = if (p.channel) "${p.query} kanalını açayım mı?" else "YouTube'da ${p.query} açayım mı?"
     fun played(watch: Boolean) = if (watch) "Açıldı. İyi seyirler." else "Açıldı. İyi dinlemeler."
     fun askPlay(watch: Boolean) = if (watch) "Ne izlemek istersiniz?" else "Ne dinlemek istersiniz?"
     fun downloads() = "İndirilenler klasörünü açıyorum."

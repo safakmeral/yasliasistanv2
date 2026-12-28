@@ -223,6 +223,17 @@ internal object ReachIntents {
         return if (q.isEmpty()) null else play(q.take(MAX_QUERY), watch)
     }
 
+    private val channelWish = Regex("^(?:youtube\\S* )?(.{2,40}?)(?:['’][ıiuü]n|['’]n[ıiuü]n)? (?:youtube |yutub )?kanal(?:ı|i|ına|ina|ını|ini) (?:aç|gir|git|göster|bul|getir|açar mısın|girer misin|gösterir misin)$", RegexOption.IGNORE_CASE)
+    private val noChannel = Regex("\\b(bu|su|o|baska|diger|obur|sonraki|onceki|ilk|son|radyo|televizyon|tv|haber|whatsapp|telegram|instagram|bildirim|abone|hangi|bir)$")
+
+    /** "YouTube'da Barış Özcan kanalına gir": the page of the channel itself. */
+    fun channel(command: Command): Decision? {
+        val name = channelWish.matchEntire(command.raw.trim().trimEnd('.', '!', '?'))?.groupValues?.get(1)?.trim() ?: return null
+        if (TurkishText.tokens(name).size > 5 || (noChannel.containsMatchIn(TurkishText.normalize(name)) && " " !in name)) return null
+        val p = DailyAction.Play(name, watch = false, channel = true)
+        return Daily.act(p, DailyTexts.play(p), DailyTexts.confirmPlay(p))
+    }
+
     // --- Searches --------------------------------------------------------------------------------
 
     private fun isYouTube(w: String) = w.startsWith("youtub") || w.startsWith("yutub") || w.startsWith("yutup") || w.startsWith("youtup")

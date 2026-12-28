@@ -28,11 +28,17 @@ internal class SoundControl(private val context: Context) {
     /** What sounds now, for "sesi aç" without a name. */
     fun state(): PhoneFacts.Sound? {
         val a = audio ?: return null
-        return PhoneFacts.Sound(ringer(a), playing(), inCall = a.mode == AudioManager.MODE_IN_CALL || a.mode == AudioManager.MODE_IN_COMMUNICATION)
+        return PhoneFacts.Sound(ringer(a), playing(), inCall = a.mode == AudioManager.MODE_IN_CALL || a.mode == AudioManager.MODE_IN_COMMUNICATION, alarm = alarmRings())
     }
 
     /** A song, a video or a game sounds now, whoever started it; our own voice does not count. */
     fun playing(): Boolean = audio?.activePlaybackConfigurations?.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA || it.audioAttributes.usage == AudioAttributes.USAGE_GAME } == true
+
+    /** An alarm or a timer of whatever clock app rings now. */
+    fun alarmRings(): Boolean = audio?.activePlaybackConfigurations?.any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM } == true
+
+    /** "Dur" is meant for this, not for the assistant. */
+    fun sounds(): Boolean = playing() || alarmRings()
 
     /** The pause key; an app that does not listen to it is made silent by taking the sound over for good. */
     fun pause(done: (DeviceResult) -> Unit) {

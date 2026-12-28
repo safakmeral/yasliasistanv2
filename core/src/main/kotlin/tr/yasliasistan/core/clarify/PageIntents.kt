@@ -18,7 +18,7 @@ internal object PageIntents {
     private val pages: List<Pair<PhonePage, Regex>> = listOf(
         PhonePage.RINGTONE to Regex("\\b(zil|telefon|arama|bildirim|mesaj) (ses|melodi|tonu|muzi[kg])\\w*|\\bzil (ses|melodi)\\w*|\\bmelodi\\w*"),
         PhonePage.STORAGE to Regex("\\b(depolama|hafiza|bellek)( alan\\w*)?\\w*"),
-        PhonePage.BATTERY_USE to Regex("\\b(pil|sarj|batarya)\\w* (kullanim|tuket|harca|istatisti)\\w*|\\b(en cok )?(pil|sarj|batarya)\\w* (en cok )?(ne|hangi|kim|neler)( uygulama\\w*)? (yiyor|bitiriyor|harciyor|tuketiyor|kullaniyor)|\\b(sarjim|pilim|sarj|pil) neden (cabuk|hizli) bitiyor"),
+        PhonePage.BATTERY_USE to Regex("\\b(en (cok|fazla) )?(pil|sarj|batarya)\\w* (en (cok|fazla) |cok )?(yiyen|bitiren|tuketen|harcayan|kullanan|somuren)( uygulama\\w*| program\\w*| sey\\w*)?( hangisi\\w*| hangileri| ne| neler| nedir)*|\\bhangi (uygulama|program)\\w* (en )?(cok |fazla )?(pil|sarj|batarya)\\w* (yiyor|bitiriyor|harciyor|tuketiyor|kullaniyor|gidiyor)|\\b(pil|sarj|batarya)\\w* (kullanim|tuket|harca|istatisti)\\w*|\\b(en cok )?(pil|sarj|batarya)\\w* (en cok )?(ne|hangi|kim|neler)( uygulama\\w*)? (yiyor|bitiriyor|harciyor|tuketiyor|kullaniyor)|\\b(sarjim|pilim|sarj|pil) neden (cabuk|hizli) bitiyor"),
         PhonePage.BATTERY_SAVER to Regex("\\b(pil|sarj|batarya|guc) (tasarruf|koruma)\\w*( mod\\w*)?"),
         PhonePage.UPDATE to Regex("\\b(telefon\\w* |sistem\\w* |yazilim\\w* |android )(yazilim\\w* )?(guncelle)\\w*|\\b(yazilim|sistem) guncelleme\\w*"),
         PhonePage.LANGUAGE to Regex("\\b(telefon|sistem|cihaz)\\w* dil\\w*|\\bdil ayar\\w*"),
@@ -31,7 +31,7 @@ internal object PageIntents {
         PhonePage.HOTSPOT to Regex("\\b(mobil )?(erisim noktasi|hotspot)\\w*|\\b(internet|mobil veri)\\w* (paylas|dagit)\\w*"),
         PhonePage.WIFI_LIST to Regex("\\b(wi ?fi|kablosuz)\\w* (ag\\w*|liste\\w*|sifre\\w*|ayar\\w*)|\\bhangi (wi ?fi|kablosuz|aga|internet)\\w*|\\b(baska|yeni) (bir )?(wi ?fi|aga|kablosuz)\\w*|\\bcevredeki ag\\w*"),
         PhonePage.BLUETOOTH_LIST to Regex("\\b(bluetooth|blutut|kablosuz) (kulaklik|kulaklig|hoparlor|cihaz|ayar|liste|saat|araba)\\w*|\\b(kulaklig|akilli saat|bileklig)\\w*(?= (bagla|esle))|\\baraba\\w* (bluetooth|teyb)\\w*"),
-        PhonePage.DATA_USAGE to Regex("\\b(internet|mobil veri|veri|data) (kullanim|kota|paket|limit)\\w*|\\bne kadar internet\\w*( (kullandim|harcadim|kaldi|gitti))?|\\binternetim ne kadar kaldi"),
+        PhonePage.DATA_USAGE to Regex("\\b(bu ay |simdiye kadar |su ana kadar |toplam )*(ne kadar|kac (gb|giga\\w*|gigabayt|mb)) (internet|mobil veri|veri)\\w* (kullandim|harcadim|kullanmisim|harcamisim|yedim|bitirdim|gitti|kullanmis\\w*)|\\b(bu ay )?internet\\w* (ne kadar|kac (gb|giga\\w*)) (kullandim|harcadim|gitti|kaldi)|\\b(internet|mobil veri|veri|data) (kullanim|kota|paket|limit)\\w*|\\bne kadar internet\\w*( (kullandim|harcadim|kaldi|gitti))?|\\binternetim ne kadar kaldi"),
         PhonePage.NIGHT_LIGHT to Regex("\\b(mavi isik|goz (konfor|koruma|rahatlig)|gece isig|okuma mod)\\w*( filtre\\w*| kalkan\\w*| mod\\w*)?"),
         PhonePage.SCREEN_SAVER to Regex("\\bekran koruyucu\\w*"),
         PhonePage.DISPLAY to Regex("\\bekran\\w* (sure|kapanma|zaman asimi|ayar|kararma|uyku)\\w*( sure\\w*)?|\\bekran\\w* (hemen|cabuk|cok cabuk|surekli) (kapaniyor|karariyor|sonuyor)|\\botomatik parlaklig\\w*|\\buyarlanabilir parlaklig\\w*"),

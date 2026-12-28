@@ -36,6 +36,7 @@ class DailyRule(
 
     private fun decide(command: Command): Decision? {
         val t = command.tokens
+        RingingIntents.decide(t, facts.sound()?.alarm == true)?.let { return it }
         CommentIntents.decide(command)?.let { return it }
         MoreIntents.mail(t)?.let { return it }
         if (MessageWords.isToPerson(command.raw)) return null
@@ -44,6 +45,7 @@ class DailyRule(
         PageIntents.move(t, facts.sound()?.inCall)?.let { return it }
         PageIntents.fact(t, facts)?.let { return it }
         PhoneIntents.state(t, facts)?.let { return it }
+        ReachIntents.channel(command)?.let { return it }
         MoreIntents.decide(command, apps, facts)?.let { return it }
         if (facts.sound()?.mediaPlaying == true) MediaIntents.bare(t)?.let { return it }
         return MediaIntents.decide(t)

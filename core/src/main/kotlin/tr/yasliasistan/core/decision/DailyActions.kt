@@ -84,6 +84,11 @@ sealed interface DailyAction : Action {
         override val spokenName get() = "alarm"
     }
 
+    /** The alarm or timer that rings now: stopped (null) or put off by [snooze] minutes (0 = as the clock does it). */
+    data class Ringing(val snooze: Int?) : DailyAction {
+        override val spokenName get() = "çalan alarm"
+    }
+
     data object CancelTimer : DailyAction {
         override val spokenName get() = "zamanlayıcı"
     }
@@ -198,7 +203,7 @@ sealed interface DailyAction : Action {
     }
 
     /** A song, singer or video: searched in YouTube and the first fitting result is played. */
-    data class Play(val query: String, val watch: Boolean = false) : DailyAction {
+    data class Play(val query: String, val watch: Boolean = false, /** The page of the channel called so, not a video. */ val channel: Boolean = false) : DailyAction {
         override val spokenName get() = "video"
         override fun toString() = "Play(watch=$watch)"
     }

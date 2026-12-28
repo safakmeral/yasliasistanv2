@@ -32,6 +32,7 @@ internal fun action(a: Action): String = when (a) {
     DailyAction.ShowAlarms -> "ALARMS"
     is DailyAction.StartTimer -> "TIMER ${a.seconds}" + (a.label?.let { " [$it]" } ?: "")
     is DailyAction.CancelAlarm -> if (a.all) "OFF ALL" else if (a.hour == null) "OFF" else "OFF %02d:%02d".format(a.hour, a.minute)
+    is DailyAction.Ringing -> if (a.snooze == null) "HUSH" else "SNOOZE ${a.snooze}"
     DailyAction.CancelTimer -> "TIMER OFF"
     is DailyAction.Torch -> "TORCH ${a.on}"
     is DailyAction.Silence -> if (a.vibrate) "VIBRATE" else "SILENT ${a.on}"
@@ -44,7 +45,7 @@ internal fun action(a: Action): String = when (a) {
     is DailyAction.OpenCamera -> if (a.video) "VIDEO" else "CAMERA"
     is DailyAction.ShowPhotos -> if (a.album != null) "ALBUM ${a.album}" else if (a.latest) "LAST_PHOTO" else "PHOTOS"
     is DailyAction.Search -> "${a.place} ${a.query}"
-    is DailyAction.Play -> "PLAY ${a.query}"
+    is DailyAction.Play -> (if (a.channel) "CHANNEL " else "PLAY ") + a.query
     DailyAction.ShowDownloads -> "DOWNLOADS"
     DailyAction.Emergency -> "EMERGENCY"
     is DailyAction.Teach -> "TEACH " + action(a.task!!)
@@ -314,6 +315,22 @@ class DailyRuleTest {
     // --- 26.12.2026: what the user's own trial brought up ------------------------------------------
 
     private fun ringing(ringer: PhoneFacts.Ringer, playing: Boolean = false, call: Boolean = false) { sound = PhoneFacts.Sound(ringer, playing, call) }
+
+    /** While it rings "alarmı kapat" is about this ringing; the alarm of tomorrow stays on. */
+    @Test
+    fun aRingingAlarmIsHushedOrPutOff() {
+        sound = PhoneFacts.Sound(PhoneFacts.Ringer.NORMAL, mediaPlaying = false, alarm = true)
+        all(
+            check("HUSH", "alarmı kapat", "kapat", "sustur", "dur", "sus", "alarmı sustur", "tamam kapat", "tamam uyandım", "uyandım", "yeter artık", "kapat şunu", "zamanlayıcıyı kapat", "alarmı kapatır mısın"),
+            check("SNOOZE 0", "ertele", "alarmı ertele", "biraz daha", "biraz daha uyuyacağım"),
+            check("SNOOZE 5", "beş dakika daha", "5 dakika ertele", "beş dakika sonra yine çal"),
+            check("SNOOZE 10", "on dakika ertele", "on dakika daha uyuyayım"),
+            check("OFF 20:00", "akşam 8 alarmını kapat"),
+            check("TORCH false", "feneri kapat"),
+        )
+        sound = PhoneFacts.Sound(PhoneFacts.Ringer.NORMAL, mediaPlaying = false)
+        all(check("OFF", "alarmı kapat"), check("SAY Şu an çalan bir alarm yok.", "alarmı sustur", "alarmı ertele"))
+    }
 
     @Test
     fun alarmIsTurnedOffByItsHour() {
