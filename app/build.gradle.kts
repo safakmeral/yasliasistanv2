@@ -115,6 +115,8 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 
 dependencies {
     implementation(project(":core"))
+    // The tool answers of the live talk.
+    implementation(libs.kotlinx.serialization.json)
     implementation(project(":speech"))
 
     implementation(libs.androidx.core.ktx)

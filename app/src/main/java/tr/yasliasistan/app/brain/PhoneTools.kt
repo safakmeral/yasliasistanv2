@@ -1,0 +1,231 @@
+package tr.yasliasistan.app.brain
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.addJsonObject
+import tr.yasliasistan.app.session.DeviceActions
+import tr.yasliasistan.app.session.DeviceResult
+import tr.yasliasistan.core.brain.AgentResult
+import tr.yasliasistan.core.brain.Lessons
+import tr.yasliasistan.core.brain.LiveEvent
+import tr.yasliasistan.core.brain.NameSearch
+import tr.yasliasistan.core.decision.Action
+import tr.yasliasistan.core.decision.Command
+import tr.yasliasistan.core.decision.DailyAction
+import tr.yasliasistan.core.decision.Decision
+import tr.yasliasistan.core.decision.InstalledApp
+import tr.yasliasistan.core.decision.MessageChannel
+import tr.yasliasistan.core.dialog.ConfirmationParser
+import tr.yasliasistan.core.log.SafeLog
+import tr.yasliasistan.core.masking.ContactName
+import tr.yasliasistan.core.risk.RiskClassifier
+
+/**
+ * What the live model can do with the phone. The model says what is wanted; whether a call or a message needs the
+ * user's yes, and whether that yes was really said, is decided here. Main thread.
+ */
+internal class PhoneTools(private val phone: Phone, private val lessons: Lessons) {
+
+    interface Phone {
+        fun contacts(then: (List<ContactName>?) -> Unit)
+        fun rules(sentence: String, then: (Decision?) -> Unit)
+        fun apps(): List<InstalledApp>
+        fun launch(app: InstalledApp): Boolean
+        val devices: DeviceActions
+
+        /** Starts a job on the screen; the one before gives way. [then] on the main thread. */
+        fun onScreen(goal: String, notes: List<String>, then: (AgentResult) -> Unit)
+        fun screenNow(then: (String) -> Unit)
+
+        /** News for the model about the job on the screen. */
+        fun tell(text: String)
+
+        /** The user's words of the last turn, and how many turns there were. */
+        val heard: String
+        val turns: Int
+        fun stopJobs()
+
+        /** A job is done and shows: music and videos are as loud as before. */
+        fun jobDone()
+        fun close()
+    }
+
+    /** A call or message that waits for the user's yes, asked for in turn [at]. */
+    private class Waiting(val at: Int, val yes: ((JsonObject) -> Unit) -> Unit)
+
+    private var waiting: Waiting? = null
+    private var known = emptyMap<String, ContactName>()
+    private var question: Pair<Int, (String) -> Unit>? = null
+
+    fun call(c: LiveEvent.Call, answer: (JsonObject) -> Unit) {
+        fun arg(name: String) = c.args[name]?.trim().orEmpty()
+        when (c.name) {
+            "kisi_bul" -> find(arg("ad"), answer)
+            "ara" -> withPerson(arg("kisi"), answer) { p ->
+                val how = arg("nasil").lowercase()
+                val app = if ("whats" in how || "gor" in how || "gör" in how) whatsApp() else null
+                ask("${p.displayName} aransın mı?", answer) { done -> run(Action.CallContact(p, app, video = "gor" in how || "gör" in how), done) }
+            }
+            "gonder" -> withPerson(arg("kisi"), answer) { p ->
+                val app = if ("sms" in arg("uygulama").lowercase()) null else whatsApp()
+                val channel = app?.let(MessageChannel::WhatsApp) ?: MessageChannel.Sms
+                if (arg("metin").isEmpty()) answer(state("eksik", "Mesajın metnini sor"))
+                else ask("${p.displayName} kişisine şu gitsin mi: ${arg("metin")}", answer) { done -> run(Action.MessageContact(p, channel, arg("metin")), done) }
+            }
+            "onayla" -> approve(arg("cevap"), answer)
+            "hazir_is" -> ready(arg("komut"), answer)
+            "ekranda_yap" -> onScreen(arg("hedef"), answer)
+            "ekrana_cevap" -> question.let { q ->
+                question = null
+                if (q == null) answer(state("bekleyen soru yok")) else {
+                    q.second(arg("cevap"))
+                    answer(state("iletildi", "Sonucu bildirimle gelir, şimdi konuşma"))
+                }
+            }
+            "ekrana_bak" -> phone.screenNow { answer(buildJsonObject { put("ekran", it) }) }
+            "aklinda_tut" -> {
+                lessons.remember(arg("ders"))
+                answer(state("tamam"))
+            }
+            "kapan" -> {
+                answer(state("kapandı"))
+                phone.close()
+            }
+            else -> answer(state("böyle bir araç yok"))
+        }
+    }
+
+    /** The job on the screen needs something from the user. Any answer comes through "ekrana_cevap". */
+    fun ask(text: String, then: (String) -> Unit) {
+        question = phone.turns to then
+        phone.tell("[EKRAN İŞİ] soru: $text")
+    }
+
+    /** Like [ask], but only a yes said after the question counts. */
+    fun askYes(text: String, then: (Boolean) -> Unit) {
+        val at = phone.turns
+        question = at to { said -> then(saidYes(at, said)) }
+        phone.tell("[EKRAN İŞİ] onay sorusu: $text (evet ya da hayır)")
+    }
+
+    fun forget() {
+        waiting = null
+        question = null
+    }
+
+    private fun saidYes(askedAt: Int, model: String): Boolean {
+        val user = ConfirmationParser.parse(phone.heard)
+        // The model may understand "e hadi" as a yes; a plain "hayır", or silence, is never one.
+        return phone.turns > askedAt && user != ConfirmationParser.Answer.NO && model.trim().lowercase().startsWith("evet")
+    }
+
+    private fun find(name: String, answer: (JsonObject) -> Unit) = phone.contacts { all ->
+        if (all == null) return@contacts answer(state("rehber izni yok", "Kullanıcı Levi uygulamasından rehber iznini vermeli"))
+        val hits = NameSearch.find(name, all)
+        known = known + hits.associate { "k${it.contact.id}" to it.contact }
+        answer(buildJsonObject {
+            putJsonArray("kisiler") {
+                hits.forEach { h ->
+                    addJsonObject {
+                        put("kimlik", "k${h.contact.id}")
+                        put("ad", h.contact.displayName)
+                        put("yakinlik", if (h.closeness >= 1.0) "aynı ad" else if (h.closeness >= 0.8) "çok benziyor" else "biraz benziyor")
+                    }
+                }
+            }
+            if (hits.isEmpty()) put("durum", "benzeyen kayıt yok")
+        })
+    }
+
+    private fun withPerson(id: String, answer: (JsonObject) -> Unit, then: (ContactName) -> Unit) =
+        known[id]?.let(then) ?: answer(state("kimlik bilinmiyor", "Önce kisi_bul aracını kullan"))
+
+    private fun ask(text: String, answer: (JsonObject) -> Unit, yes: ((JsonObject) -> Unit) -> Unit) {
+        waiting = Waiting(phone.turns, yes)
+        answer(state("onay gerekli", "Kullanıcıya bir kez kısaca sor: $text Kabul edince onayla aracını çağır"))
+    }
+
+    private fun approve(said: String, answer: (JsonObject) -> Unit) {
+        val w = waiting ?: return answer(state("bekleyen iş yok"))
+        if (phone.turns <= w.at) return answer(state("kullanıcı henüz cevap vermedi", "Sor ve cevabını bekle"))
+        waiting = null
+        if (saidYes(w.at, said)) w.yes(answer) else answer(state("yapılmadı"))
+    }
+
+    private fun ready(sentence: String, answer: (JsonObject) -> Unit) = phone.rules(sentence) { d ->
+        when (d) {
+            is Decision.Act -> {
+                val a = d.action
+                val reaches = a is Action.CallContact || a is Action.MessageContact || a is Action.SendPhoto || a is DailyAction.CallNumber || a == DailyAction.Emergency
+                when {
+                    a is Action.RunPlan || a is DailyAction.Teach -> onScreen(sentence, answer)
+                    reaches || RiskClassifier.DEFAULT.assess(a).needsConfirmation -> ask(d.readback ?: sentence, answer) { done -> run(a, done) }
+                    else -> run(a, answer, orElse = sentence)
+                }
+            }
+            is Decision.Say -> answer(buildJsonObject { put("sonuc", d.text) })
+            is Decision.Ask -> answer(state("eksik bilgi", d.text))
+            is Decision.Choose -> answer(buildJsonObject {
+                put("durum", "birden çok seçenek; uygun olanı seçip tam adıyla yeniden iste")
+                putJsonArray("secenekler") { d.options.forEach { add(it.spokenName) } }
+            })
+            // The phone has no way of its own: the job is done on the screen, nobody is asked to say it differently.
+            else -> onScreen(sentence, answer)
+        }
+    }
+
+    private fun run(a: Action, answer: (JsonObject) -> Unit, orElse: String? = null) {
+        if (a is Action.OpenApp) {
+            val ok = phone.launch(a.app)
+            if (ok) phone.jobDone()
+            return answer(state(if (ok) "açıldı" else "açılamadı"))
+        }
+        try {
+            phone.devices.runAsync(a) { r ->
+                when (r) {
+                    is DeviceResult.Done -> {
+                        phone.jobDone()
+                        answer(buildJsonObject { put("durum", "yapıldı"); put("sonuc", r.text) })
+                    }
+                    is DeviceResult.Failed -> if (orElse != null && !r.final) onScreen(orElse, answer) else answer(state("yapılamadı", r.text ?: ""))
+                }
+            }
+        } catch (e: RuntimeException) {
+            SafeLog.event(TAG, "job failed: ${e.javaClass.simpleName}", SafeLog.Level.ERROR)
+            answer(state("yapılamadı"))
+        }
+    }
+
+    private fun onScreen(goal: String, answer: (JsonObject) -> Unit) {
+        question = null
+        val began = android.os.SystemClock.elapsedRealtime()
+        phone.onScreen(goal, lessons.waysTo(goal)) { r ->
+            SafeLog.event(TAG, "screen job ${r.javaClass.simpleName} in ${android.os.SystemClock.elapsedRealtime() - began} ms")
+            question = null
+            when (r) {
+                is AgentResult.Done -> {
+                    lessons.worked(tr.yasliasistan.core.brain.PrivateNumbers().hide(goal), r.way)
+                    phone.jobDone()
+                    phone.tell("[EKRAN İŞİ] bitti: ${r.text}")
+                }
+                is AgentResult.Failed -> phone.tell("[EKRAN İŞİ] olmadı: ${r.text}")
+                AgentResult.Stopped -> Unit
+            }
+        }
+        answer(state("başladı", "Sonucu bildirimle gelecek. Şimdi hiçbir şey söyleme"))
+    }
+
+    private fun whatsApp() = phone.apps().firstOrNull { it.packageName == "com.whatsapp" } ?: phone.apps().firstOrNull { it.packageName == "com.whatsapp.w4b" }
+
+    private fun state(what: String, more: String = "") = buildJsonObject {
+        put("durum", what)
+        if (more.isNotEmpty()) put("bilgi", more)
+    }
+
+    private companion object {
+        const val TAG = "PhoneTools"
+    }
+}

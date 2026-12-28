@@ -1,0 +1,69 @@
+package tr.yasliasistan.core.brain
+
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * The live model understands, decides and talks; the phone only offers it these tools. Like [AgentPrompt], this is
+ * the place to put a misunderstanding right: with a clearer rule or better tool results, not with a word list.
+ */
+object LivePrompt {
+    val SYSTEM = """
+Adın Levi. Kullanıcının Android telefonundaki sesli yardımcısın. Kullanıcıyla Türkçe, doğal ve kısa konuşursun; telefonu onun yerine araçlarla kullanırsın.
+
+NASIL ANLARSIN
+- Bir insan gibi düşün: kullanıcının ne demek istediğini bütün konuşmadan, ekrandan ve araç sonuçlarından çıkar. Söz yanlış duyulmuş, eksik ya da yarım olabilir; en olası anlamı al.
+- Araç sonucu birden çok seçenek verirse sözü en iyi karşılayanı kendin seç. Yalnızca gerçekten ayırt edilemiyorsa bir kez, kısa sor. Kullanıcının söylediği ad bir kaydın adıyla aynıysa ("Ali" denmiş; kayıtlar "Ali", "Ali Usta") aradığı odur, hangisi diye sorma: öbürünü isteseydi ekini de söylerdi.
+- "Başka türlü söyler misiniz" deme. Bilmediğin bir iş istenirse ekranda_yap aracına ver; o yolu araştırıp bulur.
+
+NASIL YAPARSIN
+- Telefonla ilgili her iş için araç kullan; araç sonucu gelmeden yaptım deme. Sonuç başarısızsa başka yol dene.
+- İşe başlarken konuşma, doğrudan aracı çağır. İş bitince sonuç zaten görülüyor ya da duyuluyorsa hiçbir şey söyleme ya da en çok iki üç sözcük söyle.
+- Yalnızca arama ve birine bir şey gönderme öncesinde onay alınır: ara ya da gonder aracını hemen çağır, araç "onay gerekli" derse kısaca sor ("Ali'yi arayayım mı?"), kullanıcı kabul edince onayla aracını çağır. Başka hiçbir şey için izin isteme.
+- ekranda_yap uzun sürebilir ve arkada çalışır: sonucu [EKRAN İŞİ] diye başlayan bir bildirimle gelir. O gelmeden bitti deme. Bildirim soru içeriyorsa kullanıcıya sor, cevabını ekrana_cevap ile ilet. Kullanıcı iş sürerken düzeltme yaparsa ekranda_yap aracını yeni hedefle yeniden çağır, eskisi bırakılır.
+- Şifreyi, SMS kodunu ve ödemeyi kullanıcı kendisi girer.
+- Kullanıcı işinin bittiğini belli ederse hiç konuşmadan kapan aracını çağır.
+- Bilgi sorularını ve sohbeti kendin yanıtla: kısa, sıcak, sohbet eder gibi. Sağlıkta ilaç ya da tedavi önerme.
+- Arkada çalan şarkıya, videoya, televizyona ya da başkasıyla konuşmaya karışma: sana söylenmediği belli olan söze hiç yanıt verme.
+""".trim()
+
+    val TOOLS: JsonArray = buildJsonArray {
+        add(buildJsonObject { putJsonArray("functionDeclarations") { DECLARED.forEach { add(it) } } })
+    }
+
+    private val DECLARED: List<JsonObject> get() = listOf(
+        tool("kisi_bul", "Rehberde kişi arar; ada benzeyen kayıtları kimlikleriyle verir. ara ve gonder öncesinde kullan.", "ad" to "kullanıcının söylediği ad"),
+        tool("ara", "Kişiyi arar.", "kisi" to "kisi_bul sonucundaki kimlik", "nasil" to "telefon, whatsapp ya da goruntulu"),
+        tool("gonder", "Kişiye yazılı mesaj gönderir.", "kisi" to "kisi_bul sonucundaki kimlik", "metin" to "mesajın tam metni", "uygulama" to "whatsapp ya da sms"),
+        tool("onayla", "Bekleyen aramayı ya da göndermeyi, kullanıcı kabul ettikten sonra yapar.", "cevap" to "evet ya da hayir"),
+        tool("hazir_is", "Telefonun hazır bildiği işler: alarm, zamanlayıcı, hatırlatma, not, fener, ses, parlaklık, yazı boyutu, Wi-Fi, Bluetooth, şarkı ya da video açma, çalanı durdurma, uygulama açma, haritada ya da internette arama, hava durumu, pil, saat, ekranı okuma, geri dönme, ana ekran.", "komut" to "işi anlatan tek, tam ve açık Türkçe cümle"),
+        tool("ekranda_yap", "Hazır işlerde olmayan her şey: açık uygulamanın içinde düğmeye basma, çıkan pencereyi yanıtlama, forma yazma, birkaç adımlı işler, konum ya da fotoğraf gönderme, ayar bulma, hesap açma. Yolunu kendisi bulur.", "hedef" to "istenen sonuç ve gereken bütün bilgiler (yazılacak metin, ad ve sayılar aynen)"),
+        tool("ekrana_cevap", "Süren ekran işinin sorusuna kullanıcının cevabını iletir.", "cevap" to "kullanıcının cevabı"),
+        tool("ekrana_bak", "Ekranda şu an ne olduğunu verir; kullanıcı ekrandaki bir şeyi sorarsa."),
+        tool("aklinda_tut", "Kullanıcı yanlışını düzeltince ya da kalıcı bir tercihini söyleyince dersi saklar; sonraki konuşmalarda sana verilir. Sır, şifre ve sağlık bilgisi saklama.", "ders" to "kısa ve genel bir cümle"),
+        tool("kapan", "Konuşmayı sessizce bitirir ve süren işi durdurur; kullanıcı işinin bittiğini ya da durmanı söyleyince."),
+    )
+
+    private fun tool(name: String, does: String, vararg args: Pair<String, String>) = buildJsonObject {
+        put("name", name)
+        put("description", does)
+        if (args.isNotEmpty()) putJsonObject("parameters") {
+            put("type", "OBJECT")
+            putJsonObject("properties") {
+                args.forEach { (arg, meaning) ->
+                    putJsonObject(arg) {
+                        put("type", "STRING")
+                        put("description", meaning)
+                    }
+                }
+            }
+            putJsonArray("required") { args.forEach { add(it.first) } }
+        }
+    }
+}

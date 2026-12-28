@@ -105,6 +105,9 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
     /** B8: "Liva"; closed unless the user turned it on. */
     private var wake: tr.yasliasistan.app.wake.WakeController? = null
     private var voiceInput: VoiceInputCoordinator? = null
+
+    /** The live model and its agent; the [session] below is the way without internet. */
+    private var brain: tr.yasliasistan.app.brain.Brain? = null
     private var session: AssistantSession? = null
     private var worker: WorkerThread? = null
     private var contacts: AndroidContactAccess? = null
@@ -179,7 +182,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         pagesJob = MainScope().launch { tr.yasliasistan.app.ui.OwnPages.inFront.collect { overlay?.ownPageInFront = it } }
         session = createSession()
         val readingScreen = {
-            session?.taskActive == true || screenActions?.debugTaskOpen == true || screenActions?.pressTaskOpen == true || tr.yasliasistan.app.device.PhotoGuideTask.active ||
+            session?.taskActive == true || brain?.active == true || screenActions?.debugTaskOpen == true || screenActions?.pressTaskOpen == true || tr.yasliasistan.app.device.PhotoGuideTask.active ||
                 tr.yasliasistan.app.device.GuideTask.active || tr.yasliasistan.app.device.HomeScan.active
         }
         overlay?.readingScreen = readingScreen
@@ -285,6 +288,11 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             }
             SafeLog.event(TAG, "warmed up in ${SystemClock.elapsedRealtime() - began} ms")
         }, "warm-up").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+        val devices = AndroidDeviceActions(this, plans = ::runPlan, findWay = ::findWay, masking = { MaskingSession(contacts.book().maskingIndex) })
+        brain = tr.yasliasistan.app.brain.Brain(
+            this, apps, rules = RuleLayer(jobs), devices = devices, runner = { screenActions }, screen = { screenReader?.snapshot() },
+            host = BrainHost(),
+        )
         return AssistantSession(
             scheduler = HandlerScheduler(),
             decisions = decisions,
@@ -300,7 +308,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
             },
             clock = SystemClock::elapsedRealtime,
             metricsSink = AppMetrics.store, // G-18: numbers and codes only, kept on the device
-            devices = AndroidDeviceActions(this, plans = ::runPlan, findWay = ::findWay, masking = { MaskingSession(contacts.book().maskingIndex) }),
+            devices = devices,
             explain = conversation::explain,
             followUpMs = Defaults.FOLLOW_UP_MS,
             voiceBusy = AssistantVoice::busy,
@@ -511,6 +519,26 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         }
     }
 
+    /** What the live talk shows and hears of the phone. */
+    private inner class BrainHost : tr.yasliasistan.app.brain.Brain.Host {
+        private val ears = tr.yasliasistan.app.voice.Headphones(this@AssistantAccessibilityService)
+        private val audio = getSystemService(android.media.AudioManager::class.java)
+
+        override fun render(state: OverlayState) {
+            if (state.heard?.isNotEmpty() == true) wake?.wordsHeard()
+            wake?.assistantBusy = state.stopVisible
+            overlay?.render(state)
+        }
+        override fun quietMusic(on: Boolean) = music.set(on)
+        override fun musicPlays() = audio?.isMusicActive == true
+        override fun headphones() = ears.connected()
+        override fun launch(app: InstalledApp) = launchApp(app)
+        override fun fallBack(sound: ShortArray) {
+            tr.yasliasistan.speech.whisper.CallTail.offer(sound, SystemClock.elapsedRealtime())
+            session?.onBubbleTapped()
+        }
+    }
+
     private fun startOwnActivity(type: Class<*>) {
         startActivity(
             Intent(this, type).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
@@ -519,6 +547,10 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
     override fun onBubbleTapped() {
         SafeLog.event(TAG, "bubble tapped")
+        brain?.let {
+            if (it.active) return it.stop()
+            if (session?.taskActive != true && !phoneLocked() && !lessonRunning && it.mayStart()) return it.start()
+        }
         tr.yasliasistan.app.device.PhotoGuideTask.stop() // a new command ends a running guide
         // G-42: the generic guide only pauses; "yardım" / "sen yap" steer it, any other command ends it.
         tr.yasliasistan.app.device.GuideTask.pause()
@@ -540,6 +572,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
     override fun onStopPressed() {
         SafeLog.event(TAG, "stop pressed")
+        if (brain?.active == true) brain?.stop()
         screenActions?.stop() // first: no further step may start (FG-23)
         tr.yasliasistan.app.device.PhotoGuideTask.stop()
         tr.yasliasistan.app.device.GuideTask.stop()
@@ -561,6 +594,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
     }
 
     override fun onTyped(text: String) {
+        if (brain?.typed(text) == true) return
         if (GuideCommands.match(text) == null) tr.yasliasistan.app.device.GuideTask.stop()
         session?.onTyped(text)
     }
@@ -625,6 +659,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.reader = null
         tr.yasliasistan.app.device.PhotoGuideTask.stop()
         tr.yasliasistan.app.device.GuideTask.stop()
+        brain?.release()
+        brain = null
         screenActions?.shutdown()
         screenActions = null
         touchTrace?.release()

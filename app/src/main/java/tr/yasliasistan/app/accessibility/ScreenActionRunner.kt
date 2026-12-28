@@ -189,6 +189,32 @@ class ScreenActionRunner internal constructor(
         launch(debug = false, work = { work(hands, reader::snapshot) }, crashed = { -1 }, describe = { "scan finished" }, onDone = onDone)
     }
 
+    /** The executor of the agent's job, with its own [PackageGate]; "Dur" ends it like the others. */
+    @Volatile
+    private var agentHands: ActionExecutor? = null
+
+    /** One job of [tr.yasliasistan.core.brain.ScreenAgent]: [work] gets the hands and whether it was stopped. */
+    internal fun <T> runAgent(
+        gate: PackageGate,
+        work: ((tr.yasliasistan.core.action.ScreenAction) -> tr.yasliasistan.core.action.ExecutionResult, () -> Boolean) -> T,
+        crashed: T,
+        onDone: (T) -> Unit,
+    ) {
+        val hands = ActionExecutor(
+            screen = ScreenSource(reader::snapshot), performer = AndroidActionPerformer(service, indicator), gate = gate,
+            pause = Pause(::sleep), clock = SystemClock::elapsedRealtime,
+        )
+        launch(debug = false, work = {
+            agentHands = hands
+            try {
+                if (executor.stopped) hands.stop()
+                work({ hands.execute(it) }) { hands.stopped || executor.stopped }
+            } finally {
+                agentHands = null
+            }
+        }, crashed = { crashed }, describe = { "agent finished" }, onDone = onDone)
+    }
+
     /** "Baştan anlat" (FG-12): the finished steps are said again from the first one. */
     fun retell() = tasks.retell()
 
@@ -238,6 +264,7 @@ class ScreenActionRunner internal constructor(
 
     private fun stopNow() {
         executor.stop()
+        agentHands?.stop()
         confirmer?.cancel() // an open or about-to-open step question ends with "no" (FG-23, UD-3)
     }
 
