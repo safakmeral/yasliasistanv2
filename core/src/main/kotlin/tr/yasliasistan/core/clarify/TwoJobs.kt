@@ -59,7 +59,9 @@ object TwoJobs {
                 // The rules already know the whole sentence and nothing of it would be lost.
                 val all = sure(whole.value)
                 val lost = action != null && actionOf(all) == action
-                if (all != null && !lost && (!cut.said || all is Decision.Say || (app != null && actionOf(all) == actionOf(second)))) return null
+                // "Müziği aç sesini kıs", "... ara ilk videoyu aç": the whole was only taken for its second half.
+                val firstLost = app == null && action != null && actionOf(all) == actionOf(second) || actionOf(second) is DailyAction.OpenNth
+                if (all != null && !lost && !firstLost && (!cut.said || all is Decision.Say || (app != null && actionOf(all) == actionOf(second)))) return null
             }
             return Split(head, tail)
         }
@@ -88,7 +90,7 @@ object TwoJobs {
     private fun isTime(w: String) = TIME.matches(w)
 
     /** "YouTube'u açıp Tarkan ara" is "YouTube'u aç ve Tarkan ara". */
-    private fun opened(words: List<String>): List<String> = words.flatMapIndexed { i, w ->
+    private fun opened(words: List<String>): List<String> = words.dropWhile { TurkishText.normalize(it).trimEnd(',') in FIRST }.flatMapIndexed { i, w ->
         val verb = if (i == 0) null else BY_DOING[TurkishText.normalize(w)]
         if (verb == null) listOf(w) else listOf(verb, "ve")
     }
@@ -125,11 +127,12 @@ object TwoJobs {
         return CommandWords.isVerbOf(last, "ara", "bul", "arat", "cal", "oynat", "ac", "izle", "dinle")
     }
 
+    private val FIRST = setOf("once", "ilk once", "oncelikle")
     private val JOINERS = listOf(
         "ve sonra da", "ve ondan sonra", "ondan sonra da", "ve daha sonra", "ve ardindan", "ve bir de", "ve sonra", "ondan sonra", "bundan sonra", "daha sonra", "ardindan da",
         "sonra da", "bir de", "hem de", "ve", "sonra", "ardindan", "arkasindan", "ayrica", "birde",
     ).map { it.split(' ') }
-    private val ORDERS = setOf("ac", "kapat", "goster", "cal", "kis", "yukselt", "cek", "soyle", "yak", "sondur", "baslat", "durdur", "don", "gir")
+    private val ORDERS = setOf("ac", "kapat", "goster", "cal", "kis", "yukselt", "cek", "soyle", "yak", "sondur", "baslat", "durdur", "don", "gir", "ara", "arat", "artir", "azalt", "parlat", "buyut", "kucult", "karart")
     private val BY_DOING = mapOf(
         "acip" to "aç", "girip" to "gir", "kapatip" to "kapat", "kisip" to "kıs", "donup" to "dön", "durdurup" to "durdur", "yukseltip" to "yükselt", "azaltip" to "azalt", "artirip" to "artır",
         "yakip" to "yak", "sondurup" to "söndür", "cekip" to "çek",

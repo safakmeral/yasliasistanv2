@@ -14,9 +14,9 @@ import tr.yasliasistan.app.setup.MissingPart
 val HOME_EXAMPLES = listOf(
     CommandItem(R.drawable.ic_clock, R.string.example_time),
     CommandItem(R.drawable.ic_torch, R.string.example_torch),
-    CommandItem(R.drawable.ic_battery, R.string.example_battery),
+    CommandItem(R.drawable.ic_question, R.string.example_weather),
     CommandItem(R.drawable.ic_text, R.string.example_text),
-    CommandItem(R.drawable.ic_camera, R.string.example_camera),
+    CommandItem(R.drawable.ic_play, R.string.example_music),
     CommandItem(R.drawable.ic_bell, R.string.example_notifications),
 )
 
@@ -27,6 +27,7 @@ fun HomeScreen(
     onSpeak: () -> Unit,
     onCommand: (String) -> Unit,
     onFix: (MissingPart) -> Unit,
+    onTopics: () -> Unit,
     onTeach: () -> Unit,
     onSettings: () -> Unit,
     /** Null once the ringer may be switched directly. */
@@ -57,6 +58,7 @@ fun HomeScreen(
         }
         SectionTitle(stringResource(R.string.home_examples_title))
         CommandGrid(HOME_EXAMPLES, onCommand)
+        NavigationRow(R.drawable.ic_question, stringResource(R.string.home_topics_title), stringResource(R.string.home_topics_body), onTopics)
         NavigationRow(R.drawable.ic_book, stringResource(R.string.home_teach_title), stringResource(R.string.home_teach_body), onTeach)
         NavigationRow(R.drawable.ic_gear, stringResource(R.string.home_settings), onClick = onSettings)
     }

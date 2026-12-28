@@ -52,6 +52,8 @@ sealed interface Action {
         /** WhatsApp, when the call goes through it (always so for a video call); null = a phone call. */
         val app: InstalledApp? = null,
         val video: Boolean = false,
+        /** "Hoparlörden ara": the call starts with the loudspeaker on. */
+        val speaker: Boolean = false,
     ) : Action {
         override val spokenName get() = contact.displayName
         override fun toString() = "CallContact(id=${contact.id})"

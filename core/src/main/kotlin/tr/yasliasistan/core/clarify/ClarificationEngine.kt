@@ -40,6 +40,8 @@ class ClarificationEngine(
     private var unfinished: PersonIntent? = null
     private var unfinishedAt = 0L
 
+    private val insideSocialApp = Regex("^(instagram|facebook|messenger|twitter|tiktok|telegram|snapchat|tinder|linkedin|discord)['’ ]?(da|de|ta|te)\\b", RegexOption.IGNORE_CASE)
+
     private fun ask(intent: PersonIntent, text: String, candidates: Int, answer: (Command) -> Decision?): Decision {
         unfinished = intent
         unfinishedAt = clock()
@@ -57,6 +59,10 @@ class ClarificationEngine(
         val tokens = command.tokens
         // "Fotoğraflarda köpek ara", "sayfada fiyat ara": looked for on the phone, nobody is called.
         if (tokens.any { it in setOf("fotograflarda", "fotograflarimda", "resimlerde", "galeride", "sayfada", "dosyalarda", "notlarda", "ayarlarda") }) return Result.Unresolved
+        // "Instagram'da mesajlarıma bak": inside that app, not a text message to somebody.
+        // "Bu resmi Google'da ara": no person's name begins with a picture.
+        if (tokens.any(CommandWords::isPhotoNoun) && tokens.any { it == "google" || it == "internette" }) return Result.Unresolved
+        if (insideSocialApp.containsMatchIn(command.raw.trim())) return Result.Unresolved
         personDeed(command)?.let { return it }
         dictated(command)?.let { return forPerson(it) }
         when (val person = PersonIntent.parse(tokens)) {
@@ -87,7 +93,7 @@ class ClarificationEngine(
         val label = tr.yasliasistan.core.text.TurkishText.tokens(command.raw)
         if (apps.launchableApps().any { tr.yasliasistan.core.text.TurkishText.tokens(it.label) == label }) return null
         val open = unfinished?.takeIf { clock() - unfinishedAt < UNFINISHED_MS }
-        if (open != null) return forPerson(PersonIntent(open.kind, name, open.channel, open.guide, open.text, open.video))
+        if (open != null) return forPerson(PersonIntent(open.kind, name, open.channel, open.guide, open.text, open.video, open.speaker))
         val match = (contacts.find(name.joinToString(" ")) as? ContactLookup.Matched)?.match
         val who = (match as? ContactMatch.One)?.contact?.displayName ?: return forPerson(PersonIntent(PersonIntent.Kind.CALL, name, ChannelRequest.ANY))
         return Result.Resolved(Decision.Ask(DailyTexts.callOrMessage(who), { answerCallOrMessage(it, name) }, 2))
@@ -209,9 +215,9 @@ class ClarificationEngine(
         }
         if (intent.kind == PersonIntent.Kind.CALL) {
             return Decision.Act(
-                Action.CallContact(contact),
+                Action.CallContact(contact, speaker = intent.speaker),
                 certain = exact,
-                readback = if (exact) phrases.confirmCall(name) else phrases.confirmCallInexact(name),
+                readback = (if (intent.speaker) "Hoparlörden. " else "") + if (exact) phrases.confirmCall(name) else phrases.confirmCallInexact(name),
                 announcement = phrases.callingAnnouncement(name),
             )
         }

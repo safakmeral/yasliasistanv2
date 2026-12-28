@@ -190,7 +190,7 @@ ahmet'i engelle	-
 bu numara kimin	-
 takvime doğum günü ekle	EVENT doğum günü null
 yarın saat üçte toplantı var takvime yaz	EVENT toplantı var 2026-12-26T15:00
-bugün ne işim var	-
+bugün ne işim var	THING CALENDAR
 not al	ASK Ne not edeyim?
 alışveriş listeme süt ekle	NOTE ADD SHOPPING süt
 listemde ne var	NOTE READ SHOPPING
@@ -810,7 +810,7 @@ tam ekranı kapat	BACK
 burada yazanı oku	ReadScreen
 burada ne yazıyor	ReadScreen
 listenin sonuna git	SCROLL DOWN END
-annemi ara hoparlörden	-
+annemi ara hoparlörden	ASK NOT_FOUND
 bana gelen son mesajı oku	-
 kim aradı beni	CALLS
 cevapsız arama var mı	CALLS
@@ -917,3 +917,107 @@ acil durum numaralarını ekle	PAGE EMERGENCY_INFO
 kan grubumu kaydet	PAGE EMERGENCY_INFO
 sağlık bilgilerimi göster	PAGE EMERGENCY_INFO
 ilaçlarımı listele	-
+ayşe'yi arasana	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye bir alo de	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'yi whatsapp'tan ara	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'yi görüntülü ara	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'yi hoparlörden ara	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye geç kalacağımı yaz	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye geç kalıyorum diye mesaj at	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye whatsapp'tan selam yaz	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye sesli mesaj gönder	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye konumumu at	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye nerede olduğumu gönder	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye son çektiğim fotoğrafı yolla	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye mehmet'in numarasını gönder	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'nin numarası kaç	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'nin mesajlarını oku	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe ne yazmış	-
+ayşe'yle olan sohbeti aç	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'nin profil resmini göster	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe beni aradı mı	-
+ayşe'yi geri ara	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+son arayanı ara	CALLS
+beni en son kim aradı	CALLS
+cevapsız aramaları göster	CALLS
+ayşe'yi engelle	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'yi sessize al	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+whatsapp'ta ayşe'yi bul	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+whatsapp'a gir ayşe'ye yaz	-
+aile grubuna yaz	-
+aile grubunu aç	-
+herkese günaydın yaz	-
+05321234567'yi ara	CALL 05321234567
+155'i ara	EMERGENCY
+polisi ara	EMERGENCY
+ambulans çağır	EMERGENCY
+itfaiyeyi ara	EMERGENCY
+düştüm yardım et	EMERGENCY
+imdat	EMERGENCY
+birini ara	ASK WHOM_CALL?
+mesaj yaz	ASK WHOM_MSG?
+mesajları göster	THING MESSAGES
+whatsapp durumlarını göster	-
+whatsapp'ta kamerayı aç	-
+ayşe'ye kalp gönder	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye gülen yüz at	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+ayşe'ye doğum günün kutlu olsun yaz	ASK CHOOSE:Ayşe Örnek|Ayşe Deneme
+mesajı sil	-
+gönderdiğim mesajı geri al	-
+yazdığımı düzelt	-
+gönderme	-
+vazgeçtim gönderme	-
+mehmet'i hoparlörden ara	CALL_PERSON 3 SPEAKER
+mehmet'i ara hoparlörden	CALL_PERSON 3 SPEAKER
+mehmet'i geri ara	CALL_PERSON 3
+hoparlörden ara	ASK WHOM_CALL?
+trendyol'da ayakkabı ara	SITE https://www.trendyol.com/sr?q=ayakkab%C4%B1
+trendyol'u aç	ASK Trendyol telefonunuzda yüklü değil. İndireyim mi?
+hepsiburada'da telefon ara	SITE https://www.hepsiburada.com/ara?q=telefon
+sahibinden'de ev ara	SITE https://www.google.com/search?q=ev%20site%3Asahibinden.com
+getir'den su söyle	-
+yemeksepeti'ni aç	ASK Yemeksepeti telefonunuzda yüklü değil. İndireyim mi?
+instagram'da hikayelere bak	-
+instagram'da mesajlarıma bak	-
+instagram'da ahmet'i bul	-
+facebook'ta bildirimlere bak	-
+tiktok aç	ASK TikTok telefonunuzda yüklü değil. İndireyim mi?
+twitter'da gündeme bak	-
+gmail'i aç	OPEN Gmail
+maillerimi oku	THING MAIL
+yeni mail yaz	THING MAIL
+gelen maillere bak	THING MAIL
+spotify'da sezen aksu çal	-
+netflix'te film aç	ASK Netflix telefonunuzda yüklü değil. İndireyim mi?
+chrome'da yeni sekme aç	-
+chrome'da gizli sekme aç	-
+google'da benzer resimleri ara	-
+bu resmi google'da ara	-
+haritada izmir'i göster	MAP izmir'i
+haritada trafik göster	MAP trafik
+takvime yarın doktor randevusu ekle	EVENT doktor randevusu 2026-12-26T00:00
+takvimde bugün ne var	THING CALENDAR
+yarın ne işim var	THING CALENDAR
+hesap makinesini aç	OPEN Hesap Makinesi
+ses kaydı başlat	THING RECORDER
+ses kaydını durdur	-
+ses kayıtlarımı aç	THING RECORDER
+radyoda trt fm aç	YOUTUBE radyoda trt fm canlı yayın
+dosyalarımı aç	THING FILES
+indirdiğim pdf'i aç	DOWNLOADS
+belgelerimi göster	THING FILES
+galeride videoları göster	-
+en son çektiğim videoyu aç	LAST_PHOTO
+bu fotoğrafı düzenle	-
+bu fotoğrafı döndür	-
+bu fotoğrafı favorilere ekle	PRESS FAVOURITE
+bu fotoğrafı duvar kağıdı yap	-
+fotoğrafın tarihini söyle	-
+slayt gösterisi başlat	?PLAY slayt gösterisi
+geçen yazki fotoğrafları göster	-
+kedili fotoğrafları bul	IMAGES kedili
+ekran görüntülerini göster	ALBUM SCREENSHOTS
+whatsapp fotoğraflarını göster	ALBUM WHATSAPP
+silinen fotoğrafları göster	ALBUM TRASH
+play store'u aç	OPEN Play Store
+yüklü uygulamaları göster	PAGE APPS

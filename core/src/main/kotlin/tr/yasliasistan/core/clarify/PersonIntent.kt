@@ -21,6 +21,8 @@ internal class PersonIntent(
     val text: String? = null,
     /** "Görüntülü ara". */
     val video: Boolean = false,
+    /** "Hoparlörden ara". */
+    val speaker: Boolean = false,
     /** Something else than calling or writing is wanted with the person. */
     val deed: tr.yasliasistan.core.decision.PersonDeed? = null,
     /** The person whose number is passed on. */
@@ -61,11 +63,13 @@ internal class PersonIntent(
                     if (tokens.any(CommandWords::isBusiness)) ChannelRequest.WHATSAPP_BUSINESS else ChannelRequest.WHATSAPP,
                     video = video,
                 )
-                call -> PersonIntent(Kind.CALL, personWords(tokens), ChannelRequest.ANY)
+                call -> PersonIntent(Kind.CALL, personWords(tokens).filterNot { isSpeaker(it) || it == "geri" }, ChannelRequest.ANY, speaker = tokens.any(::isSpeaker))
                 message -> PersonIntent(Kind.MESSAGE, personWords(tokens), channelOf(tokens))
                 else -> null
             }
         }
+
+        private fun isSpeaker(token: String) = token.startsWith("hoparlor")
 
         /** Tokens left after verbs, message/app words and fillers: the person's name (maybe empty). */
         fun personWords(tokens: List<String>): List<String> = tokens.filterNot {

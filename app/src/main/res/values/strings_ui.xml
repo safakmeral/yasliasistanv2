@@ -48,15 +48,22 @@
     <string name="home_examples_title">Dokunun, yapayım</string>
     <string name="home_service_off">Önce telefonu kullanma iznini açmamız gerekiyor.</string>
     <string name="home_settings">Ayarlar</string>
+    <string name="home_topics_title">Neler söyleyebilirim?</string>
+    <string name="home_topics_body">Konulara göre örnekler. Dokunun, yapayım.</string>
+    <string name="topics_title">Neler söyleyebilirim?</string>
+    <string name="topics_body">Bir konuya dokunun. Beğendiğiniz cümleye dokunursanız hemen yaparım. Kendi sözlerinizle de söyleyebilirsiniz.</string>
+    <string name="topic_say_like">Bunun gibi söyleyin:</string>
+    <string name="topic_open">Açık</string>
+    <string name="topic_closed">Kapalı</string>
     <string name="home_teach_title">Öğret</string>
     <string name="home_teach_body">Ben sizin yerinize yaparım. Öğrenmek isterseniz \"öğret\" deyin.</string>
 
     <!-- The sentence on a card is also the command it gives. -->
     <string name="example_time">Saat kaç?</string>
     <string name="example_torch">Feneri aç</string>
-    <string name="example_battery">Şarjım ne kadar?</string>
+    <string name="example_weather">Hava nasıl?</string>
     <string name="example_text">Yazıları büyüt</string>
-    <string name="example_camera">Kamerayı aç</string>
+    <string name="example_music">Türkü aç</string>
     <string name="example_notifications">Bildirimleri göster</string>
 
     <string name="teach_title">Ne öğrenmek istersiniz?</string>

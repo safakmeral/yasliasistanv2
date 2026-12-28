@@ -58,6 +58,20 @@ class CapabilityListTest {
         org.junit.Assert.assertEquals("SAY Tamam, yapmıyorum.", code(ask.pending.answer(Command("vazgeç"))))
     }
 
+    /** The page "Neler söyleyebilirim" never offers a sentence that is not understood; questions of knowledge are the cloud's. */
+    @Test
+    fun theOfferedSentencesAreUnderstood() {
+        val cloud = setOf("Mercimek çorbası nasıl yapılır?", "Bana bir fıkra anlat")
+        val all = listOf(TeachRule(rules)) + rules // as in the app
+        val wrong = Topics.all.flatMap { it.says + it.withName }.filter { it !in cloud }.map { it to code(Command(it).let { c -> all.firstNotNullOfOrNull { r -> r.apply(c) } }) }
+            .filter { (_, got) -> got == "-" }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+        assertTrue(cloud.all { tr.yasliasistan.core.llm.Asking.aboutTheWorld(it) })
+        // What runs on a tap asks nothing back.
+        val asks = Topics.all.flatMap { it.says }.filter { s -> code(Command(s).let { c -> all.firstNotNullOfOrNull { r -> r.apply(c) } }).startsWith("ASK") }
+        assertTrue(asks.joinToString("\n"), asks.isEmpty())
+    }
+
     /** Two jobs in one breath: "sentence<TAB>first | then" ("-" = stays one sentence). */
     @Test
     fun twoJobs() {

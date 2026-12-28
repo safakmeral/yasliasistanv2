@@ -57,7 +57,7 @@ import tr.yasliasistan.core.consent.ConsentStatus
 /** Setup wizard, home, lessons and settings (B6). */
 class MainActivity : ComponentActivity() {
 
-    private enum class Page { WIZARD, HOME, TEACH, SETTINGS, VOICE, WAKE, APPS, BATTERY, NOTICE }
+    private enum class Page { WIZARD, HOME, TOPICS, TEACH, SETTINGS, VOICE, WAKE, APPS, BATTERY, NOTICE }
 
     /** What the system says about our permissions; read again on every return to the app. */
     private data class Granted(val mic: MicAdvice, val contacts: Boolean, val cloudReady: Boolean, val batteryFree: Boolean, val ringer: Boolean)
@@ -152,11 +152,16 @@ class MainActivity : ComponentActivity() {
                 onSpeak = ::speak,
                 onCommand = ::command,
                 onFix = ::fix,
+                onTopics = { page.value = Page.TOPICS },
                 onTeach = { page.value = Page.TEACH },
                 onSettings = { page.value = Page.SETTINGS },
                 onRinger = if (has.ringer) null else ::askRinger,
                 onCloud = if (has.cloudReady && (cloud == ConsentStatus.OUTDATED || cloud == ConsentStatus.NOT_ASKED)) ({ open(PrivacyActivity::class.java) }) else null,
                 )
+            }
+            Page.TOPICS -> {
+                BackHandler { page.value = Page.HOME }
+                tr.yasliasistan.app.ui.TopicsScreen(onCommand = ::command, onBack = { page.value = Page.HOME })
             }
             Page.TEACH -> {
                 BackHandler { page.value = Page.HOME }

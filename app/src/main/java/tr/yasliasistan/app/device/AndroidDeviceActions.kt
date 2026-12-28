@@ -150,7 +150,7 @@ class AndroidDeviceActions(
             is Action.CallContact -> {
                 val number = PhoneNumbers.pick(phoneEntries(action.contact))
                 if (number == null) done(DeviceResult.Failed(context.getString(R.string.device_no_number)))
-                else action.app?.let { press.appCall(number, action.contact.displayName, it.packageName, action.video, done) } ?: press.call(number, done)
+                else action.app?.let { press.appCall(number, action.contact.displayName, it.packageName, action.video, done) } ?: press.call(number, action.speaker, done)
             }
             is Action.MessageContact -> {
                 val text = action.text

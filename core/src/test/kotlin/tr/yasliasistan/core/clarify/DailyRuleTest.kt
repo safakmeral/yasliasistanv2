@@ -50,7 +50,7 @@ internal fun action(a: Action): String = when (a) {
     DailyAction.Emergency -> "EMERGENCY"
     is DailyAction.Teach -> "TEACH " + action(a.task!!)
     is Action.OpenApp -> "OPEN ${a.app.label}"
-    is Action.CallContact -> "CALL_PERSON ${a.contact.id}"
+    is Action.CallContact -> "CALL_PERSON ${a.contact.id}" + if (a.speaker) " SPEAKER" else ""
     is Action.MessageContact -> "MESSAGE ${a.contact.id} ${if (a.channel is MessageChannel.Sms) "SMS" else "WA"} ${a.text}"
     is Action.OpenSystemScreen -> "${a.screen} ${a.raise} ${a.percent}"
     is Action.AdjustVolume -> "STEP ${a.change}" + if (a.target == SoundTarget.MEDIA) "" else " ${a.target}"

@@ -37,11 +37,14 @@ internal class ApprovedPressTask(
      * calls directly; without it the dial pad's own button is pressed, and touched when the press did nothing.
      * "Arıyorum" is said only when a call has really begun.
      */
-    fun call(number: String, done: (DeviceResult) -> Unit) {
+    fun call(number: String, done: (DeviceResult) -> Unit) = call(number, false, done)
+
+    /** [speaker]: the phone itself starts the call with the loudspeaker on; the dial pad has no such wish. */
+    fun call(number: String, speaker: Boolean, done: (DeviceResult) -> Unit) {
         when {
             ownScreen || isEmergency(number) -> dial(number, done)
-            CallPermission.granted(context) -> callDirectly(number, done)
-            CallPermission.mayAsk(context) -> CallPermission.ask(context) { granted -> if (granted) callDirectly(number, done) else dial(number, done) }
+            CallPermission.granted(context) -> callDirectly(number, speaker, done)
+            CallPermission.mayAsk(context) -> CallPermission.ask(context) { granted -> if (granted) callDirectly(number, speaker, done) else dial(number, done) }
             else -> dial(number, done)
         }
     }
@@ -52,9 +55,9 @@ internal class ApprovedPressTask(
         false
     }
 
-    private fun callDirectly(number: String, done: (DeviceResult) -> Unit) {
+    private fun callDirectly(number: String, speaker: Boolean, done: (DeviceResult) -> Unit) {
         if (inCall()) return done(DeviceResult.Failed("Şu an bir görüşme var."))
-        if (!open(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)))) return dial(number, done)
+        if (!open(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null)).putExtra(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, speaker))) return dial(number, done)
         whenCalling(CALL_WAIT_MS) { began ->
             SafeLog.event("ApprovedPress", "direct call began=$began")
             if (began) done(DeviceResult.Done(CALLING)) else dial(number, done)

@@ -268,6 +268,8 @@ internal object ReachIntents {
 
     private fun search(command: Command): Decision? {
         val t = command.tokens
+        // "Bu resmi Google'da ara", "benzer resimleri ara": the picture in front is meant, words cannot look for it.
+        if (t.any(::isPicture) && t.any { it == "bu" || it == "benzer" }) return null
         val words = SpokenWords.of(command.raw).words
         images(t, words)?.let { return it }
         if (t.any(::isYouTube)) {
@@ -303,6 +305,8 @@ internal object ReachIntents {
     /** "Google'dan gül resmi göster", "kedi resimleri bul": pictures of a thing, from the internet. Own photos were read before. */
     private fun images(t: List<String>, words: List<SpokenWords.Word>): Decision? {
         if (t.none(::isPicture) || t.any(::isYouTube)) return null
+        // "Buna benzer resimleri bul", "geçen yazki fotoğraflar": about the picture in front or the user's own ones.
+        if (t.any { it == "benzer" || it == "gecen" || it == "dunku" || it == "bugunku" || it == "bu" || it == "eski" || it == "cektigim" || it == "cektigimiz" }) return null
         val web = t.any(::isWeb)
         val show = t.any { isSearchVerb(it) || CommandWords.isVerbOf(it, "ac", "cikar") || it == "gormek" || it == "goreyim" }
         if (!show || t.size > 10 || t.any { it.startsWith("galeri") || it.startsWith("cek") || it.startsWith("telefon") || it.startsWith("album") || it.startsWith("whatsap") || it == "son" || it.startsWith("silinen") || it.startsWith("sildig") || it.endsWith("umun") || it.endsWith("imin") || Regex("^(foto\\w*|resim\\w*)(lar|ler)(im|imi|imda|da|de|imde|imin)$").matches(it) }) return null

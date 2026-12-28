@@ -1,6 +1,12 @@
 package tr.yasliasistan.app.ui
 
+import android.animation.ValueAnimator
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -49,10 +57,17 @@ fun IconBadge(
     }
 }
 
+/** How far the ring around "Konuş" goes. */
+private val RING_ROOM = 22.dp
+
 /** The one main action of the home screen. */
 @Composable
 fun SpeakButton(onClick: () -> Unit) {
     val description = stringResource(R.string.speak_button_description)
+    // A calm ring that grows and fades: "touch me". It stands still where the phone's animations are off.
+    val wave by rememberInfiniteTransition(label = "speak").animateFloat(0f, 1f, infiniteRepeatable(tween(2_600, easing = LinearOutSlowInEasing)), label = "ring")
+    val still = !ValueAnimator.areAnimatorsEnabled()
+    val ring = MaterialTheme.colorScheme.primary
     Surface(
         onClick = onClick,
         shape = CircleShape,
@@ -60,7 +75,10 @@ fun SpeakButton(onClick: () -> Unit) {
         contentColor = MaterialTheme.colorScheme.onPrimary,
         border = BorderStroke(6.dp, MaterialTheme.colorScheme.secondary),
         shadowElevation = 6.dp,
-        modifier = Modifier.size(196.dp).semantics { contentDescription = description },
+        modifier = Modifier
+            .padding(RING_ROOM)
+            .drawBehind { if (!still) drawCircle(ring.copy(alpha = 0.28f * (1f - wave)), radius = size.minDimension / 2 + RING_ROOM.toPx() * wave) }
+            .size(196.dp).semantics { contentDescription = description },
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(painterResource(R.drawable.ic_mic), contentDescription = null, modifier = Modifier.size(80.dp))
