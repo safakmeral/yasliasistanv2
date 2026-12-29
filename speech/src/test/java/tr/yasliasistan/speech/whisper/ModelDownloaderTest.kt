@@ -34,11 +34,11 @@ class ModelDownloaderTest {
 
         override fun get(url: String, fromByte: Long): HttpResponse {
             requests += fromByte
-            code?.let { return HttpResponse(it, 0, ByteArrayInputStream(ByteArray(0))) }
+            code?.let { return HttpResponse(it, ByteArrayInputStream(ByteArray(0))) }
             val partial = honourRange && fromByte > 0
             val bytes = if (partial) payload.copyOfRange(fromByte.toInt(), payload.size) else payload
             val stream: InputStream = if (breakAfter < 0) ByteArrayInputStream(bytes) else BreakingStream(bytes, breakAfter)
-            return HttpResponse(if (partial) 206 else 200, bytes.size.toLong(), stream)
+            return HttpResponse(if (partial) 206 else 200, stream)
         }
     }
 

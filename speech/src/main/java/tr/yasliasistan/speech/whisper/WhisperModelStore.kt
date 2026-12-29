@@ -53,7 +53,4 @@ object WhisperModels {
     const val TINY = "ggml-tiny.bin"
     const val BASE = "ggml-base.bin"
     const val SMALL = "ggml-small.bin"
-    const val TINY_Q5_1 = "ggml-tiny-q5_1.bin"
-    const val BASE_Q5_1 = "ggml-base-q5_1.bin"
-    const val SMALL_Q5_1 = "ggml-small-q5_1.bin"
 }

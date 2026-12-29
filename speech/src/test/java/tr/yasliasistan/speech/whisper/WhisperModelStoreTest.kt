@@ -54,7 +54,7 @@ class WhisperModelStoreTest {
         assertFalse(WhisperModelStore.isSafeFileName("a/b.bin"))
         assertFalse(WhisperModelStore.isSafeFileName("..bin"))
         assertFalse(WhisperModelStore.isSafeFileName(""))
-        assertTrue(WhisperModelStore.isSafeFileName(WhisperModels.SMALL_Q5_1))
+        assertTrue(WhisperModelStore.isSafeFileName(WhisperModels.SMALL))
     }
 
     @Test

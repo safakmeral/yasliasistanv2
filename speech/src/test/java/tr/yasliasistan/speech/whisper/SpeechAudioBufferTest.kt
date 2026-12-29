@@ -68,7 +68,6 @@ class SpeechAudioBufferTest {
         buffer.append(frame(2), isSpeech = true)
         buffer.append(frame(3), isSpeech = true)
         assertEquals(25, buffer.size)
-        assertTrue(buffer.isFull)
         val clip = buffer.speechClip(padSamples = 0, minSamples = 0)!!
         assertEquals(25, clip.size)
         assertEquals(3 / 32768f, clip.last())

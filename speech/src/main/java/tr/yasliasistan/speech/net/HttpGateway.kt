@@ -16,8 +16,6 @@ fun interface HttpFetcher {
 
 class HttpResponse(
     val code: Int,
-    /** -1 when the server did not say. */
-    val contentLength: Long,
     val body: InputStream,
     private val onClose: () -> Unit = {},
 ) : Closeable {
@@ -83,7 +81,7 @@ class HttpGateway(
                 return@repeat
             }
             val body = if (code in 200..299) conn.inputStream else conn.errorStream ?: ByteArrayInputStream(ByteArray(0))
-            return HttpResponse(code, conn.contentLengthLong, body) { conn.disconnect() }
+            return HttpResponse(code, body) { conn.disconnect() }
         }
         throw IOException("too many redirects")
     }

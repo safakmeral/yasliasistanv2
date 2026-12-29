@@ -20,7 +20,6 @@ class SpeechAudioBuffer(
     private var firstSpeech = -1
     private var lastSpeechEnd = -1
 
-    val isFull: Boolean get() = size >= maxSamples
     val hasSpeech: Boolean get() = firstSpeech >= 0
 
     /** Appends [length] samples; [isSpeech] marks them as voice. Extra samples beyond the cap are dropped. */

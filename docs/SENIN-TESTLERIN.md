@@ -41,6 +41,23 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | Z4 | Bir uygulamada nasıl yapıldığını senin de bilmediğin bir iş iste | İnternette araştırır, sonra yapar ya da neden olmadığını söyler. Yarım dakika sürebilir | Araştırıp "yok" demesi denendi; bulup yapması **görülmedi** | |
 | Z5 | "Bunu aklında tut: hesap makinesi deyince birim dönüştürücüyü istiyorum". Kapat, sonra "hesap makinesini aç" | Birim dönüştürücü açılır. "Hesap makinesiyle ilgili söylediğimi unut" deyince unutur | Sessiz denendi | |
 
+## 0c. 3. aşama: "Liva"ya sesini tanıt (17. sürüm)
+Önce telefonun ayarından değil, **Levi uygulamasından** gir. Yaklaşık üç dakika sürer. Kayıtlar yalnız telefonda kalır; eğitim için kabloyla bilgisayara alınır, internete gitmez.
+
+1. Levi → Ayarlar → **"Liva" diye seslenme** → **Sesimi tanıt**.
+2. **Başla**ya bas. Ekranda ne istiyorsa onu söyle, aralarda dur; kayıt kendiliğinden alınır, düğmeye basmazsın.
+   - 8 kez yakından "Liva"
+   - 8 kez 3-4 metre uzaktan "Liva"
+   - 8 kez televizyon açıkken "Liva"
+   - 6 kısa cümle (ekranda yazar)
+3. Yanlış söylediysen "Sonuncuyu yeniden al". Yarıda bırakabilirsin, kaldığı yerden sürer.
+4. 30 / 30 olunca telefonu bilgisayara kabloyla bağla ve Claude'a **"kayıtlarımla eğit"** yaz. Eğitim yaklaşık 10 dakika sürer; yeni model ancak senin kayıtlarında daha iyi çıkarsa uygulamaya konur.
+
+| No | Yap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| S1 | Yukarıdaki 30 kayıt | Hepsi alınır, sayı 30 / 30 olur | Bilgisayar sesiyle denendi; gerçek ses ve uzaklık **denenmedi** | |
+| S2 | "Kapan" de, ışık söner sönmez "Liva" | Yeniden açılır | Bilgisayar sesiyle: hemen ardından çoğu kez duydu, 1. saniye civarında bazen kaçırdı | |
+
 ## 0b. Önceki sürümlerden kalanlar
 Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denenmedi.
 
