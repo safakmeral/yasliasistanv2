@@ -186,6 +186,14 @@ class BrainTest {
         val q = Phone(mutableListOf(move("ayarla", 2, "80"), move("bitti")), screen(el(1, ElementRole.TEXT, "Ses"), bar))
         ScreenAgent(q).run("ses ayarlarını göster", showOnly = true)
         assertTrue(q.done.isEmpty())
+        // 42 is the step nearest to 40: it was set four times over. Five more than before is still a change.
+        val near = Phone(mutableListOf(move("ayarla", 2, "40"), move("bitti")), screen(el(1, ElementRole.TEXT, "Ses"), bar.copy(rangeShare = .416f)))
+        assertTrue(ScreenAgent(near).run("yüzde kırka getir") is AgentResult.Done)
+        assertTrue(near.asked[1], "çubuk şimdi %41, oldu" in near.asked[1])
+        assertTrue(near.done.isEmpty())
+        val little = Phone(mutableListOf(move("ayarla", 2, "45"), move("bitti")), screen(el(1, ElementRole.TEXT, "Ses"), bar.copy(rangeShare = .4f)))
+        ScreenAgent(little).run("biraz aç")
+        assertEquals(2, little.done.size)
     }
 
     @Test fun theTalkAndTheJobBeforeAreTold() {

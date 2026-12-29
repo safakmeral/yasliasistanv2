@@ -22,6 +22,7 @@ import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.Decision
 import tr.yasliasistan.core.decision.InstalledApp
 import tr.yasliasistan.core.decision.MessageChannel
+import tr.yasliasistan.core.decision.PhoneMove
 import tr.yasliasistan.core.dialog.ConfirmationParser
 import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.contacts.ContactName
@@ -187,7 +188,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                 when {
                     a is DailyAction.LookUp || a is DailyAction.Teach -> onScreen(sentence, answer)
                     // "Güncellemeleri aç" in WhatsApp is the tab the user sees, not a page of the phone's settings.
-                    a is DailyAction.OpenPage || a is DailyAction.OpenThing || a is Action.OpenSystemScreen -> phone.showsInApp(sentence) { here -> if (here) onScreen(sentence, answer) else run(a, answer, orElse = sentence) }
+                    opensPlace(a) -> phone.showsInApp(sentence) { here -> if (here) onScreen(sentence, answer) else run(a, answer, orElse = sentence) }
                     reaches || RiskClassifier.DEFAULT.assess(a).needsConfirmation -> ask(d.readback ?: sentence, answer) { done -> run(a, done) }
                     else -> run(a, answer, orElse = sentence)
                 }
@@ -201,6 +202,13 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
             // The phone has no way of its own: the job is done on the screen, nobody is asked to say it differently.
             else -> onScreen(sentence, answer)
         }
+    }
+
+    /** Pages of the phone itself; an app may have one of the same name. */
+    private fun opensPlace(a: Action) = when (a) {
+        is Action.OpenSystemScreen, is DailyAction.OpenPage, is DailyAction.OpenThing, is DailyAction.ShowPhotos,
+        DailyAction.ShowCalls, DailyAction.ShowDownloads, DailyAction.ShowAlarms, DailyAction.Move(PhoneMove.NOTIFICATIONS) -> true
+        else -> false
     }
 
     private fun run(a: Action, answer: (JsonObject) -> Unit, orElse: String? = null) {

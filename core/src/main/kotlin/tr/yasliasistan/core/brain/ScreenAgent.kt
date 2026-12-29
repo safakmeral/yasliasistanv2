@@ -129,7 +129,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             missed = 0
             again = 0
             looks = 0
-            val told = AgentPrompt.stuck(goal, said, front, hints, map.all(), steps)
+            val told = AgentPrompt.stuck(helped, goal, said, front, hints, map.all(), steps)
             val advice = world.advise(AgentPrompt.ADVISE, told)
             SafeLog.event(TAG, "stuck $helped: advice=${advice != null} way=${advice?.way != null} question=${advice?.question != null} user=${advice?.forUser != null}")
             if (advice == null) {
@@ -141,7 +141,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             steps += "$why; iş baştan düşünüldü: \"${advice.why}\"" + if (advice.way == null) "" else "; NOTLAR'daki öneriyi izle"
             untried = advice.way != null
             if (advice.question != null && lookUp(advice.question)) untried = true
-            return advice.forUser
+            // Once it goes on by itself; after that a person would ask the one beside them.
+            return advice.forUser ?: if (helped > 1) "Aradığımı bulamadım. Hangi uygulamada ya da hangi bölümde olduğunu söyler misiniz?" else null
         }
 
         /** Asks the user and writes the answer down; false = there was none. */
@@ -150,6 +151,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             val answer = world.ask(numbers.show(question)) ?: return false
             steps += "sor \"$question\" → kullanıcı: \"${numbers.hide(answer)}\""
             map.forgive()
+            // Now there is something new to go by.
+            helped = minOf(helped, 1)
             return true
         }
         val until = world.now() + MAX_MS
@@ -301,7 +304,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         val e = move.on?.let(seen::element)
         val name = move.kind.wire + (move.on?.let { " $it" }.orEmpty()) + (if (e == null || e.secret || e.editable) "" else e.label?.let { " \"${numbers.hide(it).take(60)}\"" }.orEmpty())
         fun no(why: String) = Did("$name → olmadı: $why", worked = false, lookAgain = true)
-        if (move.kind == MoveKind.SET) return set(e ?: return no("bu numarada çubuk yok"), move, name, showOnly)
+        if (move.kind == MoveKind.SET) return set(e ?: return no("bu numarada çubuk yok"), move, name, showOnly, next)
         val action = when (move.kind) {
             MoveKind.TAP, MoveKind.LONG_PRESS -> {
                 e ?: return no("bu numarada öge yok")
@@ -369,13 +372,17 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
     }
 
     /** A bar is moved the way a finger does it; one that did not follow is told its new place. Then it is read where it stands. */
-    private fun set(bar: ScreenElement, move: AgentMove, name: String, showOnly: Boolean): Did {
+    private fun set(bar: ScreenElement, move: AgentMove, name: String, showOnly: Boolean, next: AgentMove?): Did {
         fun no(why: String) = Did("$name → olmadı: $why", worked = false, lookAgain = true)
         world.closed(bar.packageName)?.let { return no(it) }
         if (showOnly) return no("yalnız gösterilmesi istendi, ayar değiştirilmez; sayfa açıksa iş bitti")
         if (!ScreenText.isBar(bar)) return no("bu bir çubuk değil")
         val percent = move.text?.let { PERCENT.find(it) }?.value?.toIntOrNull()?.takeIf { it <= 100 } ?: return no("metin alanına 0 ile 100 arasında bir yüzde yaz")
         val told = "$name %$percent"
+        fun off(at: Float) = kotlin.math.abs(at - percent / 100f)
+        // Bars go in steps of their own: the nearest one is the one that was asked for. It was read back, so an end planned with it stands.
+        fun done(at: Float) = Did("$told → çubuk şimdi %${(at * 100).toInt()}, oldu; istenen yere en yakın basamak bu, yeniden ayarlama", worked = true, lookAgain = next?.kind != MoveKind.DONE)
+        bar.rangeShare?.let { if (off(it) <= THERE) return done(it) }
         var stands: Float? = null
         for (touch in listOf(true, false)) {
             if (world.stopped) break
@@ -384,7 +391,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             stands = now?.rangeShare
             // Nothing to read: what the phone says has to do.
             if (stands == null && r.code == ExecutionCode.SUCCESS) return Did("$told → " + if (r.screenChanged) "ekran değişti" else "ekran değişmedi", r.screenChanged, lookAgain = true)
-            if (stands != null && kotlin.math.abs(stands - percent / 100f) <= NEAR) return Did("$told → çubuk şimdi %${(stands * 100).toInt()}, oldu", worked = true, lookAgain = true)
+            if (stands != null && (off(stands) <= THERE || off(stands) <= NEAR && stands != bar.rangeShare)) return done(stands)
         }
         return Did("$told → çubuk yerinde kaldı" + stands?.let { " (%${(it * 100).toInt()})" }.orEmpty(), worked = false, lookAgain = true)
     }
@@ -477,6 +484,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         const val ADVICE = "Baştan düşününce bulunan yol"
         const val USE_SET = "bu bir çubuk; dokunma ve kaydırma işe yaramaz, ayarla eylemiyle yüzdesini ver"
         const val NEAR = 0.08f
+        const val THERE = 0.035f
         val PERCENT = Regex("\\d{1,3}")
 
         /** So many steps without effect, repetitions on the same screen, or looks at the screen, and the job is thought over. */

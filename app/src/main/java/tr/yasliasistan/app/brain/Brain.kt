@@ -214,11 +214,13 @@ internal class Brain(
         override fun apps(): List<InstalledApp> = apps.launchableApps()
         override fun launch(app: InstalledApp) = closed(app.packageName) == null && host.launch(app, fresh = lessons.about(app.label))
         override fun front() = host.front()?.let { AllowedApps.labelOf(it) ?: it }
-        override fun showsInApp(sentence: String, then: (Boolean) -> Unit) {
-            val front = host.front()
-            if (front == null || front == host.launcher() || front == service.packageName || front in AppPolicy.SETTINGS_PARTS || closed(front) != null) return then(false)
-            work({ look()?.let { s -> SettingPages.shown(sentence, s.elements.filter { it.clickable && it.packageName == front }.mapNotNull { it.label }) } == true }, then)
-        }
+        override fun showsInApp(sentence: String, then: (Boolean) -> Unit) = work({
+            val s = look()
+            val front = s?.windows?.firstOrNull { it.active }?.packageName ?: s?.elements?.firstOrNull()?.packageName
+            val ordinary = front != null && front != host.launcher() && front != service.packageName && AppPolicy.SETTINGS_PARTS.none { it == front } && closed(front) == null
+            val names = if (ordinary) s!!.elements.filter { it.clickable && it.packageName == front }.mapNotNull { it.label } else emptyList()
+            SettingPages.shown(sentence, names).also { SafeLog.event(TAG, "in app: $it, ordinary=$ordinary names=${names.size}") }
+        }, then)
         override val devices get() = this@Brain.devices
         override fun screenNow(then: (String) -> Unit) = work({ look()?.let(::readable) ?: "okunamadı" }, then)
         override fun tell(text: String) { talk?.tell(text) }
