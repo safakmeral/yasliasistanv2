@@ -424,7 +424,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
         override fun render(state: OverlayState) {
             if (state.heard?.isNotEmpty() == true) wake?.wordsHeard()
-            wake?.assistantBusy = state.stopVisible
+            if (state.stopVisible) wake?.assistantBusy = true else wake?.talkOver()
             overlay?.render(state)
         }
         override fun quietMusic(on: Boolean) = music.set(on)

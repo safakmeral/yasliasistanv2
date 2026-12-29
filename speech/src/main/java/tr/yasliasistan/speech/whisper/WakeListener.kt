@@ -57,11 +57,17 @@ class WakeListener(
         var spotter: CallSpotter? = null
         var called = false
         gate.reset()
+        // A talk has just ended: its microphone goes on until this one is open, and what it heard is listened to first.
+        val before = CallTail.takeLive(SystemClock.elapsedRealtime())
         lateinit var own: MicRecorder
         own = MicRecorder(object : MicRecorder.Callbacks {
             override fun onStarted() {
                 spotter = spare.getAndSet(null) ?: CallSpotters.create?.invoke()
-                SafeLog.event(TAG, "waiting for the call, spotter=${spotter != null}")
+                val said = before?.take()
+                SafeLog.event(TAG, "waiting for the call, spotter=${spotter != null}, carried ${(said?.size ?: 0) / (MicRecorder.RATE / 1000)} ms")
+                said ?: return
+                for (at in said.indices step MicRecorder.FRAME) said.copyOfRange(at, minOf(at + MicRecorder.FRAME, said.size)).let { onFrame(it, it.size) }
+                said.fill(0)
             }
 
             override fun onFrame(frame: ShortArray, length: Int) {
@@ -92,6 +98,7 @@ class WakeListener(
             }
 
             override fun onClosed(error: MicRecorder.MicError?) {
+                before?.drop()
                 segments.wipe()
                 tail.wipe()
                 spotter?.let(::putBack)

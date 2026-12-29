@@ -63,6 +63,12 @@ class WakeController(private val context: Context, onStop: () -> Boolean = { fal
             main.postDelayed(::update, AFTER_SESSION_MS)
         }
 
+    /** A live talk is over: its voice is silent at once, and its microphone goes on until ours is open. */
+    fun talkOver() {
+        assistantBusy = false
+        main.post(::update)
+    }
+
     /** Words came and are being worked on. */
     fun wordsHeard() {
         spoken = true
