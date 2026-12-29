@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import tr.yasliasistan.core.text.TurkishText
 
 /** What is known about a job before it begins: for the model to read, and the steps of [ways] that led to this very goal. */
 class Notes(val lines: List<String> = emptyList(), private val ways: List<List<String>> = emptyList()) {
@@ -33,7 +34,7 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
     fun notesFor(goal: String): Notes {
         val words = keys(goal)
         val ways = ways().map { it to alike(keys(it.goal), words) }.filter { it.second >= ALIKE }.sortedByDescending { it.second }.take(2).map { it.first }
-        return Notes(ways.map { "\"${it.goal}\" için bu telefonda işe yarayan yol: " + it.steps.joinToString("; ") } + rules().filter { r -> keys(r).count { it in words } >= 2 }.takeLast(3).map { "Kullanıcının söylediği: $it" }, ways.filter { same(it.goal, goal) }.map { it.steps })
+        return Notes(ways.map { "\"${it.goal}\" için bu telefonda işe yarayan yol: " + it.steps.joinToString("; ") } + rules().filter { r -> keys(r).count { it in words } >= 2 }.takeLast(3).map { "Kullanıcının söylediği: $it" }, ways.filter { exactly(it.goal, goal) }.map { it.steps })
     }
 
     /** [goal] and [steps] hold nothing personal any more ([Personal]). The way before to the same goal gives way. */
@@ -55,6 +56,12 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
         val x = keys(a)
         val y = keys(b)
         return a == b || x.isNotEmpty() && x.intersect(y).size >= ALIKE * x.union(y).size
+    }
+
+    /** Every word counts, the short ones too: "abone ol" is not "abonelikten çık". Only then a way is followed without asking. */
+    private fun exactly(a: String, b: String): Boolean {
+        fun all(text: String) = TurkishText.tokens(text).map { it.take(5) }.toSet()
+        return all(a) == all(b)
     }
 
     /** [instead]: what is no longer true, as it was told; empty = nothing. */

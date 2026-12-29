@@ -61,6 +61,14 @@ class EchoAndLessonsTest {
     }
 
     @Test
+    fun `the way to the opposite is only a note`() {
+        lessons.worked("Barış Özcan kanalının aboneliğinden çık", listOf("uygulama_ac YouTube", "dokun Abonelikten çık"))
+        val notes = lessons.notesFor("Barış Özcan kanalına abone ol")
+        assertEquals(null, notes.after(listOf("uygulama_ac YouTube")))
+        assertEquals("Abonelikten çık", lessons.notesFor("Barış Özcan kanalının aboneliğinden çık").after(listOf("uygulama_ac YouTube"))?.text)
+    }
+
+    @Test
     fun `lessons are told without phone numbers and a broken store is empty`() {
         assertEquals("", lessons.told())
         lessons.remember("Ayşe derse kardeşidir, numarası 0555 111 22 33")
