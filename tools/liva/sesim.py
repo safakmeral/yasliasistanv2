@@ -5,8 +5,8 @@ import sys,os,glob,subprocess,tarfile,io,shutil,time,argparse
 BURA=os.path.dirname(os.path.abspath(__file__)); DEPO=os.path.dirname(os.path.dirname(BURA)); VERI=os.environ.get("LIVA_VERI",os.path.join(os.path.dirname(DEPO),"liva-egitim"))
 a=argparse.ArgumentParser(); a.add_argument("--klasor"); a.add_argument("--koy",action="store_true"); a=a.parse_args(); K=a.klasor and os.path.abspath(a.klasor)
 os.chdir(VERI); sys.path.insert(0,BURA)
-import numpy as np,torch; import veri as V
-torch.set_num_threads(max(1,os.cpu_count()//2)); torch.manual_seed(0); SR=V.SR; LEAD=33*480; TAIL=17*480 # SampleCutter.kt ile ayni
+import numpy as np,torch; import veri as V; from bul import Bul
+torch.set_num_threads(max(1,os.cpu_count()//2)); torch.manual_seed(0); SR=V.SR
 t0=time.time(); say=lambda *x:print(*x,flush=True)
 
 def al():
@@ -21,25 +21,28 @@ def al():
     except tarfile.TarError: sys.exit("Telefonda kayit bulunamadi: once uygulamada 'Sesimi tanit'.")
     return d
 
-K=K or al(); fs=sorted(glob.glob(os.path.join(K,"*.wav"))); kendi=[];baska=[]
-for f in fs:
-    n=os.path.basename(f)[:-4]; p,i=n.rsplit("-",1); (baska if p=="baska" else kendi).append((p,int(i)%3==0,V.load16(f)))
+K=K or al(); fs=sorted(glob.glob(os.path.join(K,"*.wav"))); kendi=[];baska=[];yok=[]; F=V.Feat(4); bul=Bul(os.path.join(DEPO,"app/src/main/assets/liva"),F)
+for f in fs: # her kaydin yaninda sozcugun basi ve sonu durur
+    n=os.path.basename(f)[:-4]; p,i=n.rsplit("-",1); x=V.load16(f)
+    if p=="baska": e=V.env(x,480); k=np.where(e>max(np.percentile(e,20)*2.5,e.max()*.08))[0]; baska.append((p,int(i)%3==0,x,(k[0]*480,(k[-1]+1)*480))); continue
+    r=bul(x); kendi.append((p,int(i)%3==0,x,r[:2])) if r else yok.append(n)
+if yok: say("sozcuk bulunamadi, kullanilmadi (yeniden alinmali):",*yok)
 eg=[r for r in kendi if not r[1]]; si=[r for r in kendi if r[1]]; beg=[r for r in baska if not r[1]]; bsi=[r for r in baska if r[1]]
 say("kayit: Liva",len(kendi),"(egitim",len(eg),"sinama",len(si),") baska",len(baska))
 if len(eg)<8 or len(si)<4: sys.exit("Egitim icin kayit az.")
 
-F=V.Feat(4); g=np.random.default_rng(7)
-def bozuk(b,p,x,ham,word=True):
+g=np.random.default_rng(7)
+def bozuk(b,p,x,yer,ham,word=True):
     """Bir kaydin baska bir hali: hiz, duzey, oda, gurultu. ham: yalniz oldugu gibi. Sozcugun bittigi yer de doner."""
-    e=len(x)-TAIL if word else len(x); f=1. if ham else float(g.uniform(.88,1.14))
-    if f!=1.: n=int(len(x)/f); x=np.interp(np.arange(n)*f,np.arange(len(x)),x).astype(np.float32); e=int(e/f)
-    lead=x[:int(LEAD*.9/f)]; pre=np.concatenate([lead[::-1],lead,lead[::-1]]) # odanin kendi sesiyle uzatilir
+    a,e=yer; f=1. if ham else float(g.uniform(.88,1.14))
+    if f!=1.: n=int(len(x)/f); x=np.interp(np.arange(n)*f,np.arange(len(x)),x).astype(np.float32); a,e=int(a/f),int(e/f)
+    lead=x[:max(int(a*.9),SR//4)]; pre=np.concatenate([lead[::-1],lead,lead[::-1]]) # odanin kendi sesiyle uzatilir
     if ham: y=np.concatenate([pre,x]); return V.agc(y),len(pre)+e
-    s=x[int(LEAD/f):e]; l=20*np.log10(V.rms(s)+1e-6)
+    s=x[a:e]; l=20*np.log10(V.rms(s)+1e-6)
     if word and p=="yakin" and g.random()<.6: # temiz kayit: baska odalar, uzaklik, televizyon
         return V.compose(g,b,s.copy(),len(s))
     y=np.concatenate([pre,x]); snr=float(g.uniform(3,22)) if p!="tv" and g.random()<.6 else None
-    return V.degrade(g,b,y,(len(pre)+int(LEAD/f),len(pre)+e),cond=(float(np.clip(l+g.uniform(-14,6),-60,-14)),p=="yakin" and g.random()<.5,snr,g.choice(["tr","nz"]))),len(pre)+e
+    return V.degrade(g,b,y,(len(pre)+a,len(pre)+e),cond=(float(np.clip(l+g.uniform(-14,6),-60,-14)),p=="yakin" and g.random()<.5,snr,g.choice(["tr","nz"]))),len(pre)+e
 class Dizi:
     def __init__(s): s.E=[];s.Y=[];s.S=[];s.o=0
     def ekle(s,y,e,k):
@@ -48,15 +51,15 @@ class Dizi:
         s.E.append(E);s.Y.append(q);s.S.append((s.o,len(E),k));s.o+=len(E)
     def son(s): return np.concatenate(s.E),np.concatenate(s.Y),s.S
 b=V.Bank("egit",7,ntr=60,nnoise=60); d=Dizi()
-for p,_,x in eg:
-    for i in range(60): d.ekle(*bozuk(b,p,x,i<4),p)
-for p,_,x in beg:
-    for i in range(40): d.ekle(bozuk(b,p,x,i<4,False)[0],None,p)
+for p,_,x,yer in eg:
+    for i in range(60): d.ekle(*bozuk(b,p,x,yer,i<4),p)
+for p,_,x,yer in beg:
+    for i in range(40): d.ekle(bozuk(b,p,x,yer,i<4,False)[0],None,p)
 UE,UY,US=d.son(); b=V.Bank("test",8,ntr=40,nnoise=40); d=Dizi()
-for p,_,x in si:
-    for i in range(12): d.ekle(*bozuk(b,p,x,i==0),(p,i==0))
-for p,_,x in bsi:
-    for i in range(12): d.ekle(bozuk(b,p,x,i==0,False)[0],None,("baska",i==0))
+for p,_,x,yer in si:
+    for i in range(12): d.ekle(*bozuk(b,p,x,yer,i==0),(p,i==0))
+for p,_,x,yer in bsi:
+    for i in range(12): d.ekle(bozuk(b,p,x,yer,i==0,False)[0],None,("baska",i==0))
 TE,TY,TS=d.son(); say("ornekler hazir",len(UE),"adim, sn",round(time.time()-t0))
 
 def oku(ad):

@@ -18,7 +18,7 @@ import java.util.concurrent.LinkedBlockingQueue
 /**
  * DEBUG BUILDS ONLY: a whole spoken conversation without a sound in the room. The written sentences are
  * synthesized to memory and given to the app in place of the microphone, at the given seconds:
- * "0:hey yardımcı|3.5:feneri aç|9:dur" (base64). The microphone itself stays closed meanwhile.
+ * "0:hey yardımcı|3.5:feneri aç|9:dur" (base64); "peak" makes them quieter. The microphone itself stays closed meanwhile.
  */
 class TalkProbeActivity : Activity() {
     private val main = Handler(Looper.getMainLooper())
@@ -49,7 +49,7 @@ class TalkProbeActivity : Activity() {
                         val voice = WavAudio.toWhisperInput(WavAudio.parse(file.readBytes()))
                         val peak = voice.maxOf { kotlin.math.abs(it) }.coerceAtLeast(0.001f)
                         Log.i(TAG, "line at ${at / RATE} s: ${voice.size * 1000 / RATE} ms, peak $peak")
-                        for (i in voice.indices) if (at + i < sound.size) sound[at + i] = (voice[i] / peak * 16_000).toInt().toShort()
+                        for (i in voice.indices) if (at + i < sound.size) sound[at + i] = (voice[i] / peak * intent.getIntExtra("peak", 16_000)).toInt().toShort()
                     }
                     file.delete()
                 }

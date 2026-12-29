@@ -35,10 +35,10 @@ fun WakeScreen(onTeach: () -> Unit, onBack: () -> Unit) {
     ScreenColumn {
         PageTitle(stringResource(R.string.wake_title))
         WakeSection()
-        val taken by tr.yasliasistan.app.wake.VoiceSamples.taken.collectAsState()
+        val samples by tr.yasliasistan.app.wake.VoiceSamples.state.collectAsState()
         NavigationRow(
             R.drawable.ic_mic, stringResource(R.string.samples_title),
-            if (taken == 0) stringResource(R.string.samples_hint) else stringResource(R.string.samples_progress, taken, tr.yasliasistan.app.wake.VoiceSamples.ALL),
+            if (samples.count == 0) stringResource(R.string.samples_hint) else stringResource(R.string.samples_progress, samples.count, tr.yasliasistan.app.wake.VoiceSamples.ALL),
             onTeach,
         )
         val bubble by tr.yasliasistan.app.overlay.BubbleSettings.on.collectAsState()

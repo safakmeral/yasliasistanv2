@@ -15,17 +15,25 @@ object VoiceSamples {
     /** What is asked for, in this order. The names are the beginnings of the file names. */
     enum class Part(val file: String, val count: Int) { NEAR("yakin", 8), FAR("uzak", 8), NOISE("tv", 8), OTHER("baska", 6) }
 
+    /** [next]: the first one that is missing, also between others; null = all are there. [last]: taken just now. */
+    data class State(val count: Int = 0, val next: Int? = 0, val last: Int? = null)
+
     val ALL = Part.entries.sumOf { it.count }
 
     private var folder: File? = null
-    private val mutableTaken = MutableStateFlow(0)
+    private val mutableState = MutableStateFlow(State())
+    val state: StateFlow<State> = mutableState.asStateFlow()
 
-    /** How many there are; the next one is the first that is missing. */
-    val taken: StateFlow<Int> = mutableTaken.asStateFlow()
+    fun init(context: Context) = open(File(context.applicationContext.noBackupFilesDir, "liva"))
 
-    fun init(context: Context) {
-        folder = File(context.applicationContext.noBackupFilesDir, "liva")
-        mutableTaken.value = (0 until ALL).firstOrNull { file(it)?.isFile != true } ?: ALL
+    internal fun open(folder: File) {
+        this.folder = folder
+        look(last = null)
+    }
+
+    private fun look(last: Int?) {
+        val there = (0 until ALL).filter { file(it)?.isFile == true }.toSet()
+        mutableState.value = State(there.size, (0 until ALL).firstOrNull { it !in there }, last)
     }
 
     /** The part the [n]th recording belongs to, and its place in it. */
@@ -37,25 +45,26 @@ object VoiceSamples {
 
     /** Keeps [sound] as the next one; false when the phone could not write it. */
     fun add(sound: ShortArray): Boolean {
-        val file = file(mutableTaken.value) ?: return false
+        val at = state.value.next ?: return false
+        val file = file(at) ?: return false
         val done = runCatching {
             file.parentFile?.mkdirs()
             file.writeBytes(WavAudio.toBytes(sound))
         }.isSuccess
         sound.fill(0)
-        if (done) mutableTaken.value++ else file.delete()
+        if (done) look(last = at) else file.delete()
         return done
     }
 
+    /** The one taken just now is wanted again. */
     fun removeLast() {
-        if (mutableTaken.value == 0) return
-        mutableTaken.value--
-        file(mutableTaken.value)?.delete()
+        file(state.value.last ?: return)?.delete()
+        look(last = null)
     }
 
     fun clear() {
         folder?.deleteRecursively()
-        mutableTaken.value = 0
+        look(last = null)
     }
 
     private fun file(n: Int): File? = place(n).let { (part, i) -> folder?.resolve("%s-%02d.wav".format(java.util.Locale.ROOT, part.file, i + 1)) }

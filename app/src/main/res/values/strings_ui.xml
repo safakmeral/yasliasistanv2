@@ -129,20 +129,19 @@
 
     <string name="samples_title">Sesimi tanıt</string>
     <string name="samples_hint">Sizi daha iyi duymam için</string>
-    <string name="samples_body">Size ne söyleyeceğinizi ekranda gösteririm, siz söylersiniz. Yaklaşık üç dakika sürer. Kayıtlar yalnız bu telefonda kalır.</string>
+    <string name="samples_body">Size ne söyleyeceğinizi ekranda gösteririm, siz söylersiniz. Yaklaşık dört dakika sürer. Kayıtlar yalnız bu telefonda kalır.</string>
     <string name="samples_progress">%1$d / %2$d</string>
     <string name="samples_near">Telefonu elinizde tutun.</string>
     <string name="samples_far">Telefonu bir yere koyun, üç dört adım uzaklaşın.</string>
     <string name="samples_noise">Televizyonu ya da müziği açın.</string>
     <string name="samples_other">Şimdi ekrandaki cümleleri okuyun.</string>
     <string name="samples_start">Başla</string>
-    <string name="samples_ready">Hazırlanın</string>
+    <string name="samples_ready">Bekleyin…</string>
     <string name="samples_say">Şimdi söyleyin:</string>
     <string name="samples_read">Şimdi okuyun:</string>
     <string name="samples_good">Tamam</string>
-    <string name="samples_nothing">Duyamadım. Biraz daha yüksek sesle söyleyin:</string>
-    <string name="samples_too_long">Uzun geldi. Yalnız bunu söyleyin:</string>
-    <string name="samples_too_loud">Çok yüksek geldi. Telefonu biraz uzaklaştırın:</string>
+    <string name="samples_normal_voice">Normal sesinizle söyleyin, bağırmayın.</string>
+    <string name="samples_too_loud">Çok yüksek geldi. Telefonu biraz uzaklaştırın.</string>
     <string name="samples_redo">Sonuncuyu yeniden al</string>
     <string name="samples_pause">Ara ver</string>
     <string name="samples_done">Bitti, teşekkür ederim.</string>
