@@ -75,6 +75,17 @@ object WavAudio {
         }
     }
 
+    /** One channel at [WHISPER_RATE] as a WAV file. */
+    fun toBytes(samples: ShortArray): ByteArray {
+        val size = samples.size * 2
+        val buf = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN)
+        buf.put("RIFF".toByteArray()).putInt(36 + size).put("WAVEfmt ".toByteArray()).putInt(16)
+        buf.putShort(PCM.toShort()).putShort(1).putInt(WHISPER_RATE).putInt(WHISPER_RATE * 2).putShort(2).putShort(16)
+        buf.put("data".toByteArray()).putInt(size)
+        samples.forEach(buf::putShort)
+        return buf.array()
+    }
+
     private fun tag(buf: ByteBuffer, at: Int): String =
         String(CharArray(4) { (buf.get(at + it).toInt() and 0xFF).toChar() })
 

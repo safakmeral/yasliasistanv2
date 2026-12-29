@@ -31,10 +31,16 @@ import java.util.concurrent.atomic.AtomicBoolean
  * model download (its size on the button), then the switch. Off until the user turns it on.
  */
 @Composable
-fun WakeScreen(onBack: () -> Unit) {
+fun WakeScreen(onTeach: () -> Unit, onBack: () -> Unit) {
     ScreenColumn {
         PageTitle(stringResource(R.string.wake_title))
         WakeSection()
+        val taken by tr.yasliasistan.app.wake.VoiceSamples.taken.collectAsState()
+        NavigationRow(
+            R.drawable.ic_mic, stringResource(R.string.samples_title),
+            if (taken == 0) stringResource(R.string.samples_hint) else stringResource(R.string.samples_progress, taken, tr.yasliasistan.app.wake.VoiceSamples.ALL),
+            onTeach,
+        )
         val bubble by tr.yasliasistan.app.overlay.BubbleSettings.on.collectAsState()
         BodyText(stringResource(R.string.bubble_setting_hint))
         SecondaryButton(stringResource(if (bubble) R.string.bubble_setting_off else R.string.bubble_setting_on)) {

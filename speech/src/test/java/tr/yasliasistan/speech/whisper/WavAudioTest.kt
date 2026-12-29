@@ -66,4 +66,12 @@ class WavAudioTest {
         assertThrows(IllegalArgumentException::class.java) { WavAudio.parse(wav(16_000, 1, ShortArray(4), bits = 8)) }
         assertThrows(IllegalArgumentException::class.java) { WavAudio.parse(ByteArray(10)) }
     }
+
+    @Test
+    fun whatIsWrittenIsReadBack() {
+        val samples = ShortArray(1_000) { (it * 31 - 15_000).toShort() }
+        val pcm = WavAudio.parse(WavAudio.toBytes(samples))
+        assertEquals(WavAudio.WHISPER_RATE, pcm.sampleRate)
+        org.junit.Assert.assertArrayEquals(samples, pcm.samples)
+    }
 }

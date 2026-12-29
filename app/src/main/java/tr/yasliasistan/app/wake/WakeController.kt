@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.PowerManager
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import tr.yasliasistan.app.listen.hasMicPermission
 import tr.yasliasistan.core.wake.WakeConditions
@@ -90,7 +91,7 @@ class WakeController(private val context: Context, onStop: () -> Boolean = { fal
         // Protected system broadcasts only.
         context.registerReceiver(receiver, filter)?.let(::readBattery)
         scope.launch {
-            WakeSettings.on.collect {
+            combine(WakeSettings.on, WakeSettings.held) { on, held -> on to held }.collect {
                 main.removeCallbacks(tick)
                 tick.run()
             }
@@ -123,7 +124,7 @@ class WakeController(private val context: Context, onStop: () -> Boolean = { fal
             batteryPercent = battery,
             charging = charging,
             inCall = audio != null && audio.mode != AudioManager.MODE_NORMAL,
-            assistantBusy = assistantBusy,
+            assistantBusy = assistantBusy || WakeSettings.held.value,
         )
         mutableUsable.value = now.copy(screenOn = true, inCall = false, assistantBusy = false).mayListen
         if (now.mayListen) listener.start() else listener.stop()

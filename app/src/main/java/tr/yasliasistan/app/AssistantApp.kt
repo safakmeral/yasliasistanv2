@@ -34,6 +34,7 @@ class AssistantApp : Application() {
         tr.yasliasistan.app.apps.AllowedApps.init(this)
         tr.yasliasistan.app.overlay.BubbleSettings.init(this)
         tr.yasliasistan.app.wake.WakeSettings.init(this)
+        tr.yasliasistan.app.wake.VoiceSamples.init(this)
         registerActivityLifecycleCallbacks(PageWatcher)
     }
 

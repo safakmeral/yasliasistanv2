@@ -12,6 +12,9 @@ object WakeSettings {
     private val mutableOn = MutableStateFlow(false)
     val on: StateFlow<Boolean> = mutableOn.asStateFlow()
 
+    /** Another page of ours needs the microphone for itself; "Liva" waits. */
+    val held = MutableStateFlow(false)
+
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences("wake", Context.MODE_PRIVATE).also { prefs = it }
         mutableOn.value = p.getBoolean(KEY, false)

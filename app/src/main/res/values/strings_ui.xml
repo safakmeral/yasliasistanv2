@@ -127,6 +127,40 @@
     <string name="wake_turn_on">Aç</string>
     <string name="wake_turn_off">Kapat</string>
 
+    <string name="samples_title">Sesimi tanıt</string>
+    <string name="samples_hint">Sizi daha iyi duymam için</string>
+    <string name="samples_body">Size ne söyleyeceğinizi ekranda gösteririm, siz söylersiniz. Yaklaşık üç dakika sürer. Kayıtlar yalnız bu telefonda kalır.</string>
+    <string name="samples_progress">%1$d / %2$d</string>
+    <string name="samples_near">Telefonu elinizde tutun.</string>
+    <string name="samples_far">Telefonu bir yere koyun, üç dört adım uzaklaşın.</string>
+    <string name="samples_noise">Televizyonu ya da müziği açın.</string>
+    <string name="samples_other">Şimdi ekrandaki cümleleri okuyun.</string>
+    <string name="samples_start">Başla</string>
+    <string name="samples_ready">Hazırlanın</string>
+    <string name="samples_say">Şimdi söyleyin:</string>
+    <string name="samples_read">Şimdi okuyun:</string>
+    <string name="samples_good">Tamam</string>
+    <string name="samples_nothing">Duyamadım. Biraz daha yüksek sesle söyleyin:</string>
+    <string name="samples_too_long">Uzun geldi. Yalnız bunu söyleyin:</string>
+    <string name="samples_too_loud">Çok yüksek geldi. Telefonu biraz uzaklaştırın:</string>
+    <string name="samples_redo">Sonuncuyu yeniden al</string>
+    <string name="samples_pause">Ara ver</string>
+    <string name="samples_done">Bitti, teşekkür ederim.</string>
+    <string name="samples_mic_failed">Mikrofon açılamadı. Başka bir uygulama kullanıyor olabilir.</string>
+    <string name="samples_delete">Hepsini sil</string>
+    <string name="samples_delete_sure">Bütün kayıtlar silinsin mi?</string>
+    <string name="samples_delete_yes">Evet, sil</string>
+    <string name="samples_delete_no">Vazgeç</string>
+    <string name="samples_word">Liva</string>
+    <string-array name="samples_sentences">
+        <item>Elif bana bir ayva verdi.</item>
+        <item>Biraz helva yer misin?</item>
+        <item>Leyla yarın bize gelecek.</item>
+        <item>Oliver iyi bir çocuk.</item>
+        <item>Bugün hava çok güzel.</item>
+        <item>İlaçlarımı sabah içtim.</item>
+    </string-array>
+
     <string name="battery_title">Pil kısıtlaması</string>
     <string name="battery_body">Bazı telefonlar pili korumak için uygulamaları kapatır. O zaman sizi duyamam.</string>
     <string name="battery_ok">Şu an kısıtlama yok. Bir şey yapmanız gerekmiyor.</string>

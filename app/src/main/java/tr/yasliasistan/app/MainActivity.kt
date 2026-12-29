@@ -57,7 +57,7 @@ import tr.yasliasistan.core.consent.ConsentStatus
 /** Setup wizard, home, lessons and settings (B6). */
 class MainActivity : ComponentActivity() {
 
-    private enum class Page { WIZARD, HOME, TOPICS, TEACH, SETTINGS, VOICE, WAKE, APPS, BATTERY, NOTICE }
+    private enum class Page { WIZARD, HOME, TOPICS, TEACH, SETTINGS, VOICE, WAKE, SAMPLES, APPS, BATTERY, NOTICE }
 
     /** What the system says about our permissions; read again on every return to the app. */
     private data class Granted(val mic: MicAdvice, val contacts: Boolean, val cloudReady: Boolean, val batteryFree: Boolean, val ringer: Boolean)
@@ -173,7 +173,13 @@ class MainActivity : ComponentActivity() {
                 SettingsScreen(SettingsState(has.contacts, has.cloudReady, has.batteryFree, wakeOn), ::openSetting) { page.value = Page.HOME }
             }
             Page.VOICE -> SubPage { back -> VoiceSettingsScreen(back) }
-            Page.WAKE -> SubPage { back -> tr.yasliasistan.app.ui.WakeScreen(back) }
+            Page.WAKE -> SubPage { back ->
+                tr.yasliasistan.app.ui.WakeScreen(onTeach = { if (has.mic == MicAdvice.GRANTED) page.value = Page.SAMPLES else fix(MissingPart.MICROPHONE) }, back)
+            }
+            Page.SAMPLES -> {
+                BackHandler { page.value = Page.WAKE }
+                tr.yasliasistan.app.ui.VoiceSamplesScreen { page.value = Page.WAKE }
+            }
             Page.APPS -> SubPage { back -> AllowedAppsScreen(back) }
             Page.BATTERY -> SubPage { back -> BatteryScreen(has.batteryFree, back) }
             Page.NOTICE -> {
