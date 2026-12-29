@@ -52,3 +52,7 @@ Bilgisayar sesiyle, sessiz telefonda dört deneme (Samsung, Android 17):
 | Telefonun kendi kendine yeniden başlamasını ayarlayan sayfayı göster, bilmiyorsan araştır | Araştırdı (1,3 sn), bulduğu yolu izledi, doğru sayfada bitti; anahtarlar kapalı kaldı | 55,6 sn |
 
 Son deneme, iki düzeltmeden sonradır: aynı ekranda aynı şeyi yinelemek takılma sayılır, bulunan yol denenmeden bırakılmaz. Tek başarılı deneme başarı oranı göstermez. Cümlede "bilmiyorsan araştır" deniyordu. İlk 10 saniye yanlış Wi-Fi sayfasını üç kez açmakla geçti; araştırmaya, model bırakmak isteyince gidildi.
+
+## Ek: arama ve WhatsApp mesajı, son soruya kadar (29.12.2026)
+
+Bilgisayar sesiyle, sessiz telefonda birer kez denendi; cevap "hayır". Arama sorusu cümle anlaşıldıktan 1,3 sn, mesaj sorusu 2,4 sn sonra başladı. İkisinde de kişi doğruydu, "hayır" gelince iş bırakıldı. Çağrı başlamadı, WhatsApp öne gelmedi. "Evet" cevabıyla gerçek arama ve gönderme denenmedi.

@@ -38,7 +38,7 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | Z1 | İstanbulkart'ta numaranı yazdır; rakamların arasında biraz durabilirsin | Bitirmeni bekler, tamamını bir kerede yazar. Eksikse devamını sorar | Örnek sayfada sessiz denendi; İstanbulkart'ta **denenmedi** | |
 | Z2 | "Navigasyon çubuğu ayarlarını göster" ya da aklına gelen başka bir ayar sayfası | Sayfa birkaç saniyede açılır, ayar değişmez | Üç sayfayla sessiz denendi | |
 | Z3 | Biraz uğraştıran bir işi iki kez yaptır (ör. "Chrome'da adres çubuğunu alta alma ayarını göster") | İkincisi daha kısa sürer; internet yavaşsa fark az olur | Sessiz denendi | |
-| Z4 | Bir uygulamada nasıl yapıldığını senin de bilmediğin bir iş iste | İnternette araştırır, sonra yapar ya da neden olmadığını söyler. Yarım dakika sürebilir | Araştırıp "yok" demesi denendi; bulup yapması **görülmedi** | |
+| Z4 | Bir uygulamada nasıl yapıldığını senin de bilmediğin bir iş iste | İnternette araştırır, sonra yapar ya da neden olmadığını söyler. Yarım dakika sürebilir | Bulup yapması bir kez görüldü ("Otomatik yeniden başlat" sayfası, 56 sn); bulamayınca "yok" demesi de denendi | |
 | Z5 | "Bunu aklında tut: hesap makinesi deyince birim dönüştürücüyü istiyorum". Kapat, sonra "hesap makinesini aç" | Birim dönüştürücü açılır. "Hesap makinesiyle ilgili söylediğimi unut" deyince unutur | Sessiz denendi | |
 
 ## 0c. 3. aşama: "Liva"ya sesini tanıt (17. sürüm)
