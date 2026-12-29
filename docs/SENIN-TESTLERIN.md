@@ -59,6 +59,11 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | S1 | Eksik 16 kayıt (uzak 8, televizyon 8), normal sesle | Hepsi ilk seferde alınır, sayı 30 / 30 olur | Çok kısık bilgisayar sesiyle 8 / 8 alındı; gerçek ses ve uzaklık **denenmedi** | |
 | S2 | "Kapan" de, ışık söner sönmez "Liva" | Yeniden açılır | Bilgisayar sesiyle: hemen ardından çoğu kez duydu, 1. saniye civarında bazen kaçırdı | |
 
+| S3 | Evde: Ayarlar → "Liva" diye seslenme → **Beni açan sesleri sakla**. Birkaç gün normal kullan; kendi kendine açılırsa bir şey yapma | Ses telefonda saklanır (en çok 40). Kabloyu takıp "açılışlara bak" yaz; nedenine birlikte bakarız, sonra kapatınca hepsi silinir | Bilgisayar sesiyle denendi: iki açılış saklandı, kapatınca silindi | |
+| S4 | Zil çok kısıkken ya da telefon sessizdeyken "sesliye al" | Zil ve bildirim duyulur düzeye (%55) çıkar; zaten yüksekse değişmez, alarm değişmez | Yalnız birim testi; telefonda **denenmedi** (zili açar) | |
+| S5 | "Sessize al", sonra "sesliye al" | Zil eski düzeyine döner | Yalnız birim testi; **denenmedi** | |
+| S6 | Medya sesi tamamen kapalıyken bir şarkı iste | Şarkı açılır ve ses duyulur (%40) | Yalnız birim testi; **denenmedi** | |
+
 ## 0b. Önceki sürümlerden kalanlar
 Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denenmedi.
 

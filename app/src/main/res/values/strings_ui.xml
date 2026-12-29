@@ -127,6 +127,9 @@
     <string name="wake_turn_on">Aç</string>
     <string name="wake_turn_off">Kapat</string>
 
+    <string name="wake_sounds_hint">Kendi kendime açılıyorsam nedenini bulmak için, beni açan iki saniyelik sesi saklayabilirim. Yalnız bu telefonda durur. En çok 40 tane tutarım, eskisi silinir.</string>
+    <string name="wake_sounds_on">Beni açan sesleri sakla</string>
+    <string name="wake_sounds_off">Saklamayı bırak ve sil (%1$d)</string>
     <string name="samples_title">Sesimi tanıt</string>
     <string name="samples_hint">Sizi daha iyi duymam için</string>
     <string name="samples_body">Size ne söyleyeceğinizi ekranda gösteririm, siz söylersiniz. Yaklaşık dört dakika sürer. Kayıtlar yalnız bu telefonda kalır.</string>

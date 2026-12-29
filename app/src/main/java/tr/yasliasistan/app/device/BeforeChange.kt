@@ -28,3 +28,13 @@ internal object BeforeChange {
 
     private const val SERIES_MS = 30 * 60_000L
 }
+
+/** How loud the bells were when the assistant silenced the phone; that may be days ago, so it is kept. */
+internal object Bells {
+    private fun prefs(c: android.content.Context) = c.applicationContext.getSharedPreferences("bells", android.content.Context.MODE_PRIVATE)
+
+    fun note(context: android.content.Context, stream: Int, share: Float) = prefs(context).edit().putFloat("$stream", share).apply()
+
+    fun take(context: android.content.Context, stream: Int): Float? =
+        prefs(context).run { if (contains("$stream")) getFloat("$stream", 0f).also { edit().remove("$stream").apply() } else null }
+}

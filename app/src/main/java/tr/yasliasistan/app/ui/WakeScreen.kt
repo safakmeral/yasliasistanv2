@@ -46,6 +46,12 @@ fun WakeScreen(onTeach: () -> Unit, onBack: () -> Unit) {
         SecondaryButton(stringResource(if (bubble) R.string.bubble_setting_off else R.string.bubble_setting_on)) {
             tr.yasliasistan.app.overlay.BubbleSettings.set(!bubble)
         }
+        val keeping by tr.yasliasistan.app.wake.WakeSounds.on.collectAsState()
+        val kept by tr.yasliasistan.app.wake.WakeSounds.count.collectAsState()
+        BodyText(stringResource(R.string.wake_sounds_hint))
+        SecondaryButton(if (keeping) stringResource(R.string.wake_sounds_off, kept) else stringResource(R.string.wake_sounds_on)) {
+            tr.yasliasistan.app.wake.WakeSounds.set(!keeping)
+        }
         SecondaryButton(stringResource(R.string.page_back), onClick = onBack)
     }
 }

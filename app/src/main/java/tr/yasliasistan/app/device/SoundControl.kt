@@ -14,6 +14,7 @@ import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.DailyAction
 import tr.yasliasistan.core.decision.SoundTarget
 import tr.yasliasistan.core.decision.VolumeChange
+import tr.yasliasistan.core.decision.Wanted
 import tr.yasliasistan.core.log.SafeLog
 import kotlin.math.roundToInt
 
@@ -113,10 +114,46 @@ internal class SoundControl(private val context: Context) {
     private fun streamOf(a: AudioManager, target: SoundTarget) = when (target) {
         SoundTarget.MEDIA -> AudioManager.STREAM_MUSIC
         SoundTarget.RING -> AudioManager.STREAM_RING
+        SoundTarget.NOTIFICATION -> AudioManager.STREAM_NOTIFICATION
         SoundTarget.ALARM -> AudioManager.STREAM_ALARM
         SoundTarget.CALL -> AudioManager.STREAM_VOICE_CALL
         // Some phones keep a level of its own for an assistant's voice; elsewhere it follows the music.
         SoundTarget.ASSISTANT -> if (runCatching { a.getStreamMaxVolume(STREAM_ASSISTANT) }.getOrDefault(0) > 0) STREAM_ASSISTANT else AudioManager.STREAM_MUSIC
+    }
+
+    /** After a job: can the user hear what was asked for? What is too quiet is made louder; what to add to the result comes back. */
+    fun makeHeard(wanted: Wanted): String {
+        val a = audio ?: return ""
+        return when (wanted) {
+            Wanted.RINGS -> {
+                val raised = listOf(AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION).map { s -> raise(a, s, Wanted.bell(a.getStreamVolume(s), a.getStreamMaxVolume(s), Bells.take(context, s))) }
+                val disturb = context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter ?: 0
+                (if (false in raised) DailyTexts.STAYS_QUIET else if (true in raised) DailyTexts.MADE_LOUDER else "") +
+                    if (disturb > NotificationManager.INTERRUPTION_FILTER_ALL) DailyTexts.DO_NOT_DISTURB_ON else ""
+            }
+            Wanted.SOUNDS, Wanted.SPEAKS -> streamOf(a, if (wanted == Wanted.SOUNDS) SoundTarget.MEDIA else SoundTarget.ASSISTANT).let { s ->
+                when (raise(a, s, Wanted.song(a.getStreamVolume(s), a.getStreamMaxVolume(s)))) {
+                    true -> DailyTexts.MADE_LOUDER
+                    false -> DailyTexts.STAYS_QUIET
+                    null -> ""
+                }
+            }
+            Wanted.WAKES -> if (a.getStreamVolume(AudioManager.STREAM_ALARM) == 0) DailyTexts.ALARM_IS_MUTE else ""
+        }
+    }
+
+    /** Null = nothing to do; false = the phone did not let us. */
+    private fun raise(a: AudioManager, stream: Int, to: Int?): Boolean? {
+        to ?: return null
+        // The probes of the debug build are silent on every phone and in every room.
+        if (tr.yasliasistan.speech.whisper.MicSource.replacement != null) return null.also { SafeLog.event(TAG, "stream $stream would go to $to") }
+        try {
+            a.setStreamVolume(stream, to, AudioManager.FLAG_SHOW_UI)
+        } catch (e: SecurityException) {
+            SafeLog.event(TAG, "stream $stream may not be changed", SafeLog.Level.WARN)
+        }
+        SafeLog.event(TAG, "stream $stream now ${a.getStreamVolume(stream)}, wanted $to")
+        return a.getStreamVolume(stream) >= to
     }
 
     /** Null = this phone does not let an app do it; the sound page does it then ([SoundModeTask]). */
@@ -127,6 +164,7 @@ internal class SoundControl(private val context: Context) {
             showBar(a)
             return DeviceResult.Done(DailyTexts.silenced(s, already = true))
         }
+        if (s.on) noteBells()
         try {
             a.ringerMode = wanted
         } catch (e: SecurityException) {
@@ -136,6 +174,12 @@ internal class SoundControl(private val context: Context) {
         if (a.ringerMode != wanted) return null
         showBar(a)
         return DeviceResult.Done(DailyTexts.silenced(s, already = false))
+    }
+
+    /** Before the phone is silenced: how loud its bells are, for the way back. */
+    private fun noteBells() {
+        val a = audio ?: return
+        if (a.ringerMode == AudioManager.RINGER_MODE_NORMAL) for (s in listOf(AudioManager.STREAM_RING, AudioManager.STREAM_NOTIFICATION)) Bells.note(context, s, a.getStreamVolume(s).toFloat() / a.getStreamMaxVolume(s))
     }
 
     /** The key of a headset: whatever app plays gets it. */

@@ -240,6 +240,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         done?.takeIf { lessons.same(it, goal) }?.let(lessons::wrong)
         done = null
         val began = android.os.SystemClock.elapsedRealtime()
+        val still = !showOnly && !phone.devices.playing()
         phone.onScreen(goal, lessons.notesFor(goal), showOnly) { r ->
             SafeLog.event(TAG, "screen job ${r.javaClass.simpleName} in ${android.os.SystemClock.elapsedRealtime() - began} ms")
             question = null
@@ -248,6 +249,8 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                     lessons.worked(r.goal, r.way)
                     done = goal
                     phone.jobDone()
+                    // It began to play because of this job: then it is meant to be heard.
+                    if (still) phone.later(PLAYS_MS) { if (phone.devices.playing()) phone.devices.letHear() }
                     // Nothing to tell: the user sees it, and the talk closes by itself.
                     if (r.text.isNotBlank()) phone.tell("[EKRAN İŞİ] bitti: ${r.text}")
                 }
@@ -274,5 +277,6 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
     private companion object {
         const val TAG = "PhoneTools"
         const val PART_MS = 4_000L
+        const val PLAYS_MS = 1_500L
     }
 }

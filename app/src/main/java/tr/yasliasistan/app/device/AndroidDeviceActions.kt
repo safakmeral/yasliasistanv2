@@ -73,7 +73,23 @@ class AndroidDeviceActions(
         is Action.SendPhoto -> DeviceResult.Failed(null) // multi-step: runAsync
     }
 
+    override fun playing() = sound.playing()
+
+    override fun letHear() {
+        sound.makeHeard(tr.yasliasistan.core.decision.Wanted.SOUNDS)
+    }
+
+    /** Every job ends here: it is done when what was wanted is there, not when the phone took the order. */
     override fun runAsync(action: Action, done: (DeviceResult) -> Unit) {
+        val wanted = tr.yasliasistan.core.decision.Wanted.of(action) ?: return start(action, done)
+        start(action) { r ->
+            if (r !is DeviceResult.Done) return@start done(r)
+            // The bells come back a moment after the silent mode ends.
+            main.postDelayed({ done(r.copy(text = r.text + sound.makeHeard(wanted))) }, if (wanted == tr.yasliasistan.core.decision.Wanted.RINGS) BELLS_MS else 0)
+        }
+    }
+
+    private fun start(action: Action, done: (DeviceResult) -> Unit) {
         when (action) {
             is Action.SendPhoto -> WhatsAppPhotoTask(context).run(action, ::phoneEntries, done)
             is Action.OpenSystemScreen -> when {
@@ -327,6 +343,7 @@ class AndroidDeviceActions(
 
     private companion object {
         const val TAG = "DeviceAction"
+        const val BELLS_MS = 400L
 
         /** The first step waits for the start sentence by itself (AssistantVoice.sayStep). */
         const val GUIDE_START_DELAY_MS = 600L

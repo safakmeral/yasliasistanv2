@@ -294,7 +294,7 @@ televizyonun sesini kıs	STEP DOWN
 telefonu titreşime al	VIBRATE
 telefon hiç çalmıyor	STEP UP RING
 zil sesim çok az	STEP UP RING
-bildirim sesini kapat	SILENT true
+bildirim sesini kapat	VOLUME 0 NOTIFICATION
 alarm sesini yükselt	STEP UP ALARM
 ekran çok parlak gözüm ağrıyor	SAY Geçmiş olsun. İsterseniz bir yakınınızı ya da doktorunuzu arayayım. Kimi arayacağımı söylemeniz yeter.
 ışığı kıs	BRIGHTNESS false null

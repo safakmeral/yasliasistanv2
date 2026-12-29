@@ -67,7 +67,7 @@ sesi kapat	SILENT true
 telefonu sessize al	SILENT true
 telefonu titreşime al	VIBRATE
 zil sesini değiştir	PAGE RINGTONE
-bildirim sesini kapat	SILENT true
+bildirim sesini kapat	VOLUME 0 NOTIFICATION
 alarm sesini yükselt	STEP UP ALARM
 # Telefon: ekran
 parlaklığı artır	BRIGHTNESS true null

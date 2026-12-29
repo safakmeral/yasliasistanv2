@@ -195,10 +195,17 @@ object DailyTexts {
         else -> "Telefonun zil sesi açık." + if (s.guessed) " Müzik ya da videoyu yükseltmek için “medya sesini aç” deyin." else ""
     }
 
+    /** Added to what was done, when the bell or the song had to be made louder to be heard. */
+    const val MADE_LOUDER = " Çok kısıktı, yükselttim."
+    const val STAYS_QUIET = " Ama ses çok kısık kaldı."
+    const val DO_NOT_DISTURB_ON = " Ama rahatsız etme modu açık; o kapanana kadar çalmaz."
+    const val ALARM_IS_MUTE = " Ama telefonun alarm sesi kapalı, çalınca duyulmaz."
+
     /** Object form: "Zil sesini". */
     fun soundObject(t: SoundTarget) = when (t) {
         SoundTarget.MEDIA -> "Medya sesini"
         SoundTarget.RING -> "Zil sesini"
+        SoundTarget.NOTIFICATION -> "Bildirim sesini"
         SoundTarget.ALARM -> "Alarm sesini"
         SoundTarget.CALL -> "Görüşme sesini"
         SoundTarget.ASSISTANT -> "Kendi sesimi"
@@ -207,6 +214,7 @@ object DailyTexts {
     private fun soundName(t: SoundTarget) = when (t) {
         SoundTarget.MEDIA -> "Medya sesi"
         SoundTarget.RING -> "Zil sesi"
+        SoundTarget.NOTIFICATION -> "Bildirim sesi"
         SoundTarget.ALARM -> "Alarm sesi"
         SoundTarget.CALL -> "Görüşme sesi"
         SoundTarget.ASSISTANT -> "Benim sesim"

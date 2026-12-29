@@ -12,6 +12,12 @@ interface CallSpotter {
     fun close()
 }
 
+/** Set while the user lets the app keep what opened it; gets the ear ("model", "kulak"), how sure it was (0..100) and the sound. */
+object CallSounds {
+    @Volatile
+    var keep: ((String, Int, ShortArray) -> Unit)? = null
+}
+
 /** The app hands over how a [CallSpotter] is made; null = this phone has none, then only the small ear listens. */
 object CallSpotters {
     @Volatile

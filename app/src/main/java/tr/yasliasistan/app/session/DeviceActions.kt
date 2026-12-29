@@ -21,6 +21,12 @@ fun interface DeviceActions {
     /** Actions that take several screen steps ("Sen yap"); [done] is called once, on the main thread. */
     fun runAsync(action: Action, done: (DeviceResult) -> Unit) = done(run(action))
 
+    /** Something plays now. */
+    fun playing(): Boolean = false
+
+    /** What the user asked to hear plays with the sound at nothing: it is made loud enough. */
+    fun letHear() = Unit
+
     companion object {
         val NONE = DeviceActions { DeviceResult.Failed(null) }
     }

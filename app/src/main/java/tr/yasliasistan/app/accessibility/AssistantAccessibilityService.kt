@@ -231,7 +231,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         ScreenActions.readable = ::readable
         ScreenActions.pageHost = ::pageHost
         TypedCommands.register(this)
-        val wakes = tr.yasliasistan.app.wake.WakeController(this, ::stopLesson, ::onBubbleTapped).also { wake = it }
+        val wakes = tr.yasliasistan.app.wake.WakeController(this, ::stopLesson, ::openTalk).also { wake = it }
         bubbleJob = MainScope().launch {
             kotlinx.coroutines.flow.combine(tr.yasliasistan.app.overlay.BubbleSettings.on, wakes.usable, wakes.locked) { on, called, locked -> (on || !called) && !locked }
                 .collect { overlay?.bubbleWanted = it }
@@ -443,8 +443,16 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         )
     }
 
-    override fun onBubbleTapped() {
-        SafeLog.event(TAG, "bubble tapped")
+    override fun onBubbleTapped() = touched("kabarcik")
+
+    private fun touched(what: String) {
+        SafeLog.event(TAG, "opened by touch: $what")
+        if (brain?.active != true) tr.yasliasistan.app.wake.WakeSounds.opened(what)
+        openTalk()
+    }
+
+    /** "Liva" or a touch: a talk begins; during one it ends. */
+    private fun openTalk() {
         brain?.let {
             if (it.active) return it.stop()
             if (session?.taskActive != true && !phoneLocked() && !lessonRunning && it.mayStart()) return it.start()
@@ -497,7 +505,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         session?.onTyped(text)
     }
 
-    override fun onSpeakRequested() = onBubbleTapped()
+    override fun onSpeakRequested() = touched("dugme")
 
     override fun onTypingCancelled() {
         session?.onTypingCancelled()

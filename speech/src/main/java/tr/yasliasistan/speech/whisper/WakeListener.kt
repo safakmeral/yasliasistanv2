@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicReference
  * Waits for "Liva" (B8, optional, off by default). A model that knows only this word hears it in the running sound
  * ([CallSpotter]), also from far away and through noise. Beside it a short spoken piece goes to the Turkish model
  * inside the app ([SmallEar]; where that cannot run, the small Whisper model) and is wiped right after.
- * Nothing is stored, logged or sent. Main thread only; [onWake] comes on the main thread.
+ * Nothing is logged or sent, and nothing stored unless the user turned [CallSounds] on. Main thread only; [onWake] comes on the main thread.
  */
 class WakeListener(
     context: Context,
@@ -78,6 +78,7 @@ class WakeListener(
                 if (score >= 0 && gate.isCall(score, SystemClock.elapsedRealtime())) {
                     called = true
                     SafeLog.event(TAG, "called, score=${(score * 100).toInt()}")
+                    CallSounds.keep?.invoke("model", (score * 100).toInt(), tail.since(tail.heard - KEPT))
                     val from = tail.heard - AFTER_WORD
                     main.post { if (recorder === own) woken(own, tail, from) }
                     return
@@ -90,7 +91,7 @@ class WakeListener(
                 // One piece at a time: with a television on, the phone must not fall behind and heat up.
                 if (!decoding.compareAndSet(false, true)) return clip.fill(0f)
                 try {
-                    worker.execute { decode(clip, own) { more -> if (more || segments.speaking) tail.since(from) else null } }
+                    worker.execute { decode(clip, own, { tail.since(from, from + KEPT) }) { more -> if (more || segments.speaking) tail.since(from) else null } }
                 } catch (e: RejectedExecutionException) {
                     clip.fill(0f)
                     decoding.set(false)
@@ -152,8 +153,8 @@ class WakeListener(
         worker.shutdown()
     }
 
-    /** [rest]: the sound since the call began, when something was said after it (true = the clip itself holds more words). */
-    private fun decode(clip: FloatArray, from: MicRecorder, rest: (Boolean) -> ShortArray?) {
+    /** [sound]: the piece itself; [rest]: the sound since the call began, when something was said after it (true = the clip itself holds more words). */
+    private fun decode(clip: FloatArray, from: MicRecorder, sound: () -> ShortArray, rest: (Boolean) -> ShortArray?) {
         try {
             val text = (if (SmallEar.available) SmallEar.hearNow(clip) else hear(transcriber, clip, main)?.text) ?: return
             val called = WakePhrase.heardIn(text)
@@ -162,6 +163,7 @@ class WakeListener(
             val stop = !called && VoiceCommands.soundsLikeStop(text)
             if (called) main.post {
                 if (recorder === from) {
+                    CallSounds.keep?.invoke("kulak", 0, sound())
                     rest(!WakePhrase.after(text).isNullOrBlank())?.let { CallTail.offer(it, SystemClock.elapsedRealtime()) }
                     onWake()
                 }
@@ -180,6 +182,8 @@ class WakeListener(
 
         /** The word is over a moment before it is recognized; what follows it belongs to the command. */
         private const val AFTER_WORD = MicRecorder.RATE * 15L / 100
+        /** What [CallSounds] gets: as much as the spotter judges by. */
+        private const val KEPT = MicRecorder.RATE * 21L / 10
         private const val HAND_OVER_MS = 700L
         private const val CLAIMED_MS = 4_000L
 

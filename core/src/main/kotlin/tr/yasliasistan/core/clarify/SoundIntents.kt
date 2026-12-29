@@ -38,18 +38,18 @@ internal object SoundIntents {
         val muted = sound != null && sound.ringer != PhoneFacts.Ringer.NORMAL
         if (percent != null) {
             val to = target ?: if (phone && !muted) SoundTarget.RING else SoundTarget.MEDIA
-            if (to == SoundTarget.RING && muted && percent > 0) return silence(false)
+            if ((to == SoundTarget.RING || to == SoundTarget.NOTIFICATION) && muted && percent > 0) return silence(false)
             return level(percent, to)
         }
         return when (wish) {
             Wish.OFF -> when (target) {
                 null, SoundTarget.RING -> silence(true)
-                SoundTarget.MEDIA -> level(0, SoundTarget.MEDIA)
+                SoundTarget.MEDIA, SoundTarget.NOTIFICATION -> level(0, target)
                 else -> step(VolumeChange.DOWN, target)
             }
             Wish.DOWN -> step(VolumeChange.DOWN, target ?: if (phone && sound != null && !muted) SoundTarget.RING else SoundTarget.MEDIA)
             Wish.OPEN, Wish.UP -> when {
-                target == SoundTarget.RING -> if (muted) silence(false) else step(VolumeChange.UP, SoundTarget.RING)
+                target == SoundTarget.RING || target == SoundTarget.NOTIFICATION -> if (muted) silence(false) else step(VolumeChange.UP, target)
                 target != null -> step(VolumeChange.UP, target)
                 // Nothing plays and the phone is silenced: "aç" is the opposite of "sessiz".
                 muted && (wish == Wish.OPEN || phone) -> silence(false, guessed = !phone)
@@ -84,7 +84,8 @@ internal object SoundIntents {
     private fun targetIn(t: List<String>): SoundTarget? = when {
         t.any(::isMusic) || t.any { it.startsWith("youtub") || it.startsWith("oyun") } -> SoundTarget.MEDIA
         t.any { it.startsWith("alarm") } -> SoundTarget.ALARM
-        t.any { it.startsWith("zil") || it.startsWith("bildirim") || it.startsWith("melodi") || it == "calma" } -> SoundTarget.RING
+        t.any { it.startsWith("zil") || it.startsWith("melodi") || it == "calma" } -> SoundTarget.RING
+        t.any { it.startsWith("bildirim") } -> SoundTarget.NOTIFICATION
         t.any { it.startsWith("gorusme") || it.startsWith("konusma") || it == "karsi" || it == "arama" || it == "aramanin" } -> SoundTarget.CALL
         t.any { it == "senin" || it == "sizin" || it.startsWith("asistan") || it.startsWith("yardimci") || it == "liva" || it == "levi" } -> SoundTarget.ASSISTANT
         else -> null

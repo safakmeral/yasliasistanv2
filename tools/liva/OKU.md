@@ -9,6 +9,10 @@ Uygulamadaki dosyalar: `app/src/main/assets/liva/` (`ton.onnx`: melspektrogram, 
 5. `toplu.py ad1 ad2 …`: birkaç başlığın ortalamasını iki kareyle birlikte sınar (uygulamadaki `CallGate` ile aynı).
 6. `kiyas.py`, `kiyas_oku.py`: uygulamadaki eski kulakla karşılaştırır. `akis2.py`: akarken çıkan puanlar toptan çıkanlarla aynı mı. `ornek.py`: telefonda denenecek ses dosyaları (`FileProbeActivity --ez spot true`).
 
+## Kendi kendine açılmanın nedeni
+
+Uygulamada "Liva" ayarı → "Beni açan sesleri sakla" açıkken biriken sesleri `acilis.py` alır ve her birinin düzeyini, puanını, ikinci kulağın yazdığını gösterir. İş bitince `acilis.py --sil`.
+
 ## Kullanıcının kendi sesiyle
 
 Uygulamada "Liva" ayarı → "Sesimi tanıt" sayfasında kayıtlar alındıktan sonra, telefon bağlıyken depo klasöründe tek komut (yaklaşık 10 dk):

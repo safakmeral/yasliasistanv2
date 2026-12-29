@@ -58,7 +58,7 @@ class WakeController(private val context: Context, onStop: () -> Boolean = { fal
             field = value
             // A little later when it becomes free, so the end of its own voice is not listened to.
             if (value) return update()
-            if (called) listener.wasCall(spoken)
+            if (called) listener.wasCall(spoken).also { WakeSounds.cameOf(spoken) }
             called = false
             main.postDelayed(::update, AFTER_SESSION_MS)
         }

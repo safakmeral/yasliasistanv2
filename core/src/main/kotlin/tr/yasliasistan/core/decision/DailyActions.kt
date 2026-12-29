@@ -4,7 +4,7 @@ package tr.yasliasistan.core.decision
 enum class PhoneToggle { WIFI, BLUETOOTH, DARK_MODE, AIRPLANE, LOCATION, MOBILE_DATA, ROTATION, DO_NOT_DISTURB }
 
 /** The phone's separate sounds. ASSISTANT is our own voice. */
-enum class SoundTarget { MEDIA, RING, ALARM, CALL, ASSISTANT }
+enum class SoundTarget { MEDIA, RING, NOTIFICATION, ALARM, CALL, ASSISTANT }
 
 /** Accessibility global actions a user can ask for. */
 enum class PhoneMove { HOME, BACK, NOTIFICATIONS, SCREENSHOT, RECENTS, CLOSE_APPS, PREVIOUS_APP, LOCK, POWER_MENU, ANSWER, HANG_UP, CLEAR_NOTIFICATIONS, QUICK_SETTINGS }
