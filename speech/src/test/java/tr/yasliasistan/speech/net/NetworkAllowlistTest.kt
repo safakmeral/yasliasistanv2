@@ -17,17 +17,17 @@ class NetworkAllowlistTest {
 
     @Test
     fun onlyTheEnteredWorkersDevProxyHostIsAdded() {
-        val endpoint = "https://vekil.ornek.workers.dev/v1/generate"
+        val endpoint = "https://vekil.ornek.workers.dev/v1/agent"
         try {
             assertFalse("closed until configured", NetworkAllowlist.isAllowed(endpoint))
             assertTrue(NetworkAllowlist.setProxyHost("vekil.ornek.workers.dev"))
             assertTrue(NetworkAllowlist.isAllowed(endpoint))
-            assertFalse("only that one host", NetworkAllowlist.isAllowed("https://baska.ornek.workers.dev/v1/generate"))
-            assertFalse("no cleartext", NetworkAllowlist.isAllowed("http://vekil.ornek.workers.dev/v1/generate"))
+            assertFalse("only that one host", NetworkAllowlist.isAllowed("https://baska.ornek.workers.dev/v1/agent"))
+            assertFalse("no cleartext", NetworkAllowlist.isAllowed("http://vekil.ornek.workers.dev/v1/agent"))
 
             assertFalse("no free domain", NetworkAllowlist.setProxyHost("example.com"))
             assertFalse("a rejected host also closes the old one", NetworkAllowlist.isAllowed(endpoint))
-            assertFalse(NetworkAllowlist.isAllowed("https://example.com/v1/generate"))
+            assertFalse(NetworkAllowlist.isAllowed("https://example.com/v1/agent"))
         } finally {
             NetworkAllowlist.setProxyHost(null)
         }

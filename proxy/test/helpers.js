@@ -30,7 +30,7 @@ export function makeRequest({
   body = validBody(),
   code = ACCESS_CODE,
   method = 'POST',
-  path = '/v1/generate',
+  path = '/v1/agent',
   headers = {},
   rawBody,
 } = {}) {
@@ -90,12 +90,21 @@ export function fakeFetch(routes) {
   return fn;
 }
 
-export function testConfig(overrides = {}) {
-  return { ...DEFAULT_CONFIG, ...overrides };
-}
+/** The chain asked once, with five different models: the rules are tested, not today's names. */
+export const TEST_CONFIG = Object.freeze({
+  ...DEFAULT_CONFIG,
+  modelChain: [
+    { provider: 'gemini', model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' },
+    { provider: 'gemini', model: 'gemini-3.1-flash-lite', thinkingLevel: 'minimal' },
+    { provider: 'groq', model: 'openai/gpt-oss-120b', reasoningEffort: 'low' },
+    { provider: 'groq', model: 'openai/gpt-oss-20b', reasoningEffort: 'low' },
+    { provider: 'gemini', model: 'gemini-3.6-flash', thinkingLevel: 'minimal' },
+  ],
+  timeouts: { ...DEFAULT_CONFIG.timeouts, againMs: undefined },
+});
 
 export function handlerWith(routes, opts = {}) {
   const fetchImpl = fakeFetch(routes);
-  const handle = createHandler({ fetchImpl, ...opts });
+  const handle = createHandler({ fetchImpl, config: TEST_CONFIG, ...opts });
   return { handle, fetchImpl };
 }

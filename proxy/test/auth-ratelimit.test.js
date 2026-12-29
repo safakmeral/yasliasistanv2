@@ -25,7 +25,7 @@ test('access code match is exact', async () => {
 });
 
 test('limiter: 20 per minute allowed, 21st rejected with retry hint', () => {
-  const l = new SlidingWindowLimiter(RATE_LIMIT);
+  const l = new SlidingWindowLimiter({ ...RATE_LIMIT, maxRequests: 20 });
   for (let i = 0; i < 20; i++) assert.equal(l.take('k', 1000 + i).allowed, true);
   const r = l.take('k', 1100);
   assert.equal(r.allowed, false);
@@ -33,14 +33,14 @@ test('limiter: 20 per minute allowed, 21st rejected with retry hint', () => {
 });
 
 test('limiter: window slides, old requests expire', () => {
-  const l = new SlidingWindowLimiter(RATE_LIMIT);
+  const l = new SlidingWindowLimiter({ ...RATE_LIMIT, maxRequests: 20 });
   for (let i = 0; i < 20; i++) l.take('k', i * 1000);
   assert.equal(l.take('k', 59_999).allowed, false);
   assert.equal(l.take('k', 60_001).allowed, true);
 });
 
 test('limiter: normal human pace (one request every 3 s for 10 min) is never blocked', () => {
-  const l = new SlidingWindowLimiter(RATE_LIMIT);
+  const l = new SlidingWindowLimiter({ ...RATE_LIMIT, maxRequests: 20 });
   for (let t = 0; t < 600_000; t += 3_000) assert.equal(l.take('k', t).allowed, true);
 });
 

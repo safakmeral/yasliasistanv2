@@ -34,11 +34,11 @@ function isComplete(value, schema) {
   return required.every((key) => Object.hasOwn(value, key));
 }
 
-async function attempt(adapter, url, init, fetchImpl, signal, schema) {
+async function attempt(adapter, url, init, fetchImpl, signal, schema, search) {
   const res = await fetchImpl(url, { ...init, signal });
   if (!res.ok) {
     try { await res.body?.cancel(); } catch { /* ignore */ }
-    return { kind: classifyStatus(res.status) };
+    return { kind: classifyStatus(res.status), status: res.status };
   }
   let data;
   try {
@@ -47,7 +47,8 @@ async function attempt(adapter, url, init, fetchImpl, signal, schema) {
     return { kind: 'unavailable' };
   }
   const text = adapter.extract(data);
-  const value = text === null ? null : parseObject(text);
+  // Models that search the web answer in words.
+  const value = text === null ? null : search ? { text } : parseObject(text);
   return value === null || !isComplete(value, schema) ? { kind: 'unavailable' } : { kind: 'ok', value };
 }
 
@@ -66,7 +67,7 @@ async function callStep(step, request, apiKey, deps, timeoutMs, config, stopped)
   });
   try {
     return await Promise.race([
-      attempt(adapter, url, init, deps.fetchImpl, controller.signal, request.schema),
+      attempt(adapter, url, init, deps.fetchImpl, controller.signal, request.schema, step.search),
       timeout,
     ]);
   } catch {
@@ -79,7 +80,7 @@ async function callStep(step, request, apiKey, deps, timeoutMs, config, stopped)
 
 /**
  * Returns { ok:true, result, provider, model, attempts }
- * or { ok:false, code } with code QUOTA_EXHAUSTED | PROVIDERS_UNAVAILABLE |
+ * or { ok:false, code, tried } (tried: provider status of each attempt, 0 = no usable answer) with code QUOTA_EXHAUSTED | PROVIDERS_UNAVAILABLE |
  * UPSTREAM_REJECTED | SERVER_MISCONFIGURED.
  */
 export async function runChain(request, env, deps, config) {
@@ -90,20 +91,23 @@ export async function runChain(request, env, deps, config) {
     .filter(({ apiKey }) => typeof apiKey === 'string' && apiKey.length > 0);
   if (steps.length === 0) return { ok: false, code: 'SERVER_MISCONFIGURED' };
 
+  const again = config.timeouts.againMs;
+  const most = again === undefined ? steps.length : steps.length * 2;
   const outcomes = [];
+  const tried = [];
   const running = new Map();
   const stopped = [];
   let attempts = 0;
 
   /** Starts the next model; false when there is none or no time for it. */
   const startNext = () => {
-    if (attempts >= steps.length) return false;
+    if (attempts >= most) return false;
     const remaining = deadline - deps.now();
     if (remaining < config.timeouts.minAttemptMs) {
       outcomes.push('unavailable');
       return false;
     }
-    const { step, apiKey } = steps[attempts];
+    const { step, apiKey } = steps[attempts % steps.length];
     const id = attempts++;
     const timeoutMs = Math.min(config.timeouts.attemptMs, remaining);
     running.set(id, callStep(step, request, apiKey, deps, timeoutMs, config, stopped).then((outcome) => ({ id, step, outcome })));
@@ -115,7 +119,7 @@ export async function runChain(request, env, deps, config) {
     let timer;
     const waits = [...running.values()];
     // One more model at most stands by a slow one.
-    if (running.size === 1 && attempts < steps.length && Number.isFinite(hedgeMs)) {
+    if (running.size === 1 && attempts < most && Number.isFinite(hedgeMs)) {
       waits.push(new Promise((resolve) => { timer = setTimeout(() => resolve(null), hedgeMs); }));
     }
     const done = await Promise.race(waits);
@@ -130,9 +134,17 @@ export async function runChain(request, env, deps, config) {
       return { ok: true, result: done.outcome.value, provider: done.step.provider, model: done.step.model, attempts };
     }
     outcomes.push(done.outcome.kind);
-    if (running.size === 0) startNext();
+    tried.push(done.outcome.status ?? 0);
+    if (running.size === 0) {
+      if (attempts === steps.length) {
+        // An empty allowance or a refusal does not change in a second; an overload does.
+        if (!outcomes.includes('unavailable')) break;
+        if (most > attempts) await new Promise((resolve) => { setTimeout(resolve, again); });
+      }
+      startNext();
+    }
   }
-  if (outcomes.every((k) => k === 'rejected')) return { ok: false, code: 'UPSTREAM_REJECTED' };
+  if (outcomes.every((k) => k === 'rejected')) return { ok: false, code: 'UPSTREAM_REJECTED', tried };
   const allQuota = outcomes.every((k) => k === 'quota');
-  return { ok: false, code: allQuota ? 'QUOTA_EXHAUSTED' : 'PROVIDERS_UNAVAILABLE' };
+  return { ok: false, code: allQuota ? 'QUOTA_EXHAUSTED' : 'PROVIDERS_UNAVAILABLE', tried };
 }

@@ -11,11 +11,9 @@ export function buildGroqRequest(step, request, apiKey, baseUrl) {
     temperature: 0,
     reasoning_effort: step.reasoningEffort,
     include_reasoning: false,
-    response_format: {
-      type: 'json_schema',
-      json_schema: { name: 'yanit', schema: request.schema, strict: true },
-    },
   };
+  if (step.search) Object.assign(body, { tools: [{ type: 'browser_search' }], tool_choice: 'required' });
+  else body.response_format = { type: 'json_schema', json_schema: { name: 'yanit', schema: request.schema, strict: true } };
   return {
     url: baseUrl,
     init: {

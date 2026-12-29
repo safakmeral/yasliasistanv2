@@ -24,7 +24,7 @@ class CloudConfigTest {
             "https://evilworkers.dev",
             "https://user@vekil.ornek.workers.dev",
             "https://vekil.ornek.workers.dev:8443",
-            "https://vekil.ornek.workers.dev/v1/generate",
+            "https://vekil.ornek.workers.dev/v1/agent",
             "https://vekil.ornek.workers.dev/?x=1",
             "https://-bad.workers.dev",
             "vekil.ornek.workers.dev",

@@ -2,7 +2,7 @@
 // Nothing here logs; request/response bodies are never written anywhere.
 // Only the validated fields are forwarded; client headers (IP etc.) are not.
 
-import { ACCESS_CODES_NAME, AGENT_PATH, DEFAULT_CONFIG, ENDPOINT_PATH, LISTEN_PATH } from './config.js';
+import { ACCESS_CODES_NAME, AGENT_PATH, DEFAULT_CONFIG, LISTEN_PATH, RESEARCH_PATH } from './config.js';
 import { matchAccessCode, parseAccessCodes, readBearer } from './auth.js';
 import { SlidingWindowLimiter } from './rateLimit.js';
 import { validateRequestBody } from './validate.js';
@@ -28,17 +28,18 @@ export function createHandler({
   switchTo = (webSocket, headers) => new Response(null, { status: 101, webSocket, headers }),
   config = DEFAULT_CONFIG,
 } = {}) {
-  const limiter = new SlidingWindowLimiter(config.rateLimit);
-  const listenLimiter = new SlidingWindowLimiter(config.listenRateLimit);
-  const agentLimiter = new SlidingWindowLimiter((config.agent ?? config).rateLimit);
-  const agentConfig = { ...config, ...config.agent };
+  const doors = {
+    [AGENT_PATH]: { config, limiter: new SlidingWindowLimiter(config.rateLimit) },
+    [RESEARCH_PATH]: { config: { ...config, ...config.research }, limiter: new SlidingWindowLimiter(config.research.rateLimit) },
+    [LISTEN_PATH]: { config, limiter: new SlidingWindowLimiter(config.listenRateLimit) },
+  };
   const deps = { fetchImpl, now, switchTo };
 
   return async function handle(request, env) {
-    const url = new URL(request.url);
-    const listening = url.pathname === LISTEN_PATH;
-    const agent = url.pathname === AGENT_PATH;
-    if (!listening && !agent && url.pathname !== ENDPOINT_PATH) return errorResponse('NOT_FOUND');
+    const path = new URL(request.url).pathname;
+    if (!Object.hasOwn(doors, path)) return errorResponse('NOT_FOUND');
+    const { config: used, limiter } = doors[path];
+    const listening = path === LISTEN_PATH;
     const method = listening ? 'GET' : 'POST';
     if (request.method !== method) return errorResponse('METHOD_NOT_ALLOWED', {}, { allow: method });
 
@@ -47,7 +48,7 @@ export function createHandler({
     const codeIndex = await matchAccessCode(readBearer(request), codes);
     if (codeIndex < 0) return errorResponse('UNAUTHORIZED');
 
-    const gate = (listening ? listenLimiter : agent ? agentLimiter : limiter).take(`code:${codeIndex}`, now());
+    const gate = limiter.take(`code:${codeIndex}`, now());
     if (!gate.allowed) {
       return errorResponse(
         'RATE_LIMITED',
@@ -62,18 +63,17 @@ export function createHandler({
     if (!contentType.toLowerCase().startsWith('application/json')) {
       return errorResponse('UNSUPPORTED_MEDIA_TYPE');
     }
-    const used = agent ? agentConfig : config;
     const body = await readBody(request, used.limits);
     if (body.tooLarge) return errorResponse('PAYLOAD_TOO_LARGE');
     if (body.invalid) return errorResponse('INVALID_REQUEST');
 
-    // Only the agent's door knows `pick`: this one model alone, no other behind it.
+    // `pick`: this one model alone, no other behind it.
     let chosen = used;
-    if (agent && body.parsed && Object.hasOwn(body.parsed, 'pick')) {
+    if (body.parsed && Object.hasOwn(body.parsed, 'pick')) {
       const { pick, ...rest } = body.parsed;
       const step = Number.isInteger(pick) ? used.modelChain[pick] : undefined;
       if (!step) return errorResponse('INVALID_REQUEST', { field: 'pick' });
-      chosen = { ...used, modelChain: [step] };
+      chosen = { ...used, modelChain: [step], timeouts: { ...used.timeouts, againMs: undefined } };
       body.parsed = rest;
     }
 
@@ -83,7 +83,7 @@ export function createHandler({
     }
 
     const outcome = await runChain(checked.value, env, deps, chosen);
-    if (!outcome.ok) return errorResponse(outcome.code);
+    if (!outcome.ok) return errorResponse(outcome.code, outcome.tried ? { tried: outcome.tried } : {});
     return successResponse(outcome);
   };
 }

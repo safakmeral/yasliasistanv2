@@ -1,10 +1,9 @@
 // End-to-end tests of the G-33 acceptance criteria (providers are fake).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MODEL_CHAIN } from '../src/config.js';
-import { createHandler } from '../src/handler.js';
-import { ACCESS_CODE, ENV, fakeFetch, geminiOk, groqOk, handlerWith, makeRequest, status } from './helpers.js';
+import { ACCESS_CODE, ENV, TEST_CONFIG, geminiOk, groqOk, handlerWith, makeRequest, status } from './helpers.js';
 
+const MODEL_CHAIN = TEST_CONFIG.modelChain;
 const okRoutes = { 'gemini-3.5-flash-lite': () => geminiOk({ geri_okuma: 'tamam' }) };
 
 test('success: versioned contract', async () => {
@@ -34,11 +33,11 @@ test('missing ACCESS_CODES secret -> SERVER_MISCONFIGURED, never open access', a
   assert.equal((await res.json()).error, 'SERVER_MISCONFIGURED');
 });
 
-test('rate limit: burst above 20/min rejected with Retry-After', async () => {
+test('rate limit: burst above the limit rejected with Retry-After', async () => {
   let t = 0;
   const { handle } = handlerWith(okRoutes, { now: () => t });
-  for (let i = 0; i < 20; i++) {
-    t = i * 100;
+  for (let i = 0; i < TEST_CONFIG.rateLimit.maxRequests; i++) {
+    t = i * 10;
     assert.equal((await handle(makeRequest(), ENV)).status, 200);
   }
   t = 2_100;
@@ -74,7 +73,7 @@ test('non-JSON content type (e.g. multipart image upload) -> 415', async () => {
 
 test('oversized body -> 413', async () => {
   const { handle } = handlerWith(okRoutes);
-  const res = await handle(makeRequest({ rawBody: `{"v":1,"user":"${'a '.repeat(20_000)}"}` }), ENV);
+  const res = await handle(makeRequest({ rawBody: `{"v":1,"user":"${'a '.repeat(60_000)}"}` }), ENV);
   assert.equal(res.status, 413);
 });
 
@@ -86,7 +85,7 @@ test('malformed JSON -> 400', async () => {
 
 test('routing: wrong path 404, wrong method 405', async () => {
   const { handle } = handlerWith(okRoutes);
-  assert.equal((await handle(makeRequest({ path: '/' }), ENV)).status, 404);
+  for (const path of ['/', '/v1/generate']) assert.equal((await handle(makeRequest({ path }), ENV)).status, 404);
   assert.equal((await handle(makeRequest({ method: 'GET' }), ENV)).status, 405);
 });
 
@@ -106,7 +105,7 @@ test('all providers out of quota -> distinguishable QUOTA_EXHAUSTED with on_devi
   const { handle } = handlerWith(Object.fromEntries(MODEL_CHAIN.map((s) => [s.model, () => status(429)])));
   const res = await handle(makeRequest(), ENV);
   assert.equal(res.status, 503);
-  assert.deepEqual(await res.json(), { v: 1, ok: false, error: 'QUOTA_EXHAUSTED', on_device: true });
+  assert.deepEqual(await res.json(), { v: 1, ok: false, error: 'QUOTA_EXHAUSTED', on_device: true, tried: [429, 429, 429, 429, 429] });
 });
 
 test('all providers failing (not quota) -> PROVIDERS_UNAVAILABLE', async () => {
@@ -117,7 +116,7 @@ test('all providers failing (not quota) -> PROVIDERS_UNAVAILABLE', async () => {
 });
 
 test('provider error text, keys and request text never reach the client', async () => {
-  const handle = createHandler({ fetchImpl: fakeFetch(Object.fromEntries(MODEL_CHAIN.map((m) => [m.model, () => status(400)]))) });
+  const { handle } = handlerWith(Object.fromEntries(MODEL_CHAIN.map((m) => [m.model, () => status(400)])));
   const text = await (await handle(makeRequest(), ENV)).text();
   for (const secret of ['SECRET_ECHO', ENV.GEMINI_API_KEY, ENV.GROQ_API_KEY, ACCESS_CODE, '[KISI_1]']) {
     assert.ok(!text.includes(secret), `leaked ${secret}`);

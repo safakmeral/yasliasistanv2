@@ -94,7 +94,7 @@ Kod zaten hiçbir şey yazmaz ve ayar dosyasında günlükler kapalıdır; yine 
 ### 2.9 Deneme isteği (kabul adımı)
 PowerShell'de aşağıdakini çalıştırın; `ADRES` yerine 2.7'deki adresi, `KOD` yerine erişim kodunuzu yazın:
 ```
-curl.exe -s -X POST "ADRES/v1/generate" -H "content-type: application/json" -H "authorization: Bearer KOD" -d '{\"v\":1,\"system\":\"Kisa JSON cevap ver.\",\"user\":\"Merhaba de.\",\"schema\":{\"type\":\"object\",\"properties\":{\"geri_okuma\":{\"type\":\"string\"}},\"required\":[\"geri_okuma\"]}}'
+curl.exe -s -X POST "ADRES/v1/agent" -H "content-type: application/json" -H "authorization: Bearer KOD" -d '{\"v\":1,\"system\":\"Kisa JSON cevap ver.\",\"user\":\"Merhaba de.\",\"schema\":{\"type\":\"object\",\"properties\":{\"geri_okuma\":{\"type\":\"string\"}},\"required\":[\"geri_okuma\"]}}'
 ```
 - Beklenen: `{"v":1,"ok":true,"result":{"geri_okuma":"..."},"provider":"gemini",...}`
 - `UNAUTHORIZED`: erişim kodu yanlış yazıldı.
@@ -105,7 +105,7 @@ curl.exe -s -X POST "ADRES/v1/generate" -H "content-type: application/json" -H "
 ### 2.10 Uygulamaya bağlama (G-34)
 Adres ve kod **APK'ya gömülmez**; telefonda bir kez elle girilir. Girilmezse internet yardımı tamamen kapalıdır: asistan yalnız telefonun içinde çalışır ve buluta gerekecek bir istekte "internet yardımı bu telefonda henüz kurulmadı" der.
 1. Telefonda uygulamayı açın. Ana ekranda aşağı kaydırıp **İnternet yardımı bağlantısı** düğmesine dokunun.
-2. **Sunucu adresi** alanına 2.7'deki adresi yazın: `https://yasli-asistan-vekil.<alt-adiniz>.workers.dev` (sonuna `/v1/generate` eklemeyin; uygulama kendisi ekler). Yalnız `https://` ile başlayan ve `.workers.dev` ile biten adres kabul edilir; başka alan adı güvenlik gereği girilemez.
+2. **Sunucu adresi** alanına 2.7'deki adresi yazın: `https://yasli-asistan-vekil.<alt-adiniz>.workers.dev` (sonuna `/v1/agent` eklemeyin; uygulama kendisi ekler). Yalnız `https://` ile başlayan ve `.workers.dev` ile biten adres kabul edilir; başka alan adı güvenlik gereği girilemez.
 3. **Erişim kodu** alanına 2.5'teki kodu yazın (yazarken nokta olarak görünür, kaydettikten sonra bir daha gösterilmez).
 4. **Kaydet**'e basın. "Kaydedildi" yazısını görün; ekranın üstünde "Bağlı sunucu: …" çıkar.
 5. İnternet yardımının çalışması için ayrıca **Gizlilik ve izinler** ekranında "bulut/yurt dışı aktarım" iznini vermiş olmalısınız (G-30). İzin yoksa hiçbir istek gönderilmez.

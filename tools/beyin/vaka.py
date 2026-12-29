@@ -40,7 +40,7 @@ C+=[
 ("anahtar",U("Ekran koruyucu özelliğini etkinleştir",['uygulama_ac Ayarlar → ekran değişti','dokun 15 "Ekran" → ekran değişti','dokun 19 "Ekran koruyucu" → ekran değişti'],"Ayarlar",'düğme "Yukarı git"','yazı "Ekran koruyucu"','anahtar "Kapalı" kapalı','seçenek "Renkler" seçili','düğme "Ön izleme"'),ilk("dokun",3)),
 ("fazlasi",U("ekrandaki izin isteğini onayla",['dokun 5 "İzin ver" → ekran değişti'],"Örnek Kart",'yazı "Telefon numaranız"','yazı "+90"','kutu "5XX XXX XX XX" (boş)','düğme "Devam et"'),lambda e:ilk("bitti")(e)),
 ]
-M=["zincir","3.5lite-min","3.1lite-low","3.5lite-low"]
+M=["zincir","3.5lite-low","3.1lite-low","3.5lite-min"] # ilki telefondaki gibi butun zincir, oburleri tek model
 if __name__=="__main__":
     for i,m in enumerate(M):
-        json.dump({"gap":3000,"ask":[{"v":1,"system":SYS,"user":u,"schema":SCH,"pick":i} for _,u,_ in C]},open(f"g{i}.json","w",encoding="utf8"),ensure_ascii=False)
+        json.dump({"gap":3000,"ask":[{"v":1,"system":SYS,"user":u,"schema":SCH,**({"pick":i-1} if i else {})} for _,u,_ in C]},open(f"g{i}.json","w",encoding="utf8"),ensure_ascii=False)

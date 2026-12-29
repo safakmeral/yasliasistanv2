@@ -13,7 +13,7 @@ import java.io.File
 
 /**
  * DEBUG BUILDS ONLY: asks the agent models about written, made-up screens. Reads `files/live/<s>.json`
- * (`gap` ms between requests, `ask`: the request bodies) and writes each answer with its time to `<s>.out`.
+ * (`gap` ms between requests, `door`: agent or research, `ask`: the request bodies) and writes each answer with its time to `<s>.out`.
  * No screen of the phone is read and nothing is touched.
  */
 class AgentProbe : BroadcastReceiver() {
@@ -28,7 +28,7 @@ class AgentProbe : BroadcastReceiver() {
                 for (i in 0 until asks.length()) {
                     val begin = SystemClock.elapsedRealtime()
                     val line = runCatching {
-                        HttpGateway().postJson("https://${cloud.address.host}/v1/agent", cloud.accessCode.value, asks.getJSONObject(i).toString().toByteArray(), 5_000, 20_000)
+                        HttpGateway().postJson("https://${cloud.address.host}/v1/${script.optString("door", "agent")}", cloud.accessCode.value, asks.getJSONObject(i).toString().toByteArray(), 5_000, 20_000)
                             .let { JSONObject().put("code", it.code).put("body", it.body) }
                     }.getOrElse { JSONObject().put("code", 0).put("body", it.javaClass.simpleName) }
                     val took = SystemClock.elapsedRealtime() - begin
