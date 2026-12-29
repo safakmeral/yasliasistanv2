@@ -22,7 +22,7 @@ Bağımlılık yok. Test: `proxy` klasöründe `node --test` (Node 20+).
 
 ## Sözleşme (v1)
 
-`POST /v1/agent`: ekran ajanının tek adımı. `POST /v1/research`: bir işin yolunu internette arar; gövde aynı, `result` alanı `{ "text": "..." }`.
+`POST /v1/agent`: ekran ajanının tek adımı. `POST /v1/research`: bir işin yolunu internette arar; gövde aynı, `result` alanı `{ "text": "..." }`. `POST /v1/advise`: takılan iş baştan düşünülür; gövde ve cevap `/v1/agent` ile aynı, daha çok düşünen zincir kullanılır (`ADVISE_CHAIN`).
 
 Başlıklar: `Content-Type: application/json`, `Authorization: Bearer <erişim kodu>`
 

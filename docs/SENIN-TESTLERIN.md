@@ -41,6 +41,19 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | Z4 | Bir uygulamada nasıl yapıldığını senin de bilmediğin bir iş iste | İnternette araştırır, sonra yapar ya da neden olmadığını söyler. Yarım dakika sürebilir | Bulup yapması bir kez görüldü ("Otomatik yeniden başlat" sayfası, 56 sn); bulamayınca "yok" demesi de denendi | |
 | Z5 | "Bunu aklında tut: hesap makinesi deyince birim dönüştürücüyü istiyorum". Kapat, sonra "hesap makinesini aç" | Birim dönüştürücü açılır. "Hesap makinesiyle ilgili söylediğimi unut" deyince unutur | Sessiz denendi | |
 
+## 0e. 20. sürüm: 29.12 akşamı söylediklerin
+
+| No | Dene | Beklenen | Claude'un denediği | Sonuç |
+|---|---|---|---|---|
+| U1 | Trakya Kampüs'te "yoklamaya nasıl girilir?" | Dolu şifreyi sormadan girer, yoklama sayfasını açar. İkinci kez daha hızlıdır | Sessiz denendi: 29 sn, ikincisi 13 sn | |
+| U2 | Zor ya da hiç girmediğin bir uygulamada bir iş iste | Aynı yerde dönüp durmaz. Bulamazsa ne aradığını anlatan bir soru sorar; cevabınla sürdürür ve sonraki sefer hatırlar | Uygulamada olmayan bir şey istendi: 3 sn'de "hangi uygulamada?" diye sordu. Cevabınla sürdürmesi telefonda **denenmedi** | |
+| U3 | WhatsApp açıkken "durum güncellemelerini aç" | WhatsApp'ın içindeki Güncellemeler açılır, telefon ayarları değil | YouTube içinde "abonelikleri göster" ile denendi (19 sn); WhatsApp'ta **denenmedi** | |
+| U4 | "Kendi sesini aç", sonra "AI asistan sesini fulle" | Yalnız Levi'nin sesi değişir; zil ve medya aynı kalır | Yalnız birim testi (ses çıkmaması için) | |
+| U5 | Ayarlar'daki ses sayfasında bir çubuğu yüzdeyle söyle ("medyayı yüzde altmış yap") | Çubuk söylediğin yere gelir, öbürleri değişmez | Parlaklık çubuğuyla denendi: %40 istendi, %42 oldu | |
+| U6 | Birim dönüştürücüyü açık bırak, "bundan sonra hesap makinesi deyince normal hesap makinesini aç" de, sonra "hesap makinesini aç" | Normal hesap makinesi açılır | Dönüştürücü açık bırakılıp denendi: normal hesap makinesi açıldı | |
+| U7 | İstanbulkart'ta kayıtlı olmayan numarayı iste | "Numaranız bende kayıtlı değil, söylerseniz ben yazarım" der | Yalnız ölçümde | |
+| U8 | Levi'yi birkaç gün kullan, "Beni açan sesleri sakla" açık kalsın | Kendi kendine açılma azalır. "Liva"yı duymadığı olursa söyle | 5 boş açılışın hepsini yeni kural kesiyor; gerçek sesle **denenmedi** | |
+
 ## 0d. 19. sürüm: iki telefon
 | No | Ne yapacaksın | Ne olmalı | Durum | Sonuç |
 |---|---|---|---|---|
@@ -66,7 +79,7 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | S1 | Eksik 16 kayıt (uzak 8, televizyon 8), normal sesle | Hepsi ilk seferde alınır, sayı 30 / 30 olur | Çok kısık bilgisayar sesiyle 8 / 8 alındı; gerçek ses ve uzaklık **denenmedi** | |
 | S2 | "Kapan" de, ışık söner sönmez "Liva" | Yeniden açılır | Bilgisayar sesiyle: hemen ardından çoğu kez duydu, 1. saniye civarında bazen kaçırdı | |
 
-| S3 | Evde: Ayarlar → "Liva" diye seslenme → **Beni açan sesleri sakla**. Birkaç gün normal kullan; kendi kendine açılırsa bir şey yapma | Ses telefonda saklanır (en çok 40). Kabloyu takıp "açılışlara bak" yaz; nedenine birlikte bakarız, sonra kapatınca hepsi silinir | Bilgisayar sesiyle denendi: iki açılış saklandı, kapatınca silindi | |
+| S3 | Evde: Ayarlar → "Liva" diye seslenme → **Beni açan sesleri sakla**. Birkaç gün normal kullan; kendi kendine açılırsa bir şey yapma | Ses telefonda saklanır (boşuna açılanların son 200'ü, ötekilerin son 40'ı). Kabloyu takıp "açılışlara bak" yaz; nedenine birlikte bakarız, sonra kapatınca hepsi silinir | Bilgisayar sesiyle denendi: iki açılış saklandı, kapatınca silindi | |
 | S4 | Zil çok kısıkken ya da telefon sessizdeyken "sesliye al" | Zil ve bildirim duyulur düzeye (%55) çıkar; zaten yüksekse değişmez, alarm değişmez | Yalnız birim testi; telefonda **denenmedi** (zili açar) | |
 | S5 | "Sessize al", sonra "sesliye al" | Zil eski düzeyine döner | Yalnız birim testi; **denenmedi** | |
 | S6 | Medya sesi tamamen kapalıyken bir şarkı iste | Şarkı açılır ve ses duyulur (%40) | Yalnız birim testi; **denenmedi** | |

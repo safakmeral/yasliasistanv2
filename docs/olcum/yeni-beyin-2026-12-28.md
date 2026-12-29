@@ -56,3 +56,22 @@ Son deneme, iki düzeltmeden sonradır: aynı ekranda aynı şeyi yinelemek tak�
 ## Ek: arama ve WhatsApp mesajı, son soruya kadar (29.12.2026)
 
 Bilgisayar sesiyle, sessiz telefonda birer kez denendi; cevap "hayır". Arama sorusu cümle anlaşıldıktan 1,3 sn, mesaj sorusu 2,4 sn sonra başladı. İkisinde de kişi doğruydu, "hayır" gelince iş bırakıldı. Çağrı başlamadı, WhatsApp öne gelmedi. "Evet" cevabıyla gerçek arama ve gönderme denenmedi.
+
+## Ek: bağlam, takılma ve çubuk (29.12.2026 akşamı)
+
+İstem ölçümü (`tools/beyin`, 35 soru, beşi yeni): 32 doğru, hata yok, ortanca süre 2,2 sn. Üç yanlışın biri fazla sıkı ölçüttü; öbür ikisi (uydurulan numara, kayıtlı numara) kodla önlendi, sonra yeniden ölçülmedi.
+
+Telefonda bilgisayar sesiyle, sessiz (Samsung A15):
+
+| İstek | Sonuç | Süre |
+|---|---|---|
+| Kampüs: yoklama, ilk kez | Bir kez takıldı, öneriyle buldu: "Aktif yoklamanız bulunmamaktadır" | 29,3 sn |
+| Aynısı, ikinci kez | Hatırladığı yoldan | 13,1 sn |
+| Kampüs açıkken "abonelikleri aç" (uygulamada yok) | Dolaştı, sonra dürüstçe bırakıldı. Bunun üzerine ikinci takılmada soru eklendi | 118 sn |
+| Hesap makinesi açıkken "kayıtlı şablonlarımı aç" (uygulamada yok; yeni sürüm) | Hiç gezinmeden sordu: "Kayıtlı şablonlar hangi uygulamada?" Cevap verilmedi, bırakıldı | soru 3 sn'de |
+| Birim dönüştürücü açık bırakılmışken "hesap makinesini aç" | Normal hesap makinesi açıldı | ölçülmedi |
+| YouTube açıkken "abonelikleri göster" | Uygulamada kaldı, doğru sekme açıldı | 19,0 sn |
+| YouTube açıkken "bildirimleri aç" | Uygulamada kaldı, YouTube'un bildirim ayarlarına gelip sordu; hangi anlamın istendiği belirsiz | ölçülmedi |
+| Parlaklık çubuğunu %40 yap | %42 oldu. İlk ayar yetti, ama üç kez daha ayarladı; düzeltilince bir kez ayarlayıp bitirdi | 25,3 → 13,3 sn |
+
+Her satır bir ya da iki denemedir; başarı oranı göstermez.

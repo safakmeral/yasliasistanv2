@@ -8,6 +8,7 @@ import tr.yasliasistan.core.dialog.VoiceCommands
 import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.wake.CallGate
 import tr.yasliasistan.core.wake.WakePhrase
+import tr.yasliasistan.core.wake.WordLevel
 import tr.yasliasistan.speech.ears.SmallEar
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
@@ -75,10 +76,12 @@ class WakeListener(
                 tail.append(frame, length)
                 if (called) return // only the sound for the turn that opens now
                 val score = spotter?.hear(frame, length) ?: -1f
-                if (score >= 0 && gate.isCall(score, SystemClock.elapsedRealtime())) {
+                val sound = if (score >= 0 && gate.isCall(score, SystemClock.elapsedRealtime())) tail.since(tail.heard - KEPT) else null
+                val above = sound?.let(WordLevel::above)
+                if (sound != null) SafeLog.event(TAG, "called, score=${(score * 100).toInt()} above the room=${above?.toInt()}")
+                if (sound != null && (above == null || above >= WordLevel.LEAST)) {
                     called = true
-                    SafeLog.event(TAG, "called, score=${(score * 100).toInt()}")
-                    CallSounds.keep?.invoke("model", (score * 100).toInt(), tail.since(tail.heard - KEPT))
+                    CallSounds.keep?.invoke("model", (score * 100).toInt(), sound)
                     val from = tail.heard - AFTER_WORD
                     main.post { if (recorder === own) woken(own, tail, from) }
                     return
