@@ -24,21 +24,33 @@ class EchoAndLessonsTest {
 
     @Test
     fun `a way that worked is offered for a similar goal only`() {
-        lessons.worked("Kart uygulamasında bakiyeyi göster", listOf("uygulamayı aç", "\"Kartlarım\" düğmesine dokun"))
+        lessons.worked("Kart uygulamasında bakiyeyi göster", listOf("uygulama_ac Kart", "dokun Kartlarım"))
         assertEquals(1, lessons.notesFor("kart uygulamasındaki bakiyemi göster").lines.size)
         assertTrue(lessons.notesFor("yarın için otobüs bileti bul").lines.isEmpty())
     }
 
+    /** A goal that is only like it is told the way, but nothing is pressed because of it. */
+    @Test
+    fun `only the way to the same goal is followed by itself`() {
+        lessons.worked("Bu sayfada devam düğmesine bas", listOf("dokun Devam et"))
+        assertTrue(lessons.notesFor("bu sayfada devam düğmesine bas").lines.isEmpty())
+        lessons.worked("Kart uygulamasında hesabımı açıp bakiyemi göster", listOf("uygulama_ac Kart", "dokun Hesabım"))
+        assertEquals("Hesabım", lessons.notesFor("kart uygulamasında hesabımı açıp bakiyeyi göster").after(listOf("uygulama_ac Kart"))?.text)
+        val other = lessons.notesFor("kart hesabımı aç")
+        assertEquals(1, other.lines.size)
+        assertEquals(null, other.after(listOf("uygulama_ac Kart")))
+    }
+
     @Test
     fun `the last way to the same goal replaces the one before`() {
-        lessons.worked("Kart bakiyesi", listOf("eski yol"))
-        lessons.worked("Kart bakiyesi", listOf("yeni yol"))
+        lessons.worked("Kart bakiyesi", listOf("uygulama_ac eski yol"))
+        lessons.worked("Kart bakiyesi", listOf("uygulama_ac yeni yol"))
         assertTrue(lessons.notesFor("Kart bakiyesi").lines.single().endsWith("yeni yol"))
     }
 
     @Test
     fun `a way that led nowhere is forgotten and what is said later counts`() {
-        lessons.worked("Örnek uygulamasında dili değiştir", listOf("yol"))
+        lessons.worked("Örnek uygulamasında dili değiştir", listOf("uygulama_ac Örnek"))
         lessons.wrong("Kart bakiyesini göster")
         assertEquals(1, lessons.notesFor("örnek uygulamasında dili değiştir").lines.size)
         lessons.wrong("örnek uygulamasının dilini değiştir")
@@ -54,7 +66,7 @@ class EchoAndLessonsTest {
         lessons.remember("Ayşe derse kardeşidir, numarası 0555 111 22 33")
         assertTrue("Ayşe" in lessons.told())
         assertFalse("111 22 33" in lessons.told())
-        lessons.worked("Kart bakiyesi", listOf("dokun 15 \"Ekran\""))
+        lessons.worked("Kart bakiyesi", listOf("uygulama_ac Ayarlar", "dokun 15 \"Ekran\""))
         assertTrue(lessons.notesFor("Kart bakiyesi").lines.isEmpty())
         kept["plan_notes_brain_ways"] = "{bozuk"
         assertTrue(lessons.notesFor("Kart bakiyesi").lines.isEmpty())

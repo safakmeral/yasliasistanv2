@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** What is known about a job before it begins: for the model to read, and the steps of [ways] that worked. */
+/** What is known about a job before it begins: for the model to read, and the steps of [ways] that led to this very goal. */
 class Notes(val lines: List<String> = emptyList(), private val ways: List<List<String>> = emptyList()) {
     /** The button that came next, when all of [done] was the beginning of a known way. */
     fun after(done: List<String>): AgentMove? = ways.firstOrNull { it.size > done.size && it.subList(0, done.size) == done }
@@ -33,13 +33,13 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
     fun notesFor(goal: String): Notes {
         val words = keys(goal)
         val ways = ways().map { it to alike(keys(it.goal), words) }.filter { it.second >= ALIKE }.sortedByDescending { it.second }.take(2).map { it.first }
-        return Notes(ways.map { "\"${it.goal}\" için bu telefonda işe yarayan yol: " + it.steps.joinToString("; ") } + rules().filter { r -> keys(r).count { it in words } >= 2 }.takeLast(3).map { "Kullanıcının söylediği: $it" }, ways.map { it.steps })
+        return Notes(ways.map { "\"${it.goal}\" için bu telefonda işe yarayan yol: " + it.steps.joinToString("; ") } + rules().filter { r -> keys(r).count { it in words } >= 2 }.takeLast(3).map { "Kullanıcının söylediği: $it" }, ways.filter { same(it.goal, goal) }.map { it.steps })
     }
 
     /** [goal] and [steps] hold nothing personal any more ([Personal]). The way before to the same goal gives way. */
     @Synchronized
     fun worked(goal: String, steps: List<String>) {
-        if (steps.isEmpty() || steps.size > LONGEST) return
+        if (!usable(steps) || steps.size > LONGEST) return
         store(ways().filterNot { same(it.goal, goal) } + Way(goal, steps))
     }
 
@@ -73,10 +73,15 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
         runCatching {
             Json.parseToJsonElement(stored).jsonArray.map { w ->
                 Way(w.jsonObject.getValue("goal").jsonPrimitive.content, w.jsonObject.getValue("steps").jsonArray.map { it.jsonPrimitive.content })
-                // Until 28.12.2026 steps were kept with line numbers and contents ("dokun 15 ..."): of no use, and personal.
-            }.filterNot { w -> w.steps.any(NUMBERED::containsMatchIn) }
+            }.filter { usable(it.steps) }
         }.getOrNull()
     }.orEmpty()
+
+    /**
+     * A way that begins on whatever was in front leads nowhere from another page. Until 28.12.2026 steps were kept
+     * with line numbers and contents ("dokun 15 ..."): of no use, and personal.
+     */
+    private fun usable(steps: List<String>) = OPENS.any { steps.firstOrNull().orEmpty().startsWith(it) } && steps.none(NUMBERED::containsMatchIn)
 
     private fun store(ways: List<Way>) = save(WAYS, buildJsonArray {
         ways.takeLast(MOST_WAYS).forEach { w ->
@@ -100,6 +105,7 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
         // The prefix is the one the consent for remembering also erases.
         const val WAYS = "plan_notes_brain_ways"
         const val RULES = "plan_notes_brain_rules"
+        val OPENS = listOf(MoveKind.OPEN_APP.wire, MoveKind.OPEN_SETTING.wire)
         val NUMBERED = Regex("^[a-z_]+ \\d")
         const val ALIKE = 0.7
         const val LONGEST = 15
