@@ -93,6 +93,24 @@ class BrainTest {
         assertTrue("kullanıcı kendisi bastı" in phone.asked.single())
     }
 
+    /** Phone, 29.12.2026: the same row was tapped for 40 seconds before the way was looked up. */
+    @Test fun theSameThingOnTheSameScreenAgainIsBeingLost() {
+        val p = Phone(mutableListOf(move("dokun", 1), move("dokun", 1), move("dokun", 1), move("bitti")), screen(el(1, ElementRole.BUTTON, "Profil")))
+        assertTrue(ScreenAgent(p).run("dil ayarını bul") is AgentResult.Done)
+        assertTrue("takıldın" !in p.asked[2])
+        assertTrue("takıldın" in p.asked[3])
+    }
+
+    /** What the internet said is tried before the job is given up, but only once. */
+    @Test fun aFoundWayIsNotGivenUpUntried() {
+        val page = screen(el(1, ElementRole.BUTTON, "Profil"))
+        val p = Phone(mutableListOf(move("arastir", metin = "dil nasıl değişir"), move("olmadi", metin = "yok"), move("dokun", 1), move("bitti")), page)
+        assertTrue(ScreenAgent(p).run("dili değiştir") is AgentResult.Done)
+        assertTrue("yolu denemedin" in p.asked[2])
+        val q = Phone(mutableListOf(move("arastir", metin = "dil nasıl değişir"), move("olmadi", metin = "yok"), move("olmadi", metin = "telefonda yapılamıyor")), page)
+        assertEquals("telefonda yapılamıyor", (ScreenAgent(q).run("dili değiştir") as AgentResult.Failed).text)
+    }
+
     @Test fun halfANumberIsNoticedAndTypedAgain() {
         var typings = 0
         val p = Phone(mutableListOf(move("yaz", 1, "[TEL_1]"), move("yaz", 1, "[TEL_1]"), move("bitti", metin = "Yazdım")), screen(el(1, ElementRole.TEXT_FIELD, null, editable = true))) { t -> if (++typings <= 3) t.take(3) else t }

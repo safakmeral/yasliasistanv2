@@ -320,10 +320,11 @@ internal object AgentCloud {
         return result?.let(AgentThought::read)
     }
 
-    /** Only the question goes out, without anything personal in it. */
+    /** Only the question goes out, without anything personal in it, and whose Android it is: every maker has menus of its own. */
     fun research(question: String): String? {
-        LiveTalk.trace?.invoke("research: $question")
-        val text = ask("research", AgentPrompt.RESEARCH, question, Json.parseToJsonElement(AgentPrompt.RESEARCH_SCHEMA))?.get("text")?.jsonPrimitive?.content
+        val asked = "$question (telefon: ${android.os.Build.MANUFACTURER}, Android ${android.os.Build.VERSION.RELEASE})"
+        LiveTalk.trace?.invoke("research: $asked")
+        val text = ask("research", AgentPrompt.RESEARCH, asked, Json.parseToJsonElement(AgentPrompt.RESEARCH_SCHEMA))?.get("text")?.jsonPrimitive?.content
         return text?.let(AgentPrompt::found)?.takeIf(String::isNotBlank)?.also { LiveTalk.trace?.invoke("found: $it") }
     }
 

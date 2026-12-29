@@ -39,3 +39,16 @@ Bilgisayar sesiyle okunmuş uydurma cümleler ve elle yazılmış uydurma ekranl
 | Örnek sayfada numara: 10 haneli / 0 isteyen / +90'lı kutu | - | 5,5 / 11,9 / 6,0 sn |
 
 "Soru", modele sorulan adım sayısıdır. Sunucu yavaşken kazanç kayboluyor: Chrome işi bir kez 17,9 sn (5 soru), hesap makinesi son sürümde 15,6 sn (3 soru, cevap başına 4,8 sn'ye kadar) sürdü. Bilinmeyen bir iş için araştırma bir kez uçtan uca çalıştı: 29,9 sn, "yerleşik yok" cevabı.
+
+## Ek: araştırıp bulduğunu ekranda uygulama (29.12.2026)
+
+Bilgisayar sesiyle, sessiz telefonda dört deneme (Samsung, Android 17):
+
+| İstek | Sonuç | Süre |
+|---|---|---|
+| Pilin döngü sayısını göster | Araştırdı, menüde olmadığını öğrendi, dürüstçe söyledi | 15 sn |
+| Gizli oyunu internetten araştır ve aç | Araştırma aracı yerine tarayıcıda arama açtı | ölçülmedi |
+| Gizli oyunu aç | Yaklaşık 40 sn aynı satırlara dokundu, geç araştırdı, yolu denemeden bıraktı | 46,5 sn |
+| Telefonun kendi kendine yeniden başlamasını ayarlayan sayfayı göster, bilmiyorsan araştır | Araştırdı (1,3 sn), bulduğu yolu izledi, doğru sayfada bitti; anahtarlar kapalı kaldı | 55,6 sn |
+
+Son deneme, iki düzeltmeden sonradır: aynı ekranda aynı şeyi yinelemek takılma sayılır, bulunan yol denenmeden bırakılmaz. Tek başarılı deneme başarı oranı göstermez. Cümlede "bilmiyorsan araştır" deniyordu. İlk 10 saniye yanlış Wi-Fi sayfasını üç kez açmakla geçti; araştırmaya, model bırakmak isteyince gidildi.

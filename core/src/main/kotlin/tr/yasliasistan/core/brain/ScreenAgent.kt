@@ -78,6 +78,9 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         val typing = Typing(numbers)
         val pages = SettingPages.like(wish, world.settingPages).map { it.label }
         var missed = 0
+        val before = HashSet<String>()
+        var again = 0
+        var untried = false
         var researched = 0
         var pushed = false
         val until = world.now() + MAX_MS
@@ -98,7 +101,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             // Only what is on the screen of an open app is sent; a bank's page never leaves the phone.
             val shown = if (world.closed(app) != null) "(bu uygulama asistana kapalı)" else ScreenText.of(screen.copy(elements = screen.elements.filter { world.closed(it.packageName) == null }), numbers)
             // Lost in the menus: a person would look it up now.
-            if (!pushed && researched == 0 && (missed >= MISSED || look >= LONG)) steps += "(takıldın)".also { pushed = true } + AgentPrompt.LOOK_UP
+            if (!pushed && researched == 0 && (missed >= MISSED || again >= AGAIN || look >= LONG)) steps += "(takıldın)".also { pushed = true } + AgentPrompt.LOOK_UP
             val told = AgentPrompt.user(goal, hints, pages, steps, world.nameOf(app), shown)
             val thought = world.think(AgentPrompt.system(told), told)
             if (world.stopped) return AgentResult.Stopped
@@ -110,6 +113,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             silent = 0
             SafeLog.event(TAG, "step ${steps.size}: ${thought.moves}")
             var seen: ScreenSnapshot = screen
+            // The very same screen and the same thing on it again: whatever changed in between led nowhere.
+            thought.moves.first().let { m -> if (m.kind in REPEATS && !before.add("${m.kind} ${m.on} ${m.text} ${shown.hashCode()}")) again++ }
             val moves = ArrayDeque(thought.moves)
             while (moves.isNotEmpty()) {
                 val move = moves.removeFirst().let { if (it.on == null) it.copy(on = called(it, seen)?.id) else it }
@@ -118,6 +123,11 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                     // A page that was only to be shown speaks for itself.
                     MoveKind.DONE -> return AgentResult.Done(if (showOnly) "" else numbers.show(move.text.orEmpty()), way.steps.map(personal::strip), personal.strip(numbers.hide(wish), typing.dictated))
                     MoveKind.GIVE_UP -> {
+                        if (untried) {
+                            untried = false
+                            steps += "olmadi \"${move.text.orEmpty()}\" → henüz bırakma: NOTLAR'daki yolu denemedin. Dene; notlar telefonda yapılamadığını söylüyorsa olmadi de"
+                            break
+                        }
                         if (pushed || researched > 0) return AgentResult.Failed(numbers.show(move.text ?: "Yapamadım."), lost = true)
                         pushed = true
                         steps += "olmadi \"${move.text.orEmpty()}\" → henüz bırakma" + AgentPrompt.LOOK_UP
@@ -128,6 +138,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                         val found = if (question.isBlank() || ++researched > MAX_RESEARCHED) null else world.research(question)
                         steps += "arastir \"$question\" → " + if (found == null) "bir şey bulunamadı, kendin dene" else "NOTLAR'a eklendi"
                         found?.let { hints += "İnternetten (\"$question\"): $it" }
+                        untried = found != null
                         break
                     }
                     MoveKind.ASK -> {
@@ -144,6 +155,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                         // A no is the end of the job, not the beginning of a way around it.
                         if (did.refused) return AgentResult.Stopped
                         steps += did.told
+                        untried = false
                         if (did.worked) way.add(move, seen) else if (move.kind != MoveKind.WAIT) missed++
                         if (did.lookAgain) {
                             // The model took a way that worked before: while the next button of it is there, it need not be asked.
@@ -338,9 +350,11 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         const val MAX_ASKED = 5
         const val MAX_RESEARCHED = 2
 
-        /** So many steps without effect, or looks at the screen, and the way is looked up. */
+        /** So many steps without effect, returns to the same place, or looks at the screen, and the way is looked up. */
         const val MISSED = 3
+        const val AGAIN = 2
         const val LONG = 9
+        val REPEATS = setOf(MoveKind.TAP, MoveKind.LONG_PRESS, MoveKind.SCROLL, MoveKind.OPEN_APP, MoveKind.OPEN_SETTING)
         const val SILENT_MS = 1_500L
         const val USER_MS = 60_000L
         const val LOOK_MS = 700L
