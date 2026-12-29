@@ -78,9 +78,10 @@ class CallGate(private val threshold: Float = THRESHOLD) {
     }
 
     companion object {
-        const val THRESHOLD = 0.8f
-        const val CLEARER = 0.86f
-        const val STRICT = 0.93f
+        // They belong to the models in assets/liva: measured together (docs/olcum/liva-2026-12-28.md), changed together.
+        const val THRESHOLD = 0.88f
+        const val CLEARER = 0.91f
+        const val STRICT = 0.94f
         private const val PAUSE_MS = 1_500L
         private const val STRICT_MS = 5 * 60_000L
     }

@@ -29,12 +29,12 @@ class CallGateTest {
     @Test
     fun onlyRepeatedMistakesMakeItMuchHarder() {
         gate.wasNoCall(0)
-        assertFalse(heard(0.82f, 10_000))
-        assertTrue(heard(0.88f, 20_000))
+        assertFalse(heard(0.89f, 10_000))
+        assertTrue(heard(0.92f, 20_000))
         gate.wasNoCall(30_000)
-        assertFalse(heard(0.9f, 40_000))
+        assertFalse(heard(0.92f, 40_000))
         assertTrue(heard(0.95f, 50_000))
-        assertTrue(heard(0.82f, 30_000 + 6 * 60_000))
+        assertTrue(heard(0.89f, 30_000 + 6 * 60_000))
     }
 
     @Test
@@ -42,6 +42,6 @@ class CallGateTest {
         gate.wasNoCall(0)
         gate.wasNoCall(1_000)
         gate.wasCall()
-        assertTrue(heard(0.82f, 5_000))
+        assertTrue(heard(0.89f, 5_000))
     }
 }

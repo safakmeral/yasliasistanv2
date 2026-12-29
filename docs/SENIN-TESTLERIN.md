@@ -52,6 +52,7 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | U5 | Ayarlar'daki ses sayfasında bir çubuğu yüzdeyle söyle ("medyayı yüzde altmış yap") | Çubuk söylediğin yere gelir, öbürleri değişmez | Parlaklık çubuğuyla denendi: %40 istendi, %42 oldu | |
 | U6 | Birim dönüştürücüyü açık bırak, "bundan sonra hesap makinesi deyince normal hesap makinesini aç" de, sonra "hesap makinesini aç" | Normal hesap makinesi açılır | Dönüştürücü açık bırakılıp denendi: normal hesap makinesi açıldı | |
 | U7 | İstanbulkart'ta kayıtlı olmayan numarayı iste | "Numaranız bende kayıtlı değil, söylerseniz ben yazarım" der | Yalnız ölçümde | |
+| U9 | "Liva"yı bir metre öteden ve televizyon açıkken normal sesle söyle, 10'ar kez say | Eskisinden belirgin daha çok duyar | Senin kayıtlarınla ölçüldü: uzak ve televizyonda 16'da 8 yerine 11; canlı sesle **denenmedi** | |
 | U8 | Levi'yi birkaç gün kullan, "Beni açan sesleri sakla" açık kalsın | Kendi kendine açılma azalır. "Liva"yı duymadığı olursa söyle | 5 boş açılışın hepsini yeni kural kesiyor; gerçek sesle **denenmedi** | |
 
 ## 0d. 19. sürüm: iki telefon
