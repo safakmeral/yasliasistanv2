@@ -1,4 +1,4 @@
-# Senin testlerin (Şafak), 28.12.2026 sürümü
+# Senin testlerin (Şafak), 29.12.2026 sürümü
 
 Uygulamanın adı Levi, ona **"Liva"** diye sesleniyorsun.
 
@@ -31,6 +31,15 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | Y9 | Levi'nin bilmediğini düşündüğün bir iş iste | Yolunu ekranda bulur ya da neden olmadığını söyler | Birkaç işle sessiz denendi | |
 | Y10 | WhatsApp'tan mesaj gönder | Okur, bir kez sorar, gönderir | **Denenmedi** | |
 | Y11 | Bir uygulama bildirim ya da depolama izni sorarken "Liva, izin ver" | Düğmeye kendisi basar, başka şeye dokunmaz | Örnek uygulamada sessiz denendi | |
+
+## 0a. 2. aşama: yeni gelenler (16. sürüm)
+| No | Yap | Beklenen | Durum | Sonuç |
+|---|---|---|---|---|
+| Z1 | İstanbulkart'ta numaranı yazdır; rakamların arasında biraz durabilirsin | Bitirmeni bekler, tamamını bir kerede yazar. Eksikse devamını sorar | Örnek sayfada sessiz denendi; İstanbulkart'ta **denenmedi** | |
+| Z2 | "Navigasyon çubuğu ayarlarını göster" ya da aklına gelen başka bir ayar sayfası | Sayfa birkaç saniyede açılır, ayar değişmez | Üç sayfayla sessiz denendi | |
+| Z3 | Biraz uğraştıran bir işi iki kez yaptır (ör. "Chrome'da adres çubuğunu alta alma ayarını göster") | İkincisi daha kısa sürer; internet yavaşsa fark az olur | Sessiz denendi | |
+| Z4 | Bir uygulamada nasıl yapıldığını senin de bilmediğin bir iş iste | İnternette araştırır, sonra yapar ya da neden olmadığını söyler. Yarım dakika sürebilir | Araştırıp "yok" demesi denendi; bulup yapması **görülmedi** | |
+| Z5 | "Bunu aklında tut: hesap makinesi deyince birim dönüştürücüyü istiyorum". Kapat, sonra "hesap makinesini aç" | Birim dönüştürücü açılır. "Hesap makinesiyle ilgili söylediğimi unut" deyince unutur | Sessiz denendi | |
 
 ## 0b. Önceki sürümlerden kalanlar
 Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denenmedi.

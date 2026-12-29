@@ -26,3 +26,16 @@ Bilgisayar sesiyle okunmuş uydurma cümleler ve elle yazılmış uydurma ekranl
 
 ## Ek: sayfa göstermek ile ayar değiştirmek (28.12.2026, gece)
 "Ekran koruyucu ayarını aç" için dört denemenin dördünde ajan kapalı anahtarı da açtı; isteme yazılan açık kural sonucu değiştirmedi. Hedefe "yalnız göster" eki konunca üç örnek, dörder deneme: 12/12 doğru. Aynı gün 23 örneklik tam koşuda 18 doğru, 4 sağlayıcı hatası (503), 1 yanlış (numarayı yeniden 0 ile yazma); bu koşu ekten önce yapıldı, sonra yinelenmedi.
+
+## Ek: 2. aşama (29.12.2026, gece)
+**503'ler:** `vaka.py` zinciri değil tek modeli soruyordu. Tek model 24 istekte 2 ve 5 kez 503 verdi; aynı 24 örnek gerçek zincirle 0 sağlayıcı hatası, 22 doğru. Yeni istemle 30 örnekte 27, düzeltmelerden sonra 30, son koşuda 28 doğru (ortanca 1,1 sn, en uzun 5 sn). İstem bu örneklere bakılarak düzeltildi, yani bağımsız bir başarı oranı değildir. Son koşuda günlük ücretsiz kota azalmıştı, cevapları yedek modeller verdi.
+
+**Telefonda (bilgisayar sesi, her satır bir ya da iki deneme):**
+| İş | Önce | Sonra |
+|---|---|---|
+| Ekran koruyucu ayarı sayfası | yaklaşık 15 sn | 3,9 sn |
+| Hesap makinesi, uzunluk birimi: ilk ve ikinci kez | 8,1 sn, 4 soru | 4,5 sn, 2 soru |
+| Chrome adres çubuğu ayarı: ilk ve ikinci kez | 14,9 sn, 6 soru | 9,2 sn, 3 soru |
+| Örnek sayfada numara: 10 haneli / 0 isteyen / +90'lı kutu | - | 5,5 / 11,9 / 6,0 sn |
+
+"Soru", modele sorulan adım sayısıdır. Sunucu yavaşken kazanç kayboluyor: Chrome işi bir kez 17,9 sn (5 soru), hesap makinesi son sürümde 15,6 sn (3 soru, cevap başına 4,8 sn'ye kadar) sürdü. Bilinmeyen bir iş için araştırma bir kez uçtan uca çalıştı: 29,9 sn, "yerleşik yok" cevabı.
