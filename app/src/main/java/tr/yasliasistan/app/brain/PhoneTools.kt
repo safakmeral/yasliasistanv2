@@ -14,6 +14,8 @@ import tr.yasliasistan.core.brain.Lessons
 import tr.yasliasistan.core.brain.LiveEvent
 import tr.yasliasistan.core.brain.LiveWire
 import tr.yasliasistan.core.brain.NameSearch
+import tr.yasliasistan.core.brain.Notes
+import tr.yasliasistan.core.brain.PrivateNumbers
 import tr.yasliasistan.core.decision.Action
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.DailyAction
@@ -39,7 +41,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         val devices: DeviceActions
 
         /** Starts a job on the screen; the one before gives way. [then] on the main thread. */
-        fun onScreen(goal: String, notes: List<String>, showOnly: Boolean, then: (AgentResult) -> Unit)
+        fun onScreen(goal: String, notes: Notes, showOnly: Boolean, then: (AgentResult) -> Unit)
         fun screenNow(then: (String) -> Unit)
 
         /** News for the model about the job on the screen. */
@@ -61,6 +63,10 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
     private var waiting: Waiting? = null
     private var known = emptyMap<String, ContactName>()
     private var question: Pair<Int, (String) -> Unit>? = null
+
+    /** The last job of this talk that was called done, and the number the model was asked to check. */
+    private var done: String? = null
+    private var doubted: String? = null
 
     fun call(c: LiveEvent.Call, answer: (JsonObject) -> Unit) {
         fun arg(name: String) = c.args[name]?.trim().orEmpty()
@@ -92,7 +98,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
             }
             "ekrana_bak" -> phone.screenNow { answer(buildJsonObject { put("ekran", it) }) }
             "aklinda_tut" -> {
-                lessons.remember(arg("ders"))
+                lessons.remember(arg("ders"), instead = arg("eski"))
                 answer(state("tamam"))
             }
             "kapan" -> {
@@ -218,18 +224,29 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
 
     private fun onScreen(goal: String, answer: (JsonObject) -> Unit, showOnly: Boolean = false) {
         question = null
+        PrivateNumbers.misheard(goal)?.takeIf { goal != doubted }?.let { digits ->
+            doubted = goal
+            return answer(state("numara $digits haneli, cep telefonu 0 ile 11 hane olmalı", "Duyduğunu yeniden denetle ve aracı yeniden çağır; emin değilsen kullanıcıya numarayı bir kez daha söylet"))
+        }
+        // Asked for again right after it was done: it was not what the user meant.
+        done?.takeIf { lessons.same(it, goal) }?.let(lessons::wrong)
+        done = null
         val began = android.os.SystemClock.elapsedRealtime()
-        phone.onScreen(goal, lessons.waysTo(goal), showOnly) { r ->
+        phone.onScreen(goal, lessons.notesFor(goal), showOnly) { r ->
             SafeLog.event(TAG, "screen job ${r.javaClass.simpleName} in ${android.os.SystemClock.elapsedRealtime() - began} ms")
             question = null
             when (r) {
                 is AgentResult.Done -> {
-                    lessons.worked(tr.yasliasistan.core.brain.PrivateNumbers().hide(goal), r.way)
+                    lessons.worked(r.goal, r.way)
+                    done = goal
                     phone.jobDone()
                     // Nothing to tell: the user sees it, and the talk closes by itself.
                     if (r.text.isNotBlank()) phone.tell("[EKRAN İŞİ] bitti: ${r.text}")
                 }
-                is AgentResult.Failed -> phone.tell("[EKRAN İŞİ] olmadı: ${r.text}")
+                is AgentResult.Failed -> {
+                    if (r.lost) lessons.wrong(goal)
+                    phone.tell("[EKRAN İŞİ] olmadı: ${r.text}")
+                }
                 AgentResult.Stopped -> Unit
             }
         }

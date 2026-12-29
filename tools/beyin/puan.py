@@ -10,6 +10,6 @@ for i,m in enumerate(vaka.M):
         try: g=chk(e["eylemler"])
         except Exception as x: g=False
         ok+=g
-        if not g: bad.append(n+": "+e["durum"][:110]+" → "+str([(x["ne"],x["no"],x["metin"]) for x in e["eylemler"]]))
+        if not g: bad.append(n+" ["+str(json.loads(r["body"]).get("model"))+"]: "+e["durum"][:110]+" → "+str([(x["ne"],x["no"],x["metin"]) for x in e["eylemler"]]))
     print(f"\n## {m}: {ok}/{len(L)} dogru, hata {err}, ortanca {st.median(ms) if ms else '-'} ms, en uzun {max(ms) if ms else '-'}")
     for b in bad[:6]: print("   ",b)

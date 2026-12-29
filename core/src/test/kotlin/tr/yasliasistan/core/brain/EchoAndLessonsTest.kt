@@ -25,15 +25,27 @@ class EchoAndLessonsTest {
     @Test
     fun `a way that worked is offered for a similar goal only`() {
         lessons.worked("Kart uygulamasında bakiyeyi göster", listOf("uygulamayı aç", "\"Kartlarım\" düğmesine dokun"))
-        assertEquals(1, lessons.waysTo("kart uygulamasındaki bakiyemi göster").size)
-        assertTrue(lessons.waysTo("yarın için otobüs bileti bul").isEmpty())
+        assertEquals(1, lessons.notesFor("kart uygulamasındaki bakiyemi göster").lines.size)
+        assertTrue(lessons.notesFor("yarın için otobüs bileti bul").lines.isEmpty())
     }
 
     @Test
     fun `the last way to the same goal replaces the one before`() {
         lessons.worked("Kart bakiyesi", listOf("eski yol"))
         lessons.worked("Kart bakiyesi", listOf("yeni yol"))
-        assertTrue(lessons.waysTo("Kart bakiyesi").single().endsWith("yeni yol"))
+        assertTrue(lessons.notesFor("Kart bakiyesi").lines.single().endsWith("yeni yol"))
+    }
+
+    @Test
+    fun `a way that led nowhere is forgotten and what is said later counts`() {
+        lessons.worked("Örnek uygulamasında dili değiştir", listOf("yol"))
+        lessons.wrong("Kart bakiyesini göster")
+        assertEquals(1, lessons.notesFor("örnek uygulamasında dili değiştir").lines.size)
+        lessons.wrong("örnek uygulamasının dilini değiştir")
+        assertTrue(lessons.notesFor("örnek uygulamasında dili değiştir").lines.isEmpty())
+        lessons.remember("Haritada hep yürüyüş yolunu göster")
+        lessons.remember("Haritada hep araba yolunu göster", instead = "Haritada hep yürüyüş yolunu göster")
+        assertEquals("Kullanıcının söylediği: Haritada hep araba yolunu göster", lessons.notesFor("haritada eve giden yolu göster").lines.single())
     }
 
     @Test
@@ -42,7 +54,9 @@ class EchoAndLessonsTest {
         lessons.remember("Ayşe derse kardeşidir, numarası 0555 111 22 33")
         assertTrue("Ayşe" in lessons.told())
         assertFalse("111 22 33" in lessons.told())
+        lessons.worked("Kart bakiyesi", listOf("dokun 15 \"Ekran\""))
+        assertTrue(lessons.notesFor("Kart bakiyesi").lines.isEmpty())
         kept["plan_notes_brain_ways"] = "{bozuk"
-        assertTrue(lessons.waysTo("Kart bakiyesi").isEmpty())
+        assertTrue(lessons.notesFor("Kart bakiyesi").lines.isEmpty())
     }
 }

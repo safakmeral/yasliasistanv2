@@ -10,7 +10,7 @@ import kotlinx.serialization.json.intOrNull
 
 enum class MoveKind(val wire: String) {
     TAP("dokun"), LONG_PRESS("uzun_bas"), TYPE("yaz"), ENTER("giris"), SCROLL("kaydir"), BACK("geri"), HOME("ana_ekran"),
-    OPEN_APP("uygulama_ac"), WAIT("bekle"), ASK("sor"), DONE("bitti"), GIVE_UP("olmadi"),
+    OPEN_APP("uygulama_ac"), OPEN_SETTING("ayar_ac"), RESEARCH("arastir"), WAIT("bekle"), ASK("sor"), DONE("bitti"), GIVE_UP("olmadi"),
 }
 
 /** One thing the agent wants done; [text] may be personal and is never logged. */

@@ -5,9 +5,11 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import tr.yasliasistan.app.accessibility.ScreenActionRunner
 import tr.yasliasistan.app.apps.AllowedApps
@@ -15,6 +17,7 @@ import tr.yasliasistan.app.cloud.AppCloud
 import tr.yasliasistan.app.contacts.AndroidContactNameSource
 import tr.yasliasistan.app.contacts.hasContactsPermission
 import tr.yasliasistan.app.device.GuideMemory
+import tr.yasliasistan.app.device.settingPages
 import tr.yasliasistan.app.overlay.OverlayState
 import tr.yasliasistan.app.overlay.Phase
 import tr.yasliasistan.app.privacy.AppConsents
@@ -27,6 +30,7 @@ import tr.yasliasistan.core.brain.AgentWorld
 import tr.yasliasistan.core.brain.Lessons
 import tr.yasliasistan.core.brain.LiveEvent
 import tr.yasliasistan.core.brain.LivePrompt
+import tr.yasliasistan.core.brain.Notes
 import tr.yasliasistan.core.brain.PrivateNumbers
 import tr.yasliasistan.core.brain.ScreenAgent
 import tr.yasliasistan.core.brain.ScreenText
@@ -125,10 +129,10 @@ internal class Brain(
     /** One of the phone's own ways is stuck: the agent goes on to [goal], with or without a talk. */
     fun takeTo(goal: String, done: () -> Unit) {
         if (!AppConsents.isGranted(ConsentPurpose.CLOUD_TRANSFER)) return done()
-        onScreen(goal, emptyList(), showOnly = false) { done() }
+        onScreen(goal, Notes(), showOnly = false) { done() }
     }
 
-    private fun onScreen(goal: String, notes: List<String>, showOnly: Boolean, then: (AgentResult) -> Unit) {
+    private fun onScreen(goal: String, notes: Notes, showOnly: Boolean, then: (AgentResult) -> Unit) {
         stopJob()
         val hands = runner() ?: return then(AgentResult.Failed("Erişilebilirlik hizmeti kapalı."))
         val mine = ++jobs
@@ -210,7 +214,7 @@ internal class Brain(
             talk?.end("asked to")
         }
 
-        override fun onScreen(goal: String, notes: List<String>, showOnly: Boolean, then: (AgentResult) -> Unit) = this@Brain.onScreen(goal, notes, showOnly, then)
+        override fun onScreen(goal: String, notes: Notes, showOnly: Boolean, then: (AgentResult) -> Unit) = this@Brain.onScreen(goal, notes, showOnly, then)
     }
 
     private fun <T> work(does: () -> T, then: (T) -> Unit) {
@@ -242,6 +246,12 @@ internal class Brain(
             return all.firstOrNull { it.packageName == name || it.label.equals(name, ignoreCase = true) }
                 ?: AppNameMatcher.match(AppNameMatcher.nameKey(TurkishText.tokens(name)), all).apps.minByOrNull { it.label.length }
         }
+        override val settingPages by lazy { service.settingPages() }
+        override val people by lazy {
+            val own = apps.launchableApps().flatMap { TurkishText.tokens(it.label) }.toSet()
+            (if (hasContactsPermission(service)) AndroidContactNameSource(service).contactNames() else emptyList()).flatMap { TurkishText.tokens(it.displayName) }.filter { it.length > 2 }.toSet() - own
+        }
+        override fun research(question: String) = AgentCloud.research(question)
         override fun nameOf(packageName: String?) = packageName?.let { AllowedApps.labelOf(it) ?: it } ?: "bilinmiyor"
         override fun closed(packageName: String?) = this@Brain.closed(packageName)
         override fun think(system: String, user: String) = AgentCloud.think(system, user)
@@ -297,6 +307,27 @@ internal object AgentCloud {
     private val gateway = HttpGateway()
 
     fun think(system: String, user: String): AgentThought? {
+        val result = ask("agent", system, user, schema)
+        LiveTalk.trace?.let { t ->
+            // Only pages with made-up contents; the user's own screens are not even shown to a probe.
+            if (TRACED.any { "EKRAN ($it)" in user }) {
+                user.substringAfter("ADIMLAR").chunked(3_000).forEach(t)
+                t("$result")
+            } else {
+                user.substringBefore("ADIMLAR").lines().filter { "işe yarayan yol" in it || it.startsWith("AYAR SAYFALARI") }.forEach { t("notes: $it") }
+            }
+        }
+        return result?.let(AgentThought::read)
+    }
+
+    /** Only the question goes out, without anything personal in it. */
+    fun research(question: String): String? {
+        LiveTalk.trace?.invoke("research: $question")
+        val text = ask("research", AgentPrompt.RESEARCH, question, Json.parseToJsonElement(AgentPrompt.RESEARCH_SCHEMA))?.get("text")?.jsonPrimitive?.content
+        return text?.let(AgentPrompt::found)?.takeIf(String::isNotBlank)?.also { LiveTalk.trace?.invoke("found: $it") }
+    }
+
+    private fun ask(door: String, system: String, user: String, schema: JsonElement): JsonObject? {
         if (!AppConsents.isGranted(ConsentPurpose.CLOUD_TRANSFER)) return null
         val cloud = AppCloud.settings.current() ?: return null
         val body = buildJsonObject {
@@ -306,17 +337,10 @@ internal object AgentCloud {
             put("schema", schema)
         }.toString()
         val began = SystemClock.elapsedRealtime()
-        val answer = runCatching { gateway.postJson("https://${cloud.address.host}/v1/agent", cloud.accessCode.value, body.toByteArray(), CONNECT_MS, READ_MS) }.getOrNull()
-        SafeLog.event("Agent", "thought in ${SystemClock.elapsedRealtime() - began} ms, code=${answer?.code}")
-        LiveTalk.trace?.let { t ->
-            // Only pages with made-up contents; the user's own screens are not even shown to a probe.
-            if (TRACED.any { "EKRAN ($it)" in user }) {
-                user.substringAfter("ADIMLAR").chunked(3_000).forEach(t)
-                t("${answer?.body}")
-            }
-        }
+        val answer = runCatching { gateway.postJson("https://${cloud.address.host}/v1/$door", cloud.accessCode.value, body.toByteArray(), CONNECT_MS, READ_MS) }.getOrNull()
+        SafeLog.event("Agent", "$door answered in ${SystemClock.elapsedRealtime() - began} ms, code=${answer?.code}")
         if (answer?.code != 200) return null
-        return runCatching { AgentThought.read(Json.parseToJsonElement(answer.body).jsonObject.getValue("result").jsonObject) }.getOrNull()
+        return runCatching { Json.parseToJsonElement(answer.body).jsonObject.getValue("result").jsonObject }.getOrNull()
     }
 
     private val TRACED = listOf("Güvenlik Test", "İzin denetleyici", "com.google.android.permissioncontroller")

@@ -50,14 +50,14 @@ class BrainTest {
     )
     private fun screen(vararg e: ScreenElement) = ScreenSnapshot(listOf(ScreenWindow(1, WindowKind.APPLICATION, e.first().packageName, true)), e.toList(), false)
 
-    /** A phone whose number box swallows all but the first three digits the first time. */
-    private inner class Phone(private val thoughts: MutableList<String>, var page: ScreenSnapshot) : AgentWorld {
+    /** A phone whose box changes what is typed into it as [box] says. */
+    private inner class Phone(private val thoughts: MutableList<String>, var page: ScreenSnapshot, private val box: (String) -> String = { it }) : AgentWorld {
         val asked = ArrayList<String>()
         val done = ArrayList<ScreenAction>()
         val pressed = ArrayList<String>()
         var yes = false
         var bank: String? = null
-        var typings = 0
+        val lookedUp = ArrayList<String>()
         val said = ArrayList<String>()
 
         /** So many looks until the user has pressed in the window that is kept from us. */
@@ -66,10 +66,13 @@ class BrainTest {
         override fun say(text: String) { said += text }
         override fun act(action: ScreenAction): ExecutionResult {
             done += action
-            if (action is ScreenAction.TypeText) page = screen(el(1, ElementRole.TEXT_FIELD, if (typings++ == 0) action.text.take(3) else action.text, editable = true, top = 100))
-            return ExecutionResult(ExecutionCode.SUCCESS, screenChanged = true, screen = page)
+            if (action is ScreenAction.TypeText) page = screen(el(1, ElementRole.TEXT_FIELD, box(action.text), editable = true, top = 100))
+            return ExecutionResult(ExecutionCode.SUCCESS, screenChanged = action !is ScreenAction.LongPress, screen = page)
         }
         override fun appNamed(name: String): InstalledApp? = null
+        override val settingPages = listOf("Ekran", "Ekran koruyucu", "Yazı tipi ve boyutu", "Yazı tipi stili").map { InstalledApp(it, "com.android.settings", it) }
+        override val people = setOf("ayse", "yilmaz")
+        override fun research(question: String) = "Önce Profil, sonra Dil".also { lookedUp += question }
         override fun nameOf(packageName: String?) = "Deneme"
         override fun closed(packageName: String?) = if (packageName == bank) "kapalı" else null
         override fun think(system: String, user: String): AgentThought? { asked += user; return AgentThought.read(thoughts.removeAt(0)) }
@@ -91,13 +94,82 @@ class BrainTest {
     }
 
     @Test fun halfANumberIsNoticedAndTypedAgain() {
-        val p = Phone(mutableListOf(move("yaz", 1, "[TEL_1]"), move("yaz", 1, "[TEL_1]"), move("bitti", metin = "Yazdım")), screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)))
+        var typings = 0
+        val p = Phone(mutableListOf(move("yaz", 1, "[TEL_1]"), move("yaz", 1, "[TEL_1]"), move("bitti", metin = "Yazdım")), screen(el(1, ElementRole.TEXT_FIELD, null, editable = true))) { t -> if (++typings <= 3) t.take(3) else t }
         val r = ScreenAgent(p).run("numaramı yaz: 0555 111 22 33") as AgentResult.Done
         assertEquals("Yazdım", r.text)
-        assertTrue(p.asked[1], "kutuda şimdi \"555\" yazıyor" in p.asked[1])
+        assertTrue(p.asked[1], "kutuda şimdi \"+90\" yazıyor" in p.asked[1])
         assertTrue("→ yazıldı" in p.asked[2] && "\"[TEL_1]\"" in p.asked[2])
         assertTrue(p.asked.none { "111 22" in it || "1112233" in it })
         assertEquals("5551112233", (p.done.last() as ScreenAction.TypeText).text)
+    }
+
+    /** The box of a card app: +90 is printed beside it, it takes ten digits and puts its own spaces in. */
+    @Test fun aNumberFitsTheBoxAndIsNeverTypedTheSameWayAfterARefusal() {
+        val tenDigits = { t: String -> t.filter(Char::isDigit).take(10).let { "${it.take(3)} ${it.drop(3).take(3)} ${it.drop(6)}" } }
+        val p = Phone(mutableListOf(move("yaz", 1, "05551112233"), move("bitti")), screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)), tenDigits)
+        ScreenAgent(p).run("numaramı yaz: 0555 111 22 33")
+        assertEquals(listOf("05551112233", "5551112233"), p.done.map { (it as ScreenAction.TypeText).text })
+        assertTrue("→ yazıldı" in p.asked[1])
+        val again = Phone(MutableList(3) { move("yaz", 1, "[TEL_1]") }.also { it += move("bitti") }, screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)))
+        ScreenAgent(again).run("numaramı yaz: 0555 111 22 33")
+        assertEquals(listOf("5551112233", "05551112233", "+905551112233"), again.done.map { (it as ScreenAction.TypeText).text })
+    }
+
+    @Test fun aNumberThatIsADigitShortIsNoticed() {
+        assertEquals(10, PrivateNumbers.misheard("numaramı yaz: 0555 111 22 3"))
+        assertEquals(12, PrivateNumbers.misheard("0555 111 222 33"))
+        listOf("0555 111 22 33", "555 111 22 33", "+90 555 111 22 33", "444 0 332", "5000 lira", "28.12.2026", "0212 555 11 22").forEach { assertNull(it, PrivateNumbers.misheard(it)) }
+    }
+
+    @Test fun anUnknownWayIsLookedUpWithoutNamesAndRemembered() {
+        val p = Phone(mutableListOf(move("arastir", metin = "Örnek uygulamasında Ayşe'ye 0555 111 22 33 ile a@b.com nasıl eklenir"), move("dokun", 1), move("bitti")), screen(el(1, ElementRole.BUTTON, "Profil")))
+        val r = ScreenAgent(p).run("Ayşe Yılmaz'ı ekle") as AgentResult.Done
+        assertEquals(listOf("Örnek uygulamasında (kişi) (numara) ile (adres) nasıl eklenir"), p.lookedUp)
+        assertTrue("Önce Profil" in p.asked[1])
+        assertEquals("(kişi) (kişi) ekle", r.goal)
+        assertEquals(listOf("dokun Profil"), r.way)
+    }
+
+    /** Nobody is told "yapamadım" before the way was looked up; a job that goes well is not held up. */
+    @Test fun theAgentIsSentToLookItUpBeforeItGivesUp() {
+        val p = Phone(mutableListOf(move("olmadi", metin = "Bilmiyorum"), move("olmadi", metin = "Yok")), screen(el(1, ElementRole.BUTTON, "Profil")))
+        assertEquals(AgentResult.Failed("Yok", lost = true), ScreenAgent(p).run("dili değiştir"))
+        assertTrue("arastir" in p.asked[1].substringAfter("ADIMLAR"))
+        val stuck = Phone(MutableList(3) { move("uzun_bas", 1) }.also { it += move("bitti") }, screen(el(1, ElementRole.BUTTON, "Profil")))
+        ScreenAgent(stuck).run("dili değiştir")
+        assertTrue("takıldın" !in stuck.asked[2] && "takıldın" in stuck.asked[3])
+    }
+
+    @Test fun aSettingsPageIsOpenedByItsOwnName() {
+        val p = Phone(mutableListOf(move("ayar_ac", metin = "Yazı tipi ve boyutu"), move("ayar_ac", metin = "Yazı"), move("bitti")), screen(el(1, ElementRole.BUTTON, "Geri")))
+        val r = ScreenAgent(p).run("yazı tipi boyutu sayfasını göster", showOnly = true) as AgentResult.Done
+        assertTrue("AYAR SAYFALARI: Yazı tipi ve boyutu, Yazı tipi stili" in p.asked[0])
+        assertEquals("Yazı tipi ve boyutu", (p.done.single() as ScreenAction.OpenApp).app.label)
+        assertTrue("yakın adlar" in p.asked[2])
+        assertEquals(listOf("ayar_ac Yazı tipi ve boyutu"), r.way)
+        assertTrue(SettingPages.like("Emir Can'dan bir şarkı aç", p.settingPages).isEmpty())
+    }
+
+    @Test fun theRememberedWayHasNoDetoursAndNoContents() {
+        val page = screen(el(1, ElementRole.BUTTON, "Menü"), el(2, ElementRole.BUTTON, "Yanlış yer"), el(3, ElementRole.TEXT_FIELD, null, editable = true))
+        val p = Phone(mutableListOf(move("dokun", 1), move("dokun", 2), move("geri"), move("yaz", 3, "akşama gelirim"), move("bitti")), page)
+        val r = ScreenAgent(p).run("nota akşama gelirim yaz") as AgentResult.Done
+        assertEquals(listOf("dokun Menü", "yaz (kutuya)"), r.way)
+        assertEquals("nota (metin) yaz", r.goal)
+    }
+
+    /** Once the model takes a known way the next buttons need no thinking; a switch is looked at first. */
+    @Test fun aKnownWayIsFollowedWithoutAskingAtEveryStep() {
+        val page = screen(el(1, ElementRole.BUTTON, "Menü"), el(2, ElementRole.BUTTON, "Dil, Türkçe"), el(3, ElementRole.SWITCH, "Gece"))
+        val known = Notes(ways = listOf(listOf("dokun Menü", "dokun Dil", "dokun Gece", "dokun Dil")))
+        val p = Phone(mutableListOf(move("dokun", 1), move("bitti")), page)
+        ScreenAgent(p).run("dili göster", known)
+        assertEquals(2, p.done.size)
+        assertEquals(2, p.asked.size)
+        val other = Phone(mutableListOf(move("dokun", 2), move("bitti")), page)
+        ScreenAgent(other).run("dili göster", known)
+        assertEquals(1, other.done.size)
     }
 
     @Test fun sendingNeedsAYesUnlessTheJobHasIt() {
