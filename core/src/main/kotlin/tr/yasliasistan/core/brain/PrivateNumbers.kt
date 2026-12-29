@@ -30,8 +30,9 @@ class PrivateNumbers {
         "[${kind}_${real.keys.count { it.startsWith("[$kind") } + 1}]".also { real[it] = value }
     }
 
-    private companion object {
-        val RUN = Regex("(?<![\\p{L}\\p{N}])\\+?\\(?\\d(?:[ .\\-/()]{0,2}\\d){6,18}(?![\\p{L}\\p{N}])")
-        val IBAN = Regex("(?i)(?<![\\p{L}\\p{N}])tr\\d{2}(?: ?\\d){22}(?!\\d)")
+    companion object {
+        val NAME = Regex("\\[(?:TEL|TCKN|KART|IBAN)_\\d+]")
+        private val RUN = Regex("(?<![\\p{L}\\p{N}])\\+?\\(?\\d(?:[ .\\-/()]{0,2}\\d){6,18}(?![\\p{L}\\p{N}])")
+        private val IBAN = Regex("(?i)(?<![\\p{L}\\p{N}])tr\\d{2}(?: ?\\d){22}(?!\\d)")
     }
 }

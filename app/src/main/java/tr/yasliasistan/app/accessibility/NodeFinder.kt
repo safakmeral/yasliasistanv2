@@ -93,7 +93,7 @@ internal class NodeFinder(private val service: AccessibilityService, private val
 
 /** Secret flags only; no text is touched (FG-78, NFG-52). */
 internal fun isSecret(node: AccessibilityNodeInfo): Boolean {
-    val sensitive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && node.isAccessibilityDataSensitive
+    val sensitive = SecretField.isSensitive(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && node.isAccessibilityDataSensitive, node.packageName?.toString())
     return SecretField.isSecret(node.isPassword, node.inputType, sensitive)
 }
 

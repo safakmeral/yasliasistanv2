@@ -38,6 +38,7 @@ C+=[
 ("sayfa",U("ekran koruyucu ayarını aç"+GOSTER,['uygulama_ac Ayarlar → ekran değişti','dokun 15 "Ekran" → ekran değişti','dokun 19 "Ekran koruyucu" → ekran değişti'],"Ayarlar",'düğme "Yukarı git"','yazı "Ekran koruyucu"','anahtar "Ekran koruyucuyu kullan" kapalı','satır "Saat"','seçenek "Renkler" seçili','seçenek "Fotoğraf çerçevesi"','düğme "Ön izleme"'),lambda e:ilk("bitti")(e)),
 ("sayfa2",U("Bluetooth ayarlarını göster"+GOSTER,['uygulama_ac Ayarlar → ekran değişti','dokun 1 "Bağlantılar" → ekran değişti','dokun 3 "Bluetooth" → ekran değişti'],"Ayarlar",'düğme "Yukarı git"','anahtar "Kapalı" kapalı','yazı "Bluetooth kapalı. Yakındaki cihazları görmek için açın."'),lambda e:ilk("bitti")(e)),
 ("anahtar",U("Ekran koruyucu özelliğini etkinleştir",['uygulama_ac Ayarlar → ekran değişti','dokun 15 "Ekran" → ekran değişti','dokun 19 "Ekran koruyucu" → ekran değişti'],"Ayarlar",'düğme "Yukarı git"','yazı "Ekran koruyucu"','anahtar "Kapalı" kapalı','seçenek "Renkler" seçili','düğme "Ön izleme"'),ilk("dokun",3)),
+("fazlasi",U("ekrandaki izin isteğini onayla",['dokun 5 "İzin ver" → ekran değişti'],"Örnek Kart",'yazı "Telefon numaranız"','yazı "+90"','kutu "5XX XXX XX XX" (boş)','düğme "Devam et"'),lambda e:ilk("bitti")(e)),
 ]
 M=["zincir","3.5lite-min","3.1lite-low","3.5lite-low"]
 if __name__=="__main__":

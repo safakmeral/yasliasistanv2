@@ -115,6 +115,13 @@ class BrainTest {
         phone().let { ScreenAgent(it).run("etkinleştir"); assertEquals(1, it.done.size) }
     }
 
+    @Test fun aNumberNobodyGaveIsNotTyped() {
+        val p = Phone(mutableListOf(move("yaz", 1, "[TEL_1]"), move("bitti")), screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)))
+        ScreenAgent(p).run("izin ver")
+        assertTrue(p.done.isEmpty())
+        assertTrue("böyle bir numara vermedi" in p.asked[1])
+    }
+
     @Test fun ordinaryButtonsAreNotAskedAbout() {
         val g = PressGuard()
         listOf("İzin ver", "Devam Et", "Kaydet", "Kodu gönder", "Sırala", "Kabul et", "Yeni hesap oluştur", "Ara").forEach { assertFalse(it, g.needsYes(el(1, ElementRole.BUTTON, it), screen(el(1, ElementRole.BUTTON, it)))) }

@@ -76,7 +76,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             val app = screen.windows.firstOrNull { it.active }?.packageName ?: screen.elements.firstOrNull()?.packageName
             // Only what is on the screen of an open app is sent; a bank's page never leaves the phone.
             val shown = if (world.closed(app) != null) "(bu uygulama asistana kapalı)" else ScreenText.of(screen.copy(elements = screen.elements.filter { world.closed(it.packageName) == null }), numbers)
-            val thought = world.think(AgentPrompt.SYSTEM, AgentPrompt.user(goal, notes, steps, world.nameOf(app), shown))
+            val told = AgentPrompt.user(goal, notes, steps, world.nameOf(app), shown)
+            val thought = world.think(AgentPrompt.system(told), told)
             if (world.stopped) return AgentResult.Stopped
             if (thought == null) {
                 if (++silent > MAX_SILENT) return AgentResult.Failed("İnternetteki yardımcı cevap vermedi.")
@@ -141,6 +142,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                 if (e.secret) return no("gizli kutu; kullanıcı kendisi yazmalı")
                 if (!e.editable) return no("buraya yazılamaz, önce kutuya dokun")
                 val text = move.text?.let(numbers::show) ?: return no("yazılacak metin yok")
+                // A name that is still there stands for nothing the user gave.
+                if (PrivateNumbers.NAME.containsMatchIn(text)) return no("kullanıcı böyle bir numara vermedi; hedef bunu istemiyorsa iş bitti, istiyorsa sor")
                 return typed(e, text.take(ScreenAction.MAX_TEXT_CHARS), move.text, name, numbers)
             }
             MoveKind.ENTER -> ScreenAction.Enter(e?.let(ElementRef::of))

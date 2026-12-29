@@ -24,4 +24,11 @@ class SecretFieldTest {
         assertFalse(SecretField.isPasswordInputType(0x03)) // phone
         assertFalse(SecretField.isPasswordInputType(0x02)) // number
     }
+
+    @Test
+    fun theWindowThatAsksForAPermissionIsNoSecret() {
+        assertFalse(SecretField.isSensitive(true, "com.google.android.permissioncontroller"))
+        assertTrue(SecretField.isSensitive(true, "com.example.bank"))
+        assertFalse(SecretField.isSensitive(false, "com.example.bank"))
+    }
 }

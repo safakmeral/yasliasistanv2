@@ -26,6 +26,7 @@ import tr.yasliasistan.core.brain.AgentThought
 import tr.yasliasistan.core.brain.AgentWorld
 import tr.yasliasistan.core.brain.Lessons
 import tr.yasliasistan.core.brain.LiveEvent
+import tr.yasliasistan.core.brain.LivePrompt
 import tr.yasliasistan.core.brain.PrivateNumbers
 import tr.yasliasistan.core.brain.ScreenAgent
 import tr.yasliasistan.core.brain.ScreenText
@@ -69,6 +70,9 @@ internal class Brain(
         fun headphones(): Boolean
         fun launch(app: InstalledApp): Boolean
 
+        /** The app in front; null = not known. */
+        fun front(): String?
+
         /** The live line did not open: the old session listens, beginning with [sound]. */
         fun fallBack(sound: ShortArray)
     }
@@ -96,7 +100,7 @@ internal class Brain(
         active = true
         val phone = Phone()
         tools = PhoneTools(phone, lessons)
-        val t = LiveTalk(access, TalkHost(), lessons.told())
+        val t = LiveTalk(access, TalkHost(), lessons.told() + host.front()?.let { LivePrompt.front(if ("permissioncontroller" in it) "izin isteyen bir pencere" else AllowedApps.labelOf(it) ?: it) }.orEmpty())
         talk = t
         // Quieter while the user speaks, so that the words are heard over the song.
         host.quietMusic(true)

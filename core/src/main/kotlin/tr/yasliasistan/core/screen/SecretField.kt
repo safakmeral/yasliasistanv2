@@ -16,6 +16,9 @@ object SecretField {
     private const val TEXT_WEB_PASSWORD = 0x000000e0
     private const val NUMBER_PASSWORD = 0x00000010
 
+    /** Android marks its own window that asks for a permission as sensitive too; its buttons hold no secret of the user. */
+    fun isSensitive(marked: Boolean, packageName: String?): Boolean = marked && "permissioncontroller" !in packageName.orEmpty()
+
     fun isSecret(isPassword: Boolean, inputType: Int, dataSensitive: Boolean): Boolean =
         isPassword || dataSensitive || isPasswordInputType(inputType)
 

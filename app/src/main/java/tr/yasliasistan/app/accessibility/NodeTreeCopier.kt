@@ -31,7 +31,7 @@ internal class NodeTreeCopier(private val limits: ScreenLimits) {
         copied++
         val isPassword = node.isPassword
         val inputType = node.inputType
-        val sensitive = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && node.isAccessibilityDataSensitive
+        val sensitive = SecretField.isSensitive(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && node.isAccessibilityDataSensitive, node.packageName?.toString())
         val secret = SecretField.isSecret(isPassword, inputType, sensitive)
         val visible = node.isVisibleToUser
         val readText = visible && !secret

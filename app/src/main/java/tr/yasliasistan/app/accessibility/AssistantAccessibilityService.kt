@@ -418,6 +418,7 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
 
     /** What the live talk shows and hears of the phone. */
     private inner class BrainHost : tr.yasliasistan.app.brain.Brain.Host {
+        override fun front() = appInFront()
         private val ears = tr.yasliasistan.app.voice.Headphones(this@AssistantAccessibilityService)
         private val audio = getSystemService(android.media.AudioManager::class.java)
 

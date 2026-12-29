@@ -14,6 +14,9 @@
     clicked element's place/label is compared with the ringed one in memory and never kept.
   G-20 (FG-20, TK-14): canPerformGestures for "Sen yap" taps/scrolls, used only as the fallback
   when an element's own accessibility action is not available, and only inside a running task.
+  - isAccessibilityTool (user's decision, 29.12.2026): since Android 17 the windows that ask for a permission are
+    hidden from other services; "izin ver" could not be pressed. Google Play allows it only for apps made for
+    people with disabilities: to be looked at again before the app is published there.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged|typeViewClicked"
@@ -22,5 +25,6 @@
     android:canPerformGestures="true"
     android:canRetrieveWindowContent="true"
     android:description="@string/a11y_service_description"
+    android:isAccessibilityTool="true"
     android:notificationTimeout="100"
     android:summary="@string/a11y_service_summary" />

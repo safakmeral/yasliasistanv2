@@ -30,6 +30,7 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | Y8 | "Ekran koruyucu ayarını aç" | Yalnız sayfayı açar, ayarı değiştirmez | Sessiz denendi | |
 | Y9 | Levi'nin bilmediğini düşündüğün bir iş iste | Yolunu ekranda bulur ya da neden olmadığını söyler | Birkaç işle sessiz denendi | |
 | Y10 | WhatsApp'tan mesaj gönder | Okur, bir kez sorar, gönderir | **Denenmedi** | |
+| Y11 | Bir uygulama bildirim ya da depolama izni sorarken "Liva, izin ver" | Düğmeye kendisi basar, başka şeye dokunmaz | Örnek uygulamada sessiz denendi | |
 
 ## 0b. Önceki sürümlerden kalanlar
 Hepsi sessizken denendi; gerçek ses, gerçek uzaklık ve WhatsApp işleri denenmedi.
