@@ -58,6 +58,8 @@ data class RawNode(
     val viewId: String? = null,
     /** U-4: current value of a slider (rangeInfo.current); a setting's number, never user content. */
     val rangeValue: Float? = null,
+    /** Where a slider stands between its two ends, 0..1. */
+    val rangeShare: Float? = null,
     /** The list can still be scrolled down (it offers that action now). */
     val moreBelow: Boolean = false,
     /** The list was already scrolled: there is something above what is seen. */

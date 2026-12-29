@@ -60,6 +60,19 @@ class EchoAndLessonsTest {
         assertEquals("Kullanıcının söylediği: Haritada hep araba yolunu göster", lessons.notesFor("haritada eve giden yolu göster").lines.single())
     }
 
+    /** Phone, 29.12.2026: asked for the plain calculator, it was still shown the way to the converter. */
+    @Test
+    fun `a longer job with the same app is not the way to open it`() {
+        lessons.worked("Hesap makinesinde uzunluk birimi dönüştürme sayfasını aç", listOf("uygulama_ac Hesap Makinesi", "dokun Birim dönüştürücü"))
+        assertTrue(lessons.notesFor("Hesap makinesini aç").lines.isEmpty())
+        assertFalse(lessons.about("Hesap Makinesi"))
+        lessons.remember("Hesap makinesi istendiğinde normal hesap makinesini aç")
+        assertTrue(lessons.about("Hesap Makinesi"))
+        assertFalse(lessons.about("Saat"))
+        lessons.worked("Asistanın sesini yükselt", listOf("ayar_ac Sistem sesi", "dokun (uygun olan)"))
+        assertTrue(lessons.notesFor("Asistanın sesini yükselt").lines.isEmpty())
+    }
+
     @Test
     fun `the way to the opposite is only a note`() {
         lessons.worked("Barış Özcan kanalının aboneliğinden çık", listOf("uygulama_ac YouTube", "dokun Abonelikten çık"))

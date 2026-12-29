@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHandler } from '../src/handler.js';
-import { MODEL_CHAIN, RESEARCH_CHAIN } from '../src/config.js';
+import { ADVISE_CHAIN, MODEL_CHAIN, RESEARCH_CHAIN } from '../src/config.js';
 
 const env = { ACCESS_CODES: 'deneme-kodu-123456', GEMINI_API_KEY: 'g', GROQ_API_KEY: 'q' };
 const ask = (path, body) => new Request(`https://x${path}`, {
@@ -23,6 +23,17 @@ test('the agent door asks its own first model', async () => {
   const res = await handle(ask('/v1/agent', {}), env);
   assert.equal(res.status, 200);
   assert.ok(asked[0].includes(MODEL_CHAIN[0].model));
+});
+
+test('a stuck job is thought over by models with time to think', async () => {
+  const sent = [];
+  const fetchImpl = async (url, init) => {
+    sent.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"a":1}' }] } }] }));
+  };
+  const res = await createHandler({ fetchImpl })(ask('/v1/advise', {}), env);
+  assert.equal(res.status, 200);
+  assert.equal(sent[0].generationConfig.thinkingConfig.thinkingLevel, ADVISE_CHAIN[0].thinkingLevel);
 });
 
 test('pick asks one model alone, also when it fails', async () => {

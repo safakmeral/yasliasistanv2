@@ -17,6 +17,8 @@ class Notes(val lines: List<String> = emptyList(), private val ways: List<List<S
     fun after(done: List<String>): AgentMove? = ways.firstOrNull { it.size > done.size && it.subList(0, done.size) == done }
         ?.get(done.size)?.takeIf { it.startsWith(TAP) }?.let { AgentMove(MoveKind.TAP, text = it.removePrefix(TAP)) }
 
+    fun with(line: String) = Notes(lines + line, ways)
+
     private companion object {
         val TAP = MoveKind.TAP.wire + " "
     }
@@ -72,6 +74,9 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
         save(RULES, (if (short.isBlank()) left else left + short).takeLast(MOST_RULES).joinToString("\n"))
     }
 
+    /** The user has said how this app is wanted: then it opens on its first page, not where it was left. */
+    fun about(app: String): Boolean = keys(app).let { name -> name.isNotEmpty() && rules().any { keys(it).containsAll(name) } }
+
     /** For the talk's instructions; empty when nothing was learned. */
     fun told(): String = rules().let { if (it.isEmpty()) "" else "\n\nBU KULLANICI HAKKINDA ÖĞRENDİKLERİN\n" + it.joinToString("\n") { r -> "- $r" } }
 
@@ -86,9 +91,10 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
 
     /**
      * A way that begins on whatever was in front leads nowhere from another page. Until 28.12.2026 steps were kept
-     * with line numbers and contents ("dokun 15 ..."): of no use, and personal.
+     * with line numbers and contents ("dokun 15 ..."): of no use, and personal. In the settings a step without a name tells nothing.
      */
-    private fun usable(steps: List<String>) = OPENS.any { steps.firstOrNull().orEmpty().startsWith(it) } && steps.none(NUMBERED::containsMatchIn)
+    private fun usable(steps: List<String>) = OPENS.any { steps.firstOrNull().orEmpty().startsWith(it) } && steps.none(NUMBERED::containsMatchIn) &&
+        (steps.first().startsWith(MoveKind.OPEN_APP.wire) || steps.none { it.endsWith(NAMELESS) })
 
     private fun store(ways: List<Way>) = save(WAYS, buildJsonArray {
         ways.takeLast(MOST_WAYS).forEach { w ->
@@ -102,7 +108,8 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
     /** One shared word is enough only when there is no other. */
     private fun alike(a: Set<String>, b: Set<String>): Double {
         val both = a.intersect(b).size
-        return if (both == 0 || both == 1 && a.size + b.size > 2) 0.0 else both.toDouble() / minOf(a.size, b.size)
+        // "Hesap makinesini aç" is not the job "hesap makinesinde uzunluk birimi dönüştür".
+        return if (both == 0 || both == 1 && a.size + b.size > 2 || both * 2 < maxOf(a.size, b.size)) 0.0 else both.toDouble() / minOf(a.size, b.size)
     }
 
     /** Endings differ from time to time ("ayarını", "ayarı"): the beginnings of the words are compared. */
@@ -114,6 +121,7 @@ class Lessons(private val load: (String) -> String?, private val save: (String, 
         const val RULES = "plan_notes_brain_rules"
         val OPENS = listOf(MoveKind.OPEN_APP.wire, MoveKind.OPEN_SETTING.wire)
         val NUMBERED = Regex("^[a-z_]+ \\d")
+        const val NAMELESS = "(uygun olan)"
         const val ALIKE = 0.7
         const val LONGEST = 15
         const val MOST_WAYS = 60

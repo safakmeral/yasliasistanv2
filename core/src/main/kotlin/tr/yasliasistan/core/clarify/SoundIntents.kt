@@ -86,17 +86,22 @@ internal object SoundIntents {
         t.any { it.startsWith("alarm") } -> SoundTarget.ALARM
         t.any { it.startsWith("zil") || it.startsWith("melodi") || it == "calma" } -> SoundTarget.RING
         t.any { it.startsWith("bildirim") } -> SoundTarget.NOTIFICATION
+        // "Kendi sesini aç", "konuşurken senin sesin kısık": the one who is spoken to.
+        t.any { it in OURS || it.startsWith("asistan") } -> SoundTarget.ASSISTANT
         t.any { it.startsWith("gorusme") || it.startsWith("konusma") || it == "karsi" || it == "arama" || it == "aramanin" } -> SoundTarget.CALL
-        t.any { it == "senin" || it == "sizin" || it.startsWith("asistan") || it.startsWith("yardimci") || it == "liva" || it == "levi" } -> SoundTarget.ASSISTANT
         else -> null
     }
 
+    private val OURS = setOf("senin", "sizin", "kendi", "kendinin", "liva", "levi", "livanin", "levinin", "yardimci", "yardimcinin")
+
     private fun wishIn(t: List<String>): Wish? {
         val off = t.any { CommandWords.isVerbOf(it, "kapat", "kes", "sustur") || it == "kapa" || it == "kapansin" }
-        val down = t.any { CommandWords.isVerbOf(it, "kis", "azalt", "dusur", "alcalt", "indir") || it in setOf("kisik", "kisilsin", "azalsin", "asagi", "dusuk", "alcak") }
+        val down = t.any { CommandWords.isVerbOf(it, "kis", "azalt", "dusur", "alcalt", "indir") || it in setOf("kisilsin", "azalsin", "asagi") }
         val up = t.any { CommandWords.isVerbOf(it, "artir", "arttir", "yukselt", "cogalt", "cikar", "fulle") || it in setOf("artsin", "yukselsin", "yukari", "yuksek", "yukseltir", "arttirir") }
+        // "Sesin kısık geliyor, yükselt": how it is, not how it is wanted.
+        val low = !up && t.any { it in setOf("kisik", "dusuk", "alcak") }
         val open = t.any { CommandWords.isVerbOf(it, "ac", "ver", "getir") || it in setOf("acilsin", "gelsin", "acik") }
-        return listOfNotNull(Wish.OFF.takeIf { off }, Wish.DOWN.takeIf { down }, Wish.UP.takeIf { up }, Wish.OPEN.takeIf { open && !up && !down && !off })
+        return listOfNotNull(Wish.OFF.takeIf { off }, Wish.DOWN.takeIf { down || low }, Wish.UP.takeIf { up }, Wish.OPEN.takeIf { open && !up && !down && !low && !off })
             .singleOrNull()
     }
 
@@ -104,6 +109,7 @@ internal object SoundIntents {
         "daha", "cok", "az", "azicik", "azcik", "birazcik", "iyice", "tamamen", "komple", "sonuna", "kadar", "en", "son", "yuzde", "yariya", "yarisina", "yari", "hale",
         "telefon", "telefonu", "telefonun", "telefonumun", "telefonumu", "telefonda", "seviyesini", "seviye", "seviyesi", "duzeyini", "duzeyi", "yap", "olsun", "tarafin", "taraf",
         "calan", "yuksege", "dusuge", "maksimum", "minimum", "ful", "ayarla", "ayarini", "tane", "tik", "kademe", "istemiyorum", "seslerini", "sesler", "sesleri", "senin", "sizin", "arama", "aramanin", "calma",
+        "ai", "yapay", "zeka", "konusurken", "bana", "geliyor", "biraz",
     )
 
     private fun isKnown(w: String) = Daily.isPolite(w) || w in glue || CommandWords.isVolumeNoun(w) || w.startsWith("hoparlor") || targetIn(listOf(w)) != null || isDeaf(w) ||

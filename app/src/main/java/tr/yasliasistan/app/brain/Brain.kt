@@ -23,6 +23,7 @@ import tr.yasliasistan.app.overlay.Phase
 import tr.yasliasistan.app.privacy.AppConsents
 import tr.yasliasistan.app.session.DeviceActions
 import tr.yasliasistan.core.action.PackageGate
+import tr.yasliasistan.core.brain.Advice
 import tr.yasliasistan.core.brain.AgentPrompt
 import tr.yasliasistan.core.brain.AgentResult
 import tr.yasliasistan.core.brain.AgentThought
@@ -34,6 +35,7 @@ import tr.yasliasistan.core.brain.Notes
 import tr.yasliasistan.core.brain.PrivateNumbers
 import tr.yasliasistan.core.brain.ScreenAgent
 import tr.yasliasistan.core.brain.ScreenText
+import tr.yasliasistan.core.brain.SettingPages
 import tr.yasliasistan.core.consent.ConsentPurpose
 import tr.yasliasistan.core.decision.Command
 import tr.yasliasistan.core.decision.Decision
@@ -43,6 +45,7 @@ import tr.yasliasistan.core.decision.InstalledAppsSource
 import tr.yasliasistan.core.decision.rules.AppNameMatcher
 import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.contacts.ContactName
+import tr.yasliasistan.core.risk.AppPolicy
 import tr.yasliasistan.core.risk.BankBlock
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.screen.StableScreen
@@ -72,7 +75,8 @@ internal class Brain(
         fun quietMusic(on: Boolean)
         fun musicPlays(): Boolean
         fun headphones(): Boolean
-        fun launch(app: InstalledApp): Boolean
+        fun launch(app: InstalledApp, /** On its first page, not where it was left. */ fresh: Boolean = false): Boolean
+        fun launcher(): String?
 
         /** The app in front; null = not known. */
         fun front(): String?
@@ -91,6 +95,9 @@ internal class Brain(
     @Volatile private var job = 0
     private var jobs = 0
     private var restsUntil = 0L
+
+    /** The last job of this talk: "hayır, öbürü" is understood only with it. */
+    private var lastAgent: ScreenAgent? = null
 
     /** A talk or a job is open: only then the screen is read. Any thread. */
     @Volatile var active = false
@@ -139,7 +146,13 @@ internal class Brain(
         job = mine
         active = true
         changed()
-        hands.runAgent(Gate, work = { act, isStopped -> ScreenAgent(World(mine, act, isStopped)).run(goal, notes, showOnly = showOnly) }, crashed = AgentResult.Stopped) { r ->
+        val said = talk?.lately.orEmpty()
+        val known = lastAgent?.story?.let { notes.with("Aynı konuşmada bundan hemen önce yapılan ekran işi (kullanıcı onu düzeltiyor ya da sürdürüyor olabilir). $it") } ?: notes
+        hands.runAgent(
+            Gate,
+            work = { act, isStopped -> ScreenAgent(World(mine, act, isStopped)).also { a -> main.post { if (job == mine) lastAgent = a } }.run(goal, known, showOnly = showOnly, talk = said) },
+            crashed = AgentResult.Stopped,
+        ) { r ->
             if (job == mine) {
                 job = 0
                 active = talk != null
@@ -182,6 +195,7 @@ internal class Brain(
             talk = null
             tools?.forget()
             tools = null
+            lastAgent = null
             loudAgain = false
             host.quietMusic(false)
             active = job != 0
@@ -198,7 +212,13 @@ internal class Brain(
         override fun contacts(then: (List<ContactName>?) -> Unit) = work({ if (hasContactsPermission(service)) AndroidContactNameSource(service).contactNames() else null }, then)
         override fun rules(sentence: String, then: (Decision?) -> Unit) = work({ rules.decide(Command(sentence)) }, then)
         override fun apps(): List<InstalledApp> = apps.launchableApps()
-        override fun launch(app: InstalledApp) = closed(app.packageName) == null && host.launch(app)
+        override fun launch(app: InstalledApp) = closed(app.packageName) == null && host.launch(app, fresh = lessons.about(app.label))
+        override fun front() = host.front()?.let { AllowedApps.labelOf(it) ?: it }
+        override fun showsInApp(sentence: String, then: (Boolean) -> Unit) {
+            val front = host.front()
+            if (front == null || front == host.launcher() || front == service.packageName || front in AppPolicy.SETTINGS_PARTS || closed(front) != null) return then(false)
+            work({ look()?.let { s -> SettingPages.shown(sentence, s.elements.filter { it.clickable && it.packageName == front }.mapNotNull { it.label }) } == true }, then)
+        }
         override val devices get() = this@Brain.devices
         override fun screenNow(then: (String) -> Unit) = work({ look()?.let(::readable) ?: "okunamadı" }, then)
         override fun tell(text: String) { talk?.tell(text) }
@@ -255,6 +275,7 @@ internal class Brain(
         override fun nameOf(packageName: String?) = packageName?.let { AllowedApps.labelOf(it) ?: it } ?: "bilinmiyor"
         override fun closed(packageName: String?) = this@Brain.closed(packageName)
         override fun think(system: String, user: String) = AgentCloud.think(system, user)
+        override fun advise(system: String, user: String) = AgentCloud.advise(system, user)
         override fun ask(question: String): String? = wait { then -> tools?.ask(question, then) }
         override fun say(text: String) { main.post { tools?.say(text) } }
         override fun mayPress(button: String): Boolean = wait<Boolean> { then -> tools?.askYes("\"$button\" düğmesine basılsın mı?", then) } == true
@@ -320,6 +341,14 @@ internal object AgentCloud {
         return result?.let(AgentThought::read)
     }
 
+    /** The door for thinking it over; while the proxy is an older one, the everyday door. */
+    fun advise(system: String, user: String): Advice? {
+        val form = Json.parseToJsonElement(AgentPrompt.ADVISE_SCHEMA)
+        return (ask("advise", system, user, form) ?: ask("agent", system, user, form))?.let(Advice::read)?.also { a ->
+            LiveTalk.trace?.invoke("advice: ${a.why} | yol: ${a.way} | soru: ${a.question} | kullanıcıya: ${a.forUser}")
+        }
+    }
+
     /** Only the question goes out, without anything personal in it, and whose Android it is: every maker has menus of its own. */
     fun research(question: String): String? {
         val asked = "$question (telefon: ${android.os.Build.MANUFACTURER}, Android ${android.os.Build.VERSION.RELEASE})"
@@ -346,5 +375,5 @@ internal object AgentCloud {
 
     private val TRACED = listOf("Güvenlik Test", "İzin denetleyici", "com.google.android.permissioncontroller")
     private const val CONNECT_MS = 5_000
-    private const val READ_MS = 20_000
+    private const val READ_MS = 24_000
 }

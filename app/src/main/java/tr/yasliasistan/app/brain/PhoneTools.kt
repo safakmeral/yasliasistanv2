@@ -38,6 +38,12 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         fun rules(sentence: String, then: (Decision?) -> Unit)
         fun apps(): List<InstalledApp>
         fun launch(app: InstalledApp): Boolean
+
+        /** The name of the app in front; null = not known. */
+        fun front(): String?
+
+        /** Whether an ordinary app is in front and has a button with the very name [sentence] speaks of. */
+        fun showsInApp(sentence: String, then: (Boolean) -> Unit)
         val devices: DeviceActions
 
         /** Starts a job on the screen; the one before gives way. [then] on the main thread. */
@@ -68,7 +74,10 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
     private var done: String? = null
     private var doubted: Pair<String, Int>? = null
 
-    fun call(c: LiveEvent.Call, answer: (JsonObject) -> Unit) {
+    /** With every result the model hears where the user is now: "bunu", "burada" and "aç" mean something there. */
+    fun call(c: LiveEvent.Call, answer: (JsonObject) -> Unit) = answered(c) { r -> answer(phone.front()?.let { JsonObject(r + ("onde" to JsonPrimitive(it))) } ?: r) }
+
+    private fun answered(c: LiveEvent.Call, answer: (JsonObject) -> Unit) {
         fun arg(name: String) = c.args[name]?.trim().orEmpty()
         when (c.name) {
             "kisi_bul" -> find(arg("ad"), answer)
@@ -177,6 +186,8 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
                 val reaches = a is Action.CallContact || a is Action.MessageContact || a is Action.SendPhoto || a is DailyAction.CallNumber || a == DailyAction.Emergency
                 when {
                     a is DailyAction.LookUp || a is DailyAction.Teach -> onScreen(sentence, answer)
+                    // "Güncellemeleri aç" in WhatsApp is the tab the user sees, not a page of the phone's settings.
+                    a is DailyAction.OpenPage || a is DailyAction.OpenThing || a is Action.OpenSystemScreen -> phone.showsInApp(sentence) { here -> if (here) onScreen(sentence, answer) else run(a, answer, orElse = sentence) }
                     reaches || RiskClassifier.DEFAULT.assess(a).needsConfirmation -> ask(d.readback ?: sentence, answer) { done -> run(a, done) }
                     else -> run(a, answer, orElse = sentence)
                 }

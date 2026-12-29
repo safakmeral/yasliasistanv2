@@ -67,6 +67,9 @@ class BrainTest {
         override fun act(action: ScreenAction): ExecutionResult {
             done += action
             if (action is ScreenAction.TypeText) page = screen(el(1, ElementRole.TEXT_FIELD, box(action.text), editable = true, top = 100))
+            if (action is ScreenAction.Tap) leads[action.target.label]?.let { page = it }
+            if (action is ScreenAction.Back && leads.isNotEmpty()) page = first
+            if (action is ScreenAction.SetSlider && !action.touch) page = screen(*page.elements.map { e -> if (e.id == action.target.id) e.copy(rangeShare = action.to) else e }.toTypedArray())
             return ExecutionResult(ExecutionCode.SUCCESS, screenChanged = action !is ScreenAction.LongPress, screen = page)
         }
         override fun appNamed(name: String): InstalledApp? = null
@@ -76,7 +79,17 @@ class BrainTest {
         override fun nameOf(packageName: String?) = "Deneme"
         override fun closed(packageName: String?) = if (packageName == bank) "kapalı" else null
         override fun think(system: String, user: String): AgentThought? { asked += user; return AgentThought.read(thoughts.removeAt(0)) }
-        override fun ask(question: String) = "0555 999 88 77"
+        override fun ask(question: String) = "0555 999 88 77".also { questions += question }
+        val questions = ArrayList<String>()
+
+        /** The answers of the one who thinks it over; none = nobody answers. */
+        val advices = ArrayList<Advice>()
+        val told = ArrayList<String>()
+        override fun advise(system: String, user: String): Advice? { told += user; return advices.removeFirstOrNull() }
+
+        /** Where a tap leads, and where "geri" leads back to; empty = everything stays on [page]. */
+        val leads = HashMap<String, ScreenSnapshot>()
+        private val first = page
         override fun mayPress(button: String): Boolean { pressed += button; return yes }
         override val stopped = false
         override fun now() = 0L
@@ -109,6 +122,86 @@ class BrainTest {
         assertTrue("yolu denemedin" in p.asked[2])
         val q = Phone(mutableListOf(move("arastir", metin = "dil nasıl değişir"), move("olmadi", metin = "yok"), move("olmadi", metin = "telefonda yapılamıyor")), page)
         assertEquals("telefonda yapılamıyor", (ScreenAgent(q).run("dili değiştir") as AgentResult.Failed).text)
+    }
+
+    private val home = screen(el(1, ElementRole.BUTTON, "Bildirimler"), el(2, ElementRole.BUTTON, "Eğitim, Dersler ve notlar"), el(3, ElementRole.BUTTON, "Ulaşım"))
+    private val news = screen(el(1, ElementRole.TEXT, "Bildirim yok"), el(2, ElementRole.BUTTON, "Tümünü oku"))
+    private val school = screen(el(1, ElementRole.TEXT, "Ders programı"), el(2, ElementRole.BUTTON, "Yoklama"))
+
+    /** Phone, 29.12.2026: a page was opened and left again seven times before the user was asked what to do. */
+    @Test fun aLoopIsBrokenAndThoughtOverWithEverythingSeen() {
+        val loop = MutableList(5) { if (it % 2 == 0) move("dokun", 1) else move("geri") }
+        val p = Phone(loop.also { it += move("dokun", 2); it += move("bitti") }, home)
+        p.leads += mapOf("Bildirimler" to news, "Eğitim, Dersler ve notlar" to school)
+        p.advices += Advice("Yoklama derslerle ilgilidir", "Eğitim'e dokun", null, null)
+        val r = ScreenAgent(p).run("Yoklamaya nasıl girilir, göster", talk = listOf("Kullanıcı: yoklamaya nasıl girilir"))
+        assertTrue(r is AgentResult.Done)
+        assertEquals(2, p.done.count { (it as? ScreenAction.Tap)?.target?.label == "Bildirimler" })
+        val told = p.told.single()
+        listOf("yoklamaya nasıl girilir", "Tümünü oku", "Dersler ve notlar", "dokun \"Bildirimler\" (2 kez) → \"Bildirim yok\"", "ŞU ANKİ EKRAN").forEach { assertTrue("$it: $told", it in told) }
+        assertTrue("Eğitim'e dokun" in p.asked.last().substringAfter("NOTLAR"))
+    }
+
+    /** Phone, 29.12.2026: signing in took seconds; the user was asked for a password while the next page was already there. */
+    @Test fun nobodyIsAskedAboutAScreenThatHasGone() {
+        val login = screen(el(1, ElementRole.BUTTON, "Giriş Yap"))
+        var looks = 0
+        val phone = Phone(mutableListOf(move("sor", metin = "Şifreniz nedir?"), move("bitti")), login)
+        val p = object : AgentWorld by phone { override fun look() = if (looks++ == 0) login else home }
+        assertTrue(ScreenAgent(p).run("ana sayfayı göster") is AgentResult.Done)
+        assertTrue(phone.questions.isEmpty())
+        assertTrue("bu arada değişti" in phone.asked[1] && "Ulaşım" in phone.asked[1])
+    }
+
+    /** What is asked on the internet comes from the one who saw the screens; what only the user knows is asked of the user. */
+    @Test fun theAdviserAsksTheInternetOrTheUser() {
+        val p = Phone(mutableListOf(move("olmadi", metin = "yok"), move("dokun", 2), move("bitti")), home)
+        p.advices += Advice("Bilinmiyor", null, "Kampüs uygulamasının ana ekranında Eğitim, Ulaşım var; Ayşe için yoklama nerede", "Hangi dersin yoklaması?")
+        ScreenAgent(p).run("yoklamayı aç")
+        assertEquals(listOf("Kampüs uygulamasının ana ekranında Eğitim, Ulaşım var; (kişi) için yoklama nerede"), p.lookedUp)
+        assertEquals(listOf("Hangi dersin yoklaması?"), p.questions)
+        assertTrue("[TEL_1]" in p.asked[1])
+    }
+
+    /** The same key pressed again and again is no loop as long as something comes of it. */
+    @Test fun whatChangesTheScreenMayBeDoneAgain() {
+        var n = 0
+        val p = object : AgentWorld by Phone(MutableList(5) { move("dokun", 1) }.also { it += move("bitti") }, home) {
+            override fun look() = screen(el(1, ElementRole.BUTTON, "Ekle"), *(0..n++).map { el(it + 2, ElementRole.TEXT, "satır " + "x".repeat(it)) }.toTypedArray())
+        }
+        assertTrue(ScreenAgent(p).run("beş satır ekle") is AgentResult.Done)
+    }
+
+    /** Phone, 29.12.2026: a volume bar was touched and let go, because there was no way to say "to 80". */
+    @Test fun aBarIsSetAndReadBack() {
+        val bar = el(2, ElementRole.SLIDER, "AI asistanı").copy(rangeShare = .53f, scrollable = true)
+        val p = Phone(mutableListOf(move("dokun", 2), move("kaydir", 2, "sol"), move("ayarla", 2, "80"), move("bitti")), screen(el(1, ElementRole.TEXT, "Ses"), bar))
+        val r = ScreenAgent(p).run("asistanın sesini aç") as AgentResult.Done
+        assertTrue(p.asked[0], "2 çubuk \"AI asistanı\" (%53)" in p.asked[0])
+        assertTrue("ayarla" in p.asked[1])
+        // The finger did nothing here; the bar was then told its place.
+        assertEquals(listOf(true, false), p.done.map { (it as ScreenAction.SetSlider).touch })
+        assertTrue(p.asked[3], "çubuk şimdi %80, oldu" in p.asked[3])
+        assertEquals(listOf("ayarla AI asistanı"), r.way)
+        val q = Phone(mutableListOf(move("ayarla", 2, "80"), move("bitti")), screen(el(1, ElementRole.TEXT, "Ses"), bar))
+        ScreenAgent(q).run("ses ayarlarını göster", showOnly = true)
+        assertTrue(q.done.isEmpty())
+    }
+
+    @Test fun theTalkAndTheJobBeforeAreTold() {
+        val p = Phone(mutableListOf(move("dokun", 3), move("bitti")), home)
+        val a = ScreenAgent(p)
+        a.run("0555 111 22 33 için ulaşımı aç", Notes(listOf("önceki")).with("bundan önce"), talk = listOf("Kullanıcı: hayır, ulaşımı aç, 0555 111 22 33"))
+        assertTrue(listOf("KONUŞMA\nKullanıcı: hayır, ulaşımı aç, [TEL_1]", "İŞ BAŞLARKEN ÖNDE: Deneme", "bundan önce").all { it in p.asked[0] })
+        assertTrue("dokun 3 \"Ulaşım\"" in a.story!! && "TEL_" !in a.story!!)
+    }
+
+    /** Phone, 29.12.2026: "güncellemeleri aç" in WhatsApp went to the settings. */
+    @Test fun whatTheAppInFrontShowsIsMeant() {
+        val tabs = listOf("Sohbetler, 3 yeni", "Güncellemeler", "Topluluklar", "Aramalar")
+        assertTrue(SettingPages.shown("durum güncellemelerini aç", tabs))
+        assertFalse(SettingPages.shown("telefonun güncellemelerini aç", tabs))
+        assertFalse(SettingPages.shown("pil sayfasını aç", tabs))
     }
 
     @Test fun halfANumberIsNoticedAndTypedAgain() {
@@ -212,6 +305,21 @@ class BrainTest {
         ScreenAgent(p).run("izin ver")
         assertTrue(p.done.isEmpty())
         assertTrue("böyle bir numara vermedi" in p.asked[1])
+    }
+
+    /** Measured 29.12.2026: a model wrote 555 123 45 67 instead of [TEL_1]. */
+    @Test fun aNumberTheModelMadeUpIsNotTyped() {
+        val p = Phone(mutableListOf(move("yaz", 1, "555 123 45 67"), move("yaz", 1, "555 111 22 33"), move("bitti")), screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)))
+        ScreenAgent(p).run("numaramı yaz: 0555 111 22 33")
+        assertTrue("uydurma; verdiği numara [TEL_1]" in p.asked[1])
+        assertEquals("5551112233", (p.done.single() as ScreenAction.TypeText).text)
+    }
+
+    /** Phone, 29.12.2026: the user was asked to type a name and a password that were already there. */
+    @Test fun aFilledLoginPageIsSeen() {
+        val password = el(2, ElementRole.PASSWORD_FIELD, null, editable = true, secret = true)
+        assertTrue("önce giriş düğmesine bas" in ScreenText.of(screen(el(1, ElementRole.TEXT_FIELD, "ornek", editable = true), password), PrivateNumbers()))
+        assertFalse("giriş düğmesine" in ScreenText.of(screen(el(1, ElementRole.TEXT_FIELD, "Kullanıcı adı", editable = true).copy(labelSource = LabelSource.HINT), password), PrivateNumbers()))
     }
 
     @Test fun ordinaryButtonsAreNotAskedAbout() {

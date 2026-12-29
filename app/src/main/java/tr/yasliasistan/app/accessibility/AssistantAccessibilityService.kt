@@ -430,7 +430,8 @@ class AssistantAccessibilityService : AccessibilityService(), OverlayCallbacks, 
         override fun quietMusic(on: Boolean) = music.set(on)
         override fun musicPlays() = audio?.isMusicActive == true
         override fun headphones() = ears.connected()
-        override fun launch(app: InstalledApp) = launchApp(app)
+        override fun launch(app: InstalledApp, fresh: Boolean) = launchApp(app, fresh)
+        override fun launcher() = launcherPackage
         override fun fallBack(sound: ShortArray) {
             tr.yasliasistan.speech.whisper.CallTail.offer(sound, SystemClock.elapsedRealtime())
             session?.onBubbleTapped()

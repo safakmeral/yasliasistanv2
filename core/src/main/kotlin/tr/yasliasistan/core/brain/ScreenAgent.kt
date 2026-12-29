@@ -47,6 +47,9 @@ interface AgentWorld {
     /** The model's answer; null when nobody answered. */
     fun think(system: String, user: String): AgentThought?
 
+    /** The job thought over by a model that takes its time, with all that was seen; null when nobody answered. */
+    fun advise(system: String, user: String): Advice? = null
+
     /** Asks the user; null = no answer. */
     fun ask(question: String): String?
 
@@ -67,8 +70,15 @@ interface AgentWorld {
  */
 class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard = PressGuard()) {
 
-    /** [approved]: the user has said yes to this very job, sending included. [showOnly]: a page is wanted, nothing may be switched on it. */
-    fun run(wish: String, notes: Notes = Notes(), approved: Boolean = false, showOnly: Boolean = false): AgentResult {
+    /** What this job did, for the one that follows it in the same talk ("hayır, öbürü"); without numbers. Any thread. */
+    @Volatile var story: String? = null
+        private set
+
+    /**
+     * [approved]: the user has said yes to this very job, sending included. [showOnly]: a page is wanted, nothing may be
+     * switched on it. [talk]: the last sentences of the talk in the user's own words; [wish] is only what was made of them.
+     */
+    fun run(wish: String, notes: Notes = Notes(), approved: Boolean = false, showOnly: Boolean = false, talk: List<String> = emptyList()): AgentResult {
         val numbers = PrivateNumbers()
         val goal = numbers.hide(wish) + (if (approved) " (kullanıcı onayladı)" else "") + if (showOnly) AgentPrompt.SHOW_ONLY else ""
         val steps = ArrayList<String>()
@@ -77,16 +87,74 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         val way = Trail(wish)
         val typing = Typing(numbers)
         val pages = SettingPages.like(wish, world.settingPages).map { it.label }
+        val map = JobMap(numbers)
+        var front: String? = null
         var missed = 0
-        val before = HashSet<String>()
         var again = 0
+        var looks = 0
+        var late = 0
         var untried = false
         var researched = 0
-        var pushed = false
+        var helped = 0
+        var asked = 0
+        val said = talk.map(numbers::hide)
+
+        /** [topic] on the internet; false = nothing was found. */
+        fun lookUp(topic: String): Boolean {
+            val question = personal.strip(topic, typing.dictated)
+            val found = if (question.isBlank() || ++researched > MAX_RESEARCHED) null else world.research(question)
+            steps += "arastir \"$question\" → " + if (found == null) "bir şey bulunamadı, kendin dene" else "NOTLAR'a eklendi"
+            found?.let { hints += "İnternetten (\"$question\"): $it" }
+            return found != null
+        }
+
+        /** What the model sees of [s]: a bank's page never leaves the phone. */
+        fun text(s: ScreenSnapshot): String =
+            if (world.closed(front(s)) != null) "(bu uygulama asistana kapalı)" else ScreenText.of(s.copy(elements = s.elements.filter { world.closed(it.packageName) == null }), numbers)
+
+        /** Before giving up or asking: a slow app may have gone on meanwhile, and then all of it was about an old screen. */
+        fun wentOn(shown: String): Boolean {
+            if (late >= MAX_LATE) return false
+            world.sleep(LOOK_MS)
+            val now = world.look() ?: return false
+            if (now.sealed == null && text(now) == shown) return false
+            late++
+            steps += "(ekran bu arada değişti, yeniden bak)"
+            return true
+        }
+
+        /** Stuck: everything that was seen and tried is thought over once more. Null = go on; otherwise what only the user can tell. */
+        fun help(why: String): String? {
+            helped++
+            missed = 0
+            again = 0
+            looks = 0
+            val told = AgentPrompt.stuck(goal, said, front, hints, map.all(), steps)
+            val advice = world.advise(AgentPrompt.ADVISE, told)
+            SafeLog.event(TAG, "stuck $helped: advice=${advice != null} way=${advice?.way != null} question=${advice?.question != null} user=${advice?.forUser != null}")
+            if (advice == null) {
+                steps += why + AgentPrompt.LOOK_UP
+                return null
+            }
+            hints.removeAll { it.startsWith(ADVICE) }
+            advice.way?.let { hints += "$ADVICE: $it" }
+            steps += "$why; iş baştan düşünüldü: \"${advice.why}\"" + if (advice.way == null) "" else "; NOTLAR'daki öneriyi izle"
+            untried = advice.way != null
+            if (advice.question != null && lookUp(advice.question)) untried = true
+            return advice.forUser
+        }
+
+        /** Asks the user and writes the answer down; false = there was none. */
+        fun ask(question: String): Boolean {
+            asked++
+            val answer = world.ask(numbers.show(question)) ?: return false
+            steps += "sor \"$question\" → kullanıcı: \"${numbers.hide(answer)}\""
+            map.forgive()
+            return true
+        }
         val until = world.now() + MAX_MS
         var silent = 0
-        var asked = 0
-        repeat(MAX_LOOKS) { look ->
+        repeat(MAX_LOOKS) {
             if (world.stopped) return AgentResult.Stopped
             if (world.now() > until) return AgentResult.Failed("Çok uzun sürdü, bitiremedim.", lost = true)
             val screen = world.look() ?: return if (world.stopped) AgentResult.Stopped else AgentResult.Failed("Ekranı okuyamadım.")
@@ -97,12 +165,21 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                 steps += "pencere \"${numbers.hide(title)}\" → düğmesine kullanıcı kendisi bastı, pencere kapandı"
                 return@repeat
             }
-            val app = screen.windows.firstOrNull { it.active }?.packageName ?: screen.elements.firstOrNull()?.packageName
-            // Only what is on the screen of an open app is sent; a bank's page never leaves the phone.
-            val shown = if (world.closed(app) != null) "(bu uygulama asistana kapalı)" else ScreenText.of(screen.copy(elements = screen.elements.filter { world.closed(it.packageName) == null }), numbers)
-            // Lost in the menus: a person would look it up now.
-            if (!pushed && researched == 0 && (missed >= MISSED || again >= AGAIN || look >= LONG)) steps += "(takıldın)".also { pushed = true } + AgentPrompt.LOOK_UP
-            val told = AgentPrompt.user(goal, hints, pages, steps, world.nameOf(app), shown)
+            val shown = text(screen)
+            val name = world.nameOf(front(screen))
+            if (front == null) front = name
+            map.arrive(screen, name, shown)
+            looks++
+            story = PrivateNumbers.NAME.replace("Hedef: $goal\n" + steps.takeLast(STORY).joinToString("\n"), "(numara)")
+            // Lost: a person would stop pressing, think it over and look it up now.
+            if (missed >= MISSED || again >= AGAIN || looks > LONG && helped == 0) {
+                if (helped >= MAX_HELPED) return AgentResult.Failed("Birkaç yol denedim ama bulamadım. Nerede olduğunu biliyorsanız söyleyin, oradan devam edeyim.", lost = true)
+                val forUser = help("(takıldın)")
+                if (world.stopped) return AgentResult.Stopped
+                if (forUser != null && asked < MAX_ASKED && wentOn(shown)) return@repeat
+                if (forUser != null && asked < MAX_ASKED && !ask(forUser)) return if (world.stopped) AgentResult.Stopped else AgentResult.Failed("Cevap gelmedi, burada bıraktım.")
+            }
+            val told = AgentPrompt.user(goal, hints, pages, steps, name, shown, said, front, map.here())
             val thought = world.think(AgentPrompt.system(told), told)
             if (world.stopped) return AgentResult.Stopped
             if (thought == null) {
@@ -113,8 +190,6 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             silent = 0
             SafeLog.event(TAG, "step ${steps.size}: ${thought.moves}")
             var seen: ScreenSnapshot = screen
-            // The very same screen and the same thing on it again: whatever changed in between led nowhere.
-            thought.moves.first().let { m -> if (m.kind in REPEATS && !before.add("${m.kind} ${m.on} ${m.text} ${shown.hashCode()}")) again++ }
             val moves = ArrayDeque(thought.moves)
             while (moves.isNotEmpty()) {
                 val move = moves.removeFirst().let { if (it.on == null) it.copy(on = called(it, seen)?.id) else it }
@@ -123,34 +198,40 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                     // A page that was only to be shown speaks for itself.
                     MoveKind.DONE -> return AgentResult.Done(if (showOnly) "" else numbers.show(move.text.orEmpty()), way.steps.map(personal::strip), personal.strip(numbers.hide(wish), typing.dictated))
                     MoveKind.GIVE_UP -> {
+                        if (wentOn(shown)) break
                         if (untried) {
                             untried = false
                             steps += "olmadi \"${move.text.orEmpty()}\" → henüz bırakma: NOTLAR'daki yolu denemedin. Dene; notlar telefonda yapılamadığını söylüyorsa olmadi de"
                             break
                         }
-                        if (pushed || researched > 0) return AgentResult.Failed(numbers.show(move.text ?: "Yapamadım."), lost = true)
-                        pushed = true
-                        steps += "olmadi \"${move.text.orEmpty()}\" → henüz bırakma" + AgentPrompt.LOOK_UP
+                        if (helped > 0 || researched > 0) return AgentResult.Failed(numbers.show(move.text ?: "Yapamadım."), lost = true)
+                        val forUser = help("olmadi \"${move.text.orEmpty()}\" → henüz bırakma")
+                        if (forUser != null && wentOn(shown)) break
+                        if (forUser != null && !ask(forUser)) return if (world.stopped) AgentResult.Stopped else AgentResult.Failed("Cevap gelmedi, burada bıraktım.")
                         break
                     }
                     MoveKind.RESEARCH -> {
-                        val question = personal.strip(move.text.orEmpty(), typing.dictated)
-                        val found = if (question.isBlank() || ++researched > MAX_RESEARCHED) null else world.research(question)
-                        steps += "arastir \"$question\" → " + if (found == null) "bir şey bulunamadı, kendin dene" else "NOTLAR'a eklendi"
-                        found?.let { hints += "İnternetten (\"$question\"): $it" }
-                        untried = found != null
+                        untried = lookUp(move.text.orEmpty())
                         break
                     }
                     MoveKind.ASK -> {
-                        if (++asked > MAX_ASKED) return AgentResult.Failed(numbers.show(move.text.orEmpty()))
-                        val question = move.text ?: "Ne yapmamı istersiniz?"
-                        val answer = world.ask(numbers.show(question)) ?: return if (world.stopped) AgentResult.Stopped else AgentResult.Failed("Cevap gelmedi, burada bıraktım.")
-                        steps += "sor \"$question\" → kullanıcı: \"${numbers.hide(answer)}\""
+                        if (wentOn(shown)) break
+                        if (asked >= MAX_ASKED) return AgentResult.Failed(numbers.show(move.text.orEmpty()))
+                        if (!ask(move.text ?: "Ne yapmamı istersiniz?")) return if (world.stopped) AgentResult.Stopped else AgentResult.Failed("Cevap gelmedi, burada bıraktım.")
                         break
                     }
                     else -> {
                         // The page is opened directly, not by way of the settings' first page.
                         if (move.kind == MoveKind.OPEN_APP && moves.firstOrNull()?.kind == MoveKind.OPEN_SETTING) continue
+                        // Only on the screen the model saw: what follows in the same breath was decided for the screen after it.
+                        val what = if (move.kind in REPEATS && seen === screen) what(move, seen, numbers) else null
+                        val spent = what?.let(map::spent)
+                        if (spent != null) {
+                            steps += "$what → yapılmadı: bunu bu ekranda ${spent.times} kez denedin, sonuç hep aynı (${spent.came}). Yineleme, denenmemiş başka bir şey seç"
+                            again = AGAIN
+                            break
+                        }
+                        if (what != null && map.did(what)) again++
                         val did = step(move, seen, moves.firstOrNull(), numbers, approved, showOnly, typing)
                         // A no is the end of the job, not the beginning of a way around it.
                         if (did.refused) return AgentResult.Stopped
@@ -170,6 +251,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         }
         return AgentResult.Failed("Çok adım denedim ama bitiremedim.", lost = true)
     }
+
+    private fun front(s: ScreenSnapshot) = s.windows.firstOrNull { it.active }?.packageName ?: s.elements.firstOrNull()?.packageName
 
     private fun pressed(title: String): Boolean {
         val until = world.now() + USER_MS
@@ -195,7 +278,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                 else -> Unit
             }
             val step = move.kind.wire + when (move.kind) {
-                MoveKind.TAP, MoveKind.LONG_PRESS -> " " + name(e)
+                MoveKind.TAP, MoveKind.LONG_PRESS, MoveKind.SET -> " " + name(e)
                 MoveKind.TYPE -> if (e != null && SearchField.isField(e, on)) " (arama kutusuna)" else " (kutuya)"
                 MoveKind.OPEN_APP, MoveKind.OPEN_SETTING, MoveKind.SCROLL -> " " + move.text.orEmpty()
                 else -> ""
@@ -218,9 +301,11 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         val e = move.on?.let(seen::element)
         val name = move.kind.wire + (move.on?.let { " $it" }.orEmpty()) + (if (e == null || e.secret || e.editable) "" else e.label?.let { " \"${numbers.hide(it).take(60)}\"" }.orEmpty())
         fun no(why: String) = Did("$name → olmadı: $why", worked = false, lookAgain = true)
+        if (move.kind == MoveKind.SET) return set(e ?: return no("bu numarada çubuk yok"), move, name, showOnly)
         val action = when (move.kind) {
             MoveKind.TAP, MoveKind.LONG_PRESS -> {
                 e ?: return no("bu numarada öge yok")
+                if (ScreenText.isBar(e)) return no(USE_SET)
                 world.closed(e.packageName)?.let { return no(it) }
                 if (showOnly && (e.checkable || e.role in SWITCHES)) return no("yalnız gösterilmesi istendi, ayar değiştirilmez; sayfa açıksa iş bitti")
                 if (!approved && guard.needsYes(e, seen) && !world.mayPress(e.label.orEmpty())) return Did(name, worked = false, lookAgain = true, refused = true)
@@ -236,11 +321,12 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                 val text = numbers.show(wanted)
                 // A name that is still there stands for nothing the user gave.
                 if (PrivateNumbers.NAME.containsMatchIn(text)) return no("kullanıcı böyle bir numara vermedi; hedef bunu istemiyorsa iş bitti, istiyorsa sor")
+                if (numbers.invented(text)) return no("bu numarayı kullanıcı vermedi, uydurma" + (numbers.given()?.let { "; verdiği numara $it" } ?: "; söylemesini iste"))
                 if (!SearchField.isField(e, seen)) typing.dictated += text
                 return typed(e, text.take(ScreenAction.MAX_TEXT_CHARS), wanted, name, typing)
             }
             MoveKind.ENTER -> ScreenAction.Enter(e?.let(ElementRef::of))
-            MoveKind.SCROLL -> ScreenAction.Scroll(
+            MoveKind.SCROLL -> if (e != null && ScreenText.isBar(e)) return no(USE_SET) else ScreenAction.Scroll(
                 e?.takeIf { it.scrollable }?.let(ElementRef::of),
                 when (move.text?.lowercase()) {
                     "yukari", "yukarı" -> ScrollDirection.UP
@@ -263,7 +349,16 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             }
             else -> ScreenAction.Wait(WAIT_MS)
         }
-        val r = world.act(action)
+        var r = world.act(action)
+        // Signing in or loading takes some apps seconds, in which nothing on the page moves.
+        if (r.code == ExecutionCode.SUCCESS && !r.screenChanged && (move.kind == MoveKind.TAP || move.kind == MoveKind.ENTER)) {
+            val until = world.now() + PATIENCE_MS
+            while (!world.stopped && !r.screenChanged && world.now() < until) {
+                world.sleep(LOOK_MS)
+                val now = world.look() ?: continue
+                if (ScreenText.of(now, numbers) != ScreenText.of(seen, numbers)) r = ExecutionResult(ExecutionCode.SUCCESS, screenChanged = true, screen = now)
+            }
+        }
         val told = name + if (move.kind == MoveKind.SCROLL || move.kind == MoveKind.OPEN_APP || move.kind == MoveKind.OPEN_SETTING) " ${move.text.orEmpty()}" else ""
         return when {
             r.code != ExecutionCode.SUCCESS -> Did("$told → olmadı (${reason(r)})", worked = false, lookAgain = true)
@@ -271,6 +366,34 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
             r.screenChanged -> Did("$told → ekran değişti", worked = true, lookAgain = !stillThere(next, seen, r.screen))
             else -> Did("$told → ekran değişmedi", worked = false, lookAgain = true)
         }
+    }
+
+    /** A bar is moved the way a finger does it; one that did not follow is told its new place. Then it is read where it stands. */
+    private fun set(bar: ScreenElement, move: AgentMove, name: String, showOnly: Boolean): Did {
+        fun no(why: String) = Did("$name → olmadı: $why", worked = false, lookAgain = true)
+        world.closed(bar.packageName)?.let { return no(it) }
+        if (showOnly) return no("yalnız gösterilmesi istendi, ayar değiştirilmez; sayfa açıksa iş bitti")
+        if (!ScreenText.isBar(bar)) return no("bu bir çubuk değil")
+        val percent = move.text?.let { PERCENT.find(it) }?.value?.toIntOrNull()?.takeIf { it <= 100 } ?: return no("metin alanına 0 ile 100 arasında bir yüzde yaz")
+        val told = "$name %$percent"
+        var stands: Float? = null
+        for (touch in listOf(true, false)) {
+            if (world.stopped) break
+            val r = world.act(ScreenAction.SetSlider(ElementRef.of(bar), percent / 100f, touch = touch))
+            val now = (r.screen ?: world.look())?.elements?.firstOrNull { ScreenText.isBar(it) && it.windowId == bar.windowId && it.viewId == bar.viewId && kotlin.math.abs(it.bounds.top - bar.bounds.top) < SAME_PLACE }
+            stands = now?.rangeShare
+            // Nothing to read: what the phone says has to do.
+            if (stands == null && r.code == ExecutionCode.SUCCESS) return Did("$told → " + if (r.screenChanged) "ekran değişti" else "ekran değişmedi", r.screenChanged, lookAgain = true)
+            if (stands != null && kotlin.math.abs(stands - percent / 100f) <= NEAR) return Did("$told → çubuk şimdi %${(stands * 100).toInt()}, oldu", worked = true, lookAgain = true)
+        }
+        return Did("$told → çubuk yerinde kaldı" + stands?.let { " (%${(it * 100).toInt()})" }.orEmpty(), worked = false, lookAgain = true)
+    }
+
+    /** A step in words that stay the same when the lines of the screen get other numbers. */
+    private fun what(move: AgentMove, seen: ScreenSnapshot, numbers: PrivateNumbers): String {
+        val e = move.on?.let(seen::element)
+        val on = e?.label?.takeIf { !e.secret && !e.editable }?.let { " \"${numbers.hide(it).take(60)}\"" } ?: move.on?.let { " $it numaralı adsız öge" + e?.viewId?.let { id -> " (${id.substringAfterLast('/')})" }.orEmpty() }.orEmpty()
+        return move.kind.wire + on + if (move.kind == MoveKind.TAP || move.text == null) "" else " ${numbers.hide(move.text)}"
     }
 
     /** The one thing on the screen with the name in [move]. Never a switch: whether it is on already has to be seen. */
@@ -348,9 +471,15 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         const val MAX_MS = 5 * 60_000L
         const val MAX_SILENT = 3
         const val MAX_ASKED = 5
-        const val MAX_RESEARCHED = 2
+        const val MAX_RESEARCHED = 3
+        const val MAX_HELPED = 3
+        const val STORY = 12
+        const val ADVICE = "Baştan düşününce bulunan yol"
+        const val USE_SET = "bu bir çubuk; dokunma ve kaydırma işe yaramaz, ayarla eylemiyle yüzdesini ver"
+        const val NEAR = 0.08f
+        val PERCENT = Regex("\\d{1,3}")
 
-        /** So many steps without effect, returns to the same place, or looks at the screen, and the way is looked up. */
+        /** So many steps without effect, repetitions on the same screen, or looks at the screen, and the job is thought over. */
         const val MISSED = 3
         const val AGAIN = 2
         const val LONG = 9
@@ -358,6 +487,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         const val SILENT_MS = 1_500L
         const val USER_MS = 60_000L
         const val LOOK_MS = 700L
+        const val PATIENCE_MS = 3_500L
+        const val MAX_LATE = 4
         const val WAIT_MS = 1_200L
         const val SAME_PLACE = 40
         const val LONGEST_NAME = 50

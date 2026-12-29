@@ -23,8 +23,17 @@ class PrivateNumbers {
         }
     }
 
+    /** The name of the phone number of this job, when there is just one. */
+    fun given(): String? = real.keys.singleOrNull { it.startsWith("[TEL") }
+
     /** Puts the real numbers back; stays on the phone. */
     fun show(text: String): String = real.entries.fold(text) { s, (name, value) -> s.replace(name, value) }
+
+    /** [text] is a phone number that nobody in this job has mentioned: the model made it up. */
+    fun invented(text: String): Boolean {
+        val key = NumberRules.phoneKey(text.filter(Char::isDigit))?.takeIf { it.length == 10 && text.none(Char::isLetter) } ?: return false
+        return key !in real.values
+    }
 
     private fun name(kind: String, value: String): String = names.getOrPut("$kind$value") {
         "[${kind}_${real.keys.count { it.startsWith("[$kind") } + 1}]".also { real[it] = value }

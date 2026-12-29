@@ -46,6 +46,16 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
     var said: String = ""
         private set
 
+    /** The last sentences of both, for the one who works on the screen; only as long as the talk. */
+    val lately: List<String> get() = lines.takeLast(LATELY).map { it.toString().trim() }
+    private val lines = ArrayList<StringBuilder>()
+
+    private fun write(who: String, text: String, begins: Boolean) {
+        if (begins || lines.lastOrNull()?.startsWith(who) != true) lines += StringBuilder(who)
+        lines.last().append(text)
+        if (lines.size > LATELY) lines.removeAt(0)
+    }
+
     /** How often the user has said something: a yes must come after its question. */
     var turns = 0
         private set
@@ -164,6 +174,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
             }
             is LiveEvent.Heard -> onHeard(e.text)
             is LiveEvent.Said -> {
+                write("Levi: ", e.text, newSaid)
                 if (newSaid) said = ""
                 newSaid = false
                 said += e.text
@@ -195,6 +206,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
     }
 
     private fun onHeard(text: String) {
+        write("Kullanıcı: ", text, newTurn)
         if (newTurn) {
             heard = ""
             turns++
@@ -275,6 +287,7 @@ internal class LiveTalk(private val access: LiveAccess, private val host: Host, 
         private const val PAUSE_MS = 3_000L
         private const val LONGEST_MS = 30_000L
         private const val PIECE = 2_880
+        private const val LATELY = 6
         private const val MAX_EARLY = 16_000 * 12
     }
 }

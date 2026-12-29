@@ -4,6 +4,7 @@ import tr.yasliasistan.core.screen.ElementRole
 import tr.yasliasistan.core.screen.LabelSource
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.ScreenSnapshot
+import kotlin.math.roundToInt
 
 /** The screen as a person would read it out: one numbered line for each thing that can be read or touched. */
 object ScreenText {
@@ -12,7 +13,13 @@ object ScreenText {
 
     private fun lines(screen: ScreenSnapshot, numbers: PrivateNumbers) = screen.elements
         .filter { it.actionable || !it.label.isNullOrBlank() }
-        .joinToString("\n") { "${it.id} ${line(it, numbers)}" }
+        .joinToString("\n") { "${it.id} ${line(it, numbers)}" + if (it.secret && remembered(it, screen)) FILLED else "" }
+
+    /** A name stands in the box above the password: the page was filled in from what the phone remembers. Whether the password box itself is full is never read. */
+    private fun remembered(secret: ScreenElement, screen: ScreenSnapshot) = screen.elements
+        .lastOrNull { it.id < secret.id && it.editable && !it.secret }?.let { !it.label.isNullOrBlank() && it.labelSource != LabelSource.HINT } == true
+
+    private const val FILLED = " → üstündeki kutu dolu, şifre de kayıtlı olmalı: önce giriş düğmesine bas"
 
     fun line(e: ScreenElement, numbers: PrivateNumbers): String {
         val label = e.label?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
@@ -24,13 +31,16 @@ object ScreenText {
             if (e.selected) add("seçili")
             if (!e.enabled) add("etkin değil")
             if (e.unlabeledIcon) add("adsız simge" + place(e))
-            if (e.scrollable) add(if (e.moreBelow) "altında devamı var" else "kaydırılır")
+            if (isBar(e)) e.rangeShare?.let { add("%" + (it * 100).roundToInt()) } else if (e.scrollable) add(if (e.moreBelow) "altında devamı var" else "kaydırılır")
         }
         return kind(e) + (if (shown.isEmpty()) "" else " \"$shown\"") + if (more.isEmpty()) "" else more.joinToString(", ", " (", ")")
     }
 
     /** The developer's name of a button without a label often tells what it is ("btn_close"). */
     private fun place(e: ScreenElement) = e.viewId?.substringAfterLast('/')?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()
+
+    /** A bar that can be set, not one that only shows how far something has loaded. */
+    fun isBar(e: ScreenElement) = e.role == ElementRole.SLIDER
 
     private fun kind(e: ScreenElement) = when {
         e.editable || e.role == ElementRole.TEXT_FIELD || e.role == ElementRole.PASSWORD_FIELD -> "kutu"

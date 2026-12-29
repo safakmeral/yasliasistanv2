@@ -9,13 +9,23 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 enum class MoveKind(val wire: String) {
-    TAP("dokun"), LONG_PRESS("uzun_bas"), TYPE("yaz"), ENTER("giris"), SCROLL("kaydir"), BACK("geri"), HOME("ana_ekran"),
+    TAP("dokun"), LONG_PRESS("uzun_bas"), TYPE("yaz"), ENTER("giris"), SCROLL("kaydir"), SET("ayarla"), BACK("geri"), HOME("ana_ekran"),
     OPEN_APP("uygulama_ac"), OPEN_SETTING("ayar_ac"), RESEARCH("arastir"), WAIT("bekle"), ASK("sor"), DONE("bitti"), GIVE_UP("olmadi"),
 }
 
 /** One thing the agent wants done; [text] may be personal and is never logged. */
 data class AgentMove(val kind: MoveKind, val on: Int? = null, val text: String? = null) {
     override fun toString() = "AgentMove($kind, $on)"
+}
+
+/** The job thought over from the beginning: why it is stuck, the way on, what to look up, what only the user can tell. */
+data class Advice(val why: String, val way: String?, val question: String?, val forUser: String?) {
+    companion object {
+        fun read(answer: JsonObject): Advice? {
+            fun text(key: String) = (answer[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+            return Advice(text("teshis") ?: return null, text("yol"), text("soru"), text("kullaniciya"))
+        }
+    }
 }
 
 data class AgentThought(val state: String, val moves: List<AgentMove>) {

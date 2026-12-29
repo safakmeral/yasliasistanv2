@@ -24,6 +24,13 @@ object SettingPages {
         return pages.firstOrNull { TurkishText.normalize(it.label) == key } ?: like(name, pages).singleOrNull()
     }
 
+    /** One of [labels], buttons of the app in front, is what [text] speaks of; the phone itself or its settings are not named. */
+    fun shown(text: String, labels: List<String>): Boolean {
+        if (TurkishText.tokens(text).any { w -> PHONE.any(w::startsWith) }) return false
+        val said = words(text)
+        return labels.any { l -> words(l.substringBefore(',')).let { name -> name.isNotEmpty() && name.size <= LONGEST_NAME && name.all { n -> said.any { same(it, n) } } } }
+    }
+
     /** The words that say what [text] is about. */
     internal fun words(text: String) = TurkishText.tokens(text).filter { w -> w.length > 2 && EVERYWHERE.none(w::startsWith) }.toSet()
 
@@ -35,6 +42,8 @@ object SettingPages {
     }
 
     private const val MOST = 6
+    private const val LONGEST_NAME = 4
+    private val PHONE = listOf("telefon", "ayar", "sistem", "yazilim", "android")
     private const val STEM = 5
     private const val ENDING = 5
     private val EVERYWHERE = listOf("ayar", "sayfa", "goster", "telefon", "icin", "uygulama", "bul", "nasil")

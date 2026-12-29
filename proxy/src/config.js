@@ -10,6 +10,9 @@ export const AGENT_PATH = '/v1/agent';
 /** The way to do something, looked up on the internet; same body, the answer is `{ text }`. */
 export const RESEARCH_PATH = '/v1/research';
 
+/** A stuck job thought over with everything that was seen; same body as a step, slower and more careful. */
+export const ADVISE_PATH = '/v1/advise';
+
 /** Live speech-to-text (WebSocket). */
 export const LISTEN_PATH = '/v1/listen';
 export const LISTEN = Object.freeze({
@@ -28,6 +31,13 @@ export const MODEL_CHAIN = Object.freeze([
   Object.freeze({ provider: 'gemini', model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal' }),
   Object.freeze({ provider: 'gemini', model: 'gemini-3.1-flash-lite', thinkingLevel: 'minimal' }),
   Object.freeze({ provider: 'groq', model: 'openai/gpt-oss-120b', reasoningEffort: 'low' }),
+]);
+
+/** The same quick models with time to think: the larger ones of the free allowance did not answer (28.12.2026). */
+export const ADVISE_CHAIN = Object.freeze([
+  Object.freeze({ provider: 'gemini', model: 'gemini-3.5-flash-lite', thinkingLevel: 'high' }),
+  Object.freeze({ provider: 'gemini', model: 'gemini-3.1-flash-lite', thinkingLevel: 'high' }),
+  Object.freeze({ provider: 'groq', model: 'openai/gpt-oss-120b', reasoningEffort: 'medium' }),
 ]);
 
 /**
@@ -90,6 +100,8 @@ export const TIMEOUTS = Object.freeze({
 
 export const RESEARCH_TIMEOUTS = Object.freeze({ attemptMs: 12_000, totalMs: 18_000, hedgeMs: 6_000, minAttemptMs: 1_000 });
 
+export const ADVISE_TIMEOUTS = Object.freeze({ attemptMs: 15_000, totalMs: 21_000, hedgeMs: 6_000, minAttemptMs: 1_000, againMs: 700 });
+
 export const DEFAULT_CONFIG = Object.freeze({
   listen: LISTEN,
   modelChain: MODEL_CHAIN,
@@ -98,5 +110,6 @@ export const DEFAULT_CONFIG = Object.freeze({
   rateLimit: RATE_LIMIT,
   listenRateLimit: LISTEN_RATE_LIMIT,
   timeouts: TIMEOUTS,
+  advise: Object.freeze({ modelChain: ADVISE_CHAIN, rateLimit: RESEARCH_RATE_LIMIT, timeouts: ADVISE_TIMEOUTS }),
   research: Object.freeze({ modelChain: RESEARCH_CHAIN, rateLimit: RESEARCH_RATE_LIMIT, timeouts: RESEARCH_TIMEOUTS }),
 });

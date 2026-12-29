@@ -16,12 +16,13 @@ import java.util.concurrent.Executors
 
 /**
  * Why did it open by itself? With this on (off until the user turns it on) the two seconds that opened the assistant
- * stay on the phone: when, by which ear, how sure it was, and whether anybody then spoke. Only the last [MOST] are
- * kept, in the folder that is never backed up; nothing sends them anywhere, and turning it off deletes them all.
+ * stay on the phone: when, by which ear, how sure it was, and whether anybody then spoke. Only the last ones are
+ * kept ([QUIET] after which nobody spoke, those are looked for, and [SPOKEN] others to compare; about 15 MB), in the folder that is never backed up; nothing sends them anywhere, and turning it off deletes them all.
  * tools/liva/acilis.py reads them over the cable.
  */
 object WakeSounds {
-    private const val MOST = 40
+    private const val QUIET = 200
+    private const val SPOKEN = 40
     private const val KEY = "keep_sounds"
 
     private var prefs: SharedPreferences? = null
@@ -88,7 +89,9 @@ object WakeSounds {
 
     private fun tidy() {
         val all = folder?.listFiles().orEmpty().sortedBy(File::getName)
-        all.dropLast(MOST).forEach(File::delete)
-        mutableCount.value = minOf(all.size, MOST)
+        val (spoken, quiet) = all.partition { it.nameWithoutExtension.endsWith("_konusuldu") }
+        val left = spoken.takeLast(SPOKEN) + quiet.takeLast(QUIET)
+        (all - left.toSet()).forEach(File::delete)
+        mutableCount.value = left.size
     }
 }

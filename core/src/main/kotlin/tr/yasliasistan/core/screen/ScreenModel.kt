@@ -54,6 +54,8 @@ data class ScreenElement(
     val viewId: String? = null,
     /** U-4: a slider's current value ([RawNode.rangeValue]); null for everything else. */
     val rangeValue: Float? = null,
+    /** Where a slider stands between its two ends, 0..1. */
+    val rangeShare: Float? = null,
     /** A list with more rows below the ones shown. */
     val moreBelow: Boolean = false,
     /** The list was already scrolled: there is something above what is seen. */

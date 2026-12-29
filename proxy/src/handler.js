@@ -2,7 +2,7 @@
 // Nothing here logs; request/response bodies are never written anywhere.
 // Only the validated fields are forwarded; client headers (IP etc.) are not.
 
-import { ACCESS_CODES_NAME, AGENT_PATH, DEFAULT_CONFIG, LISTEN_PATH, RESEARCH_PATH } from './config.js';
+import { ACCESS_CODES_NAME, ADVISE_PATH, AGENT_PATH, DEFAULT_CONFIG, LISTEN_PATH, RESEARCH_PATH } from './config.js';
 import { matchAccessCode, parseAccessCodes, readBearer } from './auth.js';
 import { SlidingWindowLimiter } from './rateLimit.js';
 import { validateRequestBody } from './validate.js';
@@ -30,6 +30,7 @@ export function createHandler({
 } = {}) {
   const doors = {
     [AGENT_PATH]: { config, limiter: new SlidingWindowLimiter(config.rateLimit) },
+    [ADVISE_PATH]: { config: { ...config, ...config.advise }, limiter: new SlidingWindowLimiter(config.advise.rateLimit) },
     [RESEARCH_PATH]: { config: { ...config, ...config.research }, limiter: new SlidingWindowLimiter(config.research.rateLimit) },
     [LISTEN_PATH]: { config, limiter: new SlidingWindowLimiter(config.listenRateLimit) },
   };

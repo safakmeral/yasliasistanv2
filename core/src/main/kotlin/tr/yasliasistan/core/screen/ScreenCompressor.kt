@@ -138,6 +138,7 @@ class ScreenCompressor(private val limits: ScreenLimits = ScreenLimits()) {
                 packageName = window.packageName,
                 viewId = node.viewId,
                 rangeValue = if (secret) null else node.rangeValue,
+                rangeShare = if (secret) null else node.rangeShare,
                 previewsApps = node.clickable && window.packageName in XiaomiHome.PACKAGES && previewsApps(node),
             )
         }

@@ -39,9 +39,12 @@ class WakeSoundsTest {
     fun onlyTheLastOnesStayAndOffDeletesThem() {
         WakeSounds.open(dir, Runnable::run, on = true)
         dir.mkdirs()
-        repeat(45) { dir.resolve("20260101-0000%02d-000_model_90.wav".format(it)).writeText("x") }
+        // Those nobody spoke after are the ones looked for: they do not give way to everyday calls.
+        repeat(45) { dir.resolve("20260102-0000%02d-000_model_90_konusuldu.wav".format(it)).writeText("x") }
+        repeat(205) { dir.resolve("20260101-%06d-000_model_90_bos.wav".format(it)).writeText("x") }
         CallSounds.keep!!("kulak", 0, ShortArray(16))
-        assertEquals(40, names().size)
+        assertEquals(40, names().count { "konusuldu" in it })
+        assertEquals(200, names().count { "konusuldu" !in it })
         assertTrue(names().last().contains("kulak"))
         WakeSounds.set(false)
         assertFalse(dir.exists())
