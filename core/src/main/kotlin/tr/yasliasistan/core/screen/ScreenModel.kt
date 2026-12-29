@@ -58,6 +58,8 @@ data class ScreenElement(
     val moreBelow: Boolean = false,
     /** The list was already scrolled: there is something above what is seen. */
     val moreAbove: Boolean = false,
+    /** A Xiaomi home screen folder: small previews of its apps are drawn inside it; its label does not say "Klasör". */
+    val previewsApps: Boolean = false,
 ) {
     val actionable: Boolean get() = clickable || longClickable || scrollable || editable || checkable
 }

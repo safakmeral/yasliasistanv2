@@ -34,12 +34,13 @@ class ScreenCompressor(private val limits: ScreenLimits = ScreenLimits()) {
         val builders = ArrayList<Builder>()
         var truncated = false
 
-        fun visit(node: RawNode, window: RawWindow, depth: Int, merge: Builder?, inList: Boolean, ownerLabel: String?) {
+        fun visit(seen: RawNode, window: RawWindow, depth: Int, merge: Builder?, inList: Boolean, ownerLabel: String?) {
             if (depth > limits.maxDepth) {
                 truncated = true
                 return
             }
-            if (!node.visible || node.bounds.isEmpty) return
+            if (!seen.visible || seen.bounds.isEmpty) return
+            val node = if (!seen.clickable && XiaomiHome.isAppCell(seen, window.packageName)) seen.copy(clickable = true) else seen
             val inItem = inList || node.collectionItem
             val label = if (node.isSecret) null else ownLabel(node)
             // U-4: a slider is kept even when it is not clickable (One UI's font size bar), for its value.
@@ -137,8 +138,12 @@ class ScreenCompressor(private val limits: ScreenLimits = ScreenLimits()) {
                 packageName = window.packageName,
                 viewId = node.viewId,
                 rangeValue = if (secret) null else node.rangeValue,
+                previewsApps = node.clickable && window.packageName in XiaomiHome.PACKAGES && previewsApps(node),
             )
         }
+
+        private fun previewsApps(n: RawNode): Boolean =
+            n.children.any { it.viewId?.endsWith("/preview_icons_container") == true || previewsApps(it) }
 
         private fun textKind(role: ElementRole): TextKind = when {
             label == null -> TextKind.NONE

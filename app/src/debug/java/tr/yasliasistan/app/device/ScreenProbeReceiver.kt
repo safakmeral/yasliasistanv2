@@ -19,6 +19,8 @@ import tr.yasliasistan.core.action.TaskStep
 class ScreenProbeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.hasExtra("dry")) CommentTask.dryRun = intent.getBooleanExtra("dry", true)
+        // The scan of the home screen without a press on "Şimdi bak": --ez scan true
+        if (intent.hasExtra("scan")) return Unit.also { HomeScan.start(context.applicationContext) }
         if (intent.hasExtra("wake")) return tr.yasliasistan.app.wake.WakeSettings.set(intent.getBooleanExtra("wake", true))
         if (intent.hasExtra("ear")) return tr.yasliasistan.core.consent.ConsentPurpose.VOICE_TRANSFER.let {
             if (intent.getBooleanExtra("ear", false)) tr.yasliasistan.app.privacy.AppConsents.grant(it) else tr.yasliasistan.app.privacy.AppConsents.refuse(it)

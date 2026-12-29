@@ -42,6 +42,13 @@ object BatteryGuide {
             start(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) ||
             start(context, Intent(Settings.ACTION_SETTINGS))
 
+    /**
+     * Xiaomi: an app that is not in front may not open another one ("Permission Denied Activity" in its log) until
+     * the user allows it on Xiaomi's own permission page. Android has no question of its own for it.
+     */
+    fun openXiaomiPermissions(context: Context): Boolean =
+        start(context, Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", context.packageName)) || open(context)
+
     private fun start(context: Context, intent: Intent): Boolean = try {
         context.startActivity(intent)
         true

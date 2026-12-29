@@ -55,6 +55,9 @@ class LauncherTour(
     private var restorePage: Int? = startPage
     private var complete = true
 
+    /** The home pages of this phone show Xiaomi's dots: a launcher screen without them is not a home page. */
+    private var screenDots = false
+
     /** What was found so far (label -> place). */
     val map = LauncherMap()
 
@@ -64,7 +67,10 @@ class LauncherTour(
             if (phase != Phase.RESTORE) phase = Phase.RESTORE
             if (moves > maxMoves + RESTORE_MOVES) return Move.Done(false)
         }
-        if (view.surface == LauncherSurface.OTHER) {
+        if (view.screenDots) screenDots = true
+        // Xiaomi: the news page left of the first page, or something else over the home screen.
+        val stray = screenDots && !view.screenDots && view.surface == LauncherSurface.HOME
+        if (view.surface == LauncherSurface.OTHER || stray) {
             // Home was pressed and the launcher is not in front yet, or something else opened.
             if (phase == Phase.START || ++otherReads <= MAX_OTHER_READS) return Move.GoHome
             return Move.Abort
@@ -124,7 +130,7 @@ class LauncherTour(
         unseen.minWithOrNull(compareBy<Int> { kotlin.math.abs(it - page) }.thenBy { if (it > page) 0 else 1 })
             ?.let { return Move.SwipePage(it > page) }
         return if (surface == LauncherSurface.HOME) {
-            if (includeDrawer) {
+            if (includeDrawer && !screenDots) {
                 phase = Phase.DRAWER
                 Move.OpenDrawer
             } else {

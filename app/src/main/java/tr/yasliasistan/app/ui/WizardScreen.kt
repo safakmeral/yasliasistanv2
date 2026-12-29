@@ -12,12 +12,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import tr.yasliasistan.app.R
 import tr.yasliasistan.app.listen.MicAdvice
 import tr.yasliasistan.app.privacy.ConsentCard
+import tr.yasliasistan.app.setup.BatteryGuide
+import tr.yasliasistan.app.setup.BatteryMenu
 import tr.yasliasistan.app.setup.SetupWizard
 import tr.yasliasistan.app.setup.WizardPage
 import tr.yasliasistan.core.consent.ConsentPurpose
@@ -144,13 +147,19 @@ private fun Accessibility(state: WizardState, actions: WizardActions) {
 
 @Composable
 private fun Battery(state: WizardState, actions: WizardActions) {
+    val maker = BatteryMenu.of(android.os.Build.MANUFACTURER)
     Head(R.drawable.ic_battery, R.string.wizard_battery_title, R.string.wizard_battery_body)
     if (state.batteryFree) {
         NoticeCard(Notice.GOOD, stringResource(R.string.wizard_battery_ok))
     } else {
         PrimaryButton(stringResource(R.string.wizard_battery_button), onClick = actions.askBattery)
         // Xiaomi, Oppo and others have a second switch of their own.
-        BodyText(stringResource(tr.yasliasistan.app.setup.BatteryMenu.of(android.os.Build.MANUFACTURER).steps))
+        BodyText(stringResource(maker.steps))
+    }
+    if (maker == BatteryMenu.XIAOMI) {
+        val context = LocalContext.current
+        BodyText(stringResource(R.string.xiaomi_windows))
+        SecondaryButton(stringResource(R.string.xiaomi_windows_open)) { BatteryGuide.openXiaomiPermissions(context) }
     }
     Onward(state.batteryFree, actions.next)
 }

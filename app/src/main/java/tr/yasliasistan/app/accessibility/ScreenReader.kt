@@ -1,6 +1,7 @@
 package tr.yasliasistan.app.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.graphics.Rect
 import android.os.Build
 import android.os.SystemClock
@@ -15,6 +16,7 @@ import tr.yasliasistan.core.screen.ScreenCompressor
 import tr.yasliasistan.core.screen.ScreenLimits
 import tr.yasliasistan.core.screen.ScreenSnapshot
 import tr.yasliasistan.core.screen.WindowKind
+import tr.yasliasistan.core.screen.XiaomiHome
 
 /**
  * Takes one compressed snapshot of the screen on request (PLAN G-19; NFG-29, NFG-40, NFG-53).
@@ -42,6 +44,25 @@ class ScreenReader(
     fun snapshot(): ScreenSnapshot? {
         if (!isTaskActive()) return null
         if (beforeRead()) SystemClock.sleep(WINDOW_SETTLE_MS) // the window list follows the change asynchronously
+        val first = read()
+        // Only on Xiaomi's home screen, and off again on the next other screen; elsewhere this is one comparison.
+        return if (setDetail(XiaomiHome.needsDetail(first))) read() else first
+    }
+
+    private var detail = false
+
+    /** Also reports the views Android calls unimportant. True when that changed: the screen is to be read again. */
+    private fun setDetail(on: Boolean): Boolean {
+        if (on == detail) return false
+        val info = service.serviceInfo ?: return false
+        val flag = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+        info.flags = if (on) info.flags or flag else info.flags and flag.inv()
+        service.serviceInfo = info
+        detail = on
+        return true
+    }
+
+    private fun read(): ScreenSnapshot {
         val started = SystemClock.elapsedRealtime()
         val filter = OwnWindowFilter(service.packageName, OwnOverlayWindows.snapshot(), OverlayController.OVERLAY_TITLE)
         val copier = NodeTreeCopier(limits)

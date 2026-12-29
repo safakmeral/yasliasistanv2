@@ -70,7 +70,10 @@ internal object HomeScan {
                         }
                         val y = h * 45 / 100
                         moves++
-                        val ok = when (val m = tour.next(view)) {
+                        val m = tour.next(view)
+                        // Counts and kinds only, never a name: enough to see why a new launcher is not understood.
+                        SafeLog.event(TAG, "move=${m.javaClass.simpleName} on=${view.surface} page=${view.page}/${view.pageCount} icons=${view.icons.size} folders=${view.folders.size}")
+                        val ok = when (m) {
                             LauncherTour.Move.GoHome -> hands.home()
                             is LauncherTour.Move.SwipePage ->
                                 hands.swipe(if (m.toRight) Swipe(Point(w * 88 / 100, y), Point(w * 12 / 100, y)) else Swipe(Point(w * 12 / 100, y), Point(w * 88 / 100, y)))
@@ -86,7 +89,7 @@ internal object HomeScan {
                         if (finished == null) Thread.sleep(MOVE_MS)
                     }
                     val map = tour.result(System.currentTimeMillis())
-                    SafeLog.event(TAG, "scan done=$finished apps=${map.entries.size} moves=$moves ms=${SystemClock.elapsedRealtime() - started}")
+                    SafeLog.event(TAG, "scan done=$finished apps=${map.entries.size} inFolders=${map.entries.values.count { it.inFolder }} moves=$moves ms=${SystemClock.elapsedRealtime() - started}")
                     // A scan cut short still knows more than nothing.
                     if (map.entries.isNotEmpty() && (finished == true || GuideMemory.mapIsEmpty())) GuideMemory.saveLauncherMap(map)
                     return@work if (finished == true) map.entries.size else -1

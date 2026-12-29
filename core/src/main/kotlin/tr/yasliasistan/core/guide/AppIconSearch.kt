@@ -16,6 +16,12 @@ enum class LauncherSurface { HOME, DRAWER, FOLDER, OTHER }
  * - open folder: `folder_title` (an editable name field: never touched) and `add_apps`;
  * - app drawer: the same dots and icons/folders plus the `app_search_edit_text` search field "Ara".
  * Labels of other launchers (English "Folder", "Page 1 of 3") are accepted as a best effort.
+ *
+ * Xiaomi (MIUI 14, `com.miui.home`, read on a Redmi Note 12 Pro) labels its page dots "1. ekran" ...
+ * "6. ekran", without a count. These are looked at only when no "Sayfa i / n" label is on the screen
+ * ([screenDots]), so One UI is read exactly as before. A closed folder there is labeled with its name only
+ * ([ScreenElement.previewsApps]); an open one has `folder_cling` and its name in `title`. Swiping up opens
+ * Google, not a list of apps: every app is on a page or in a folder.
  */
 data class LauncherView(
     val surface: LauncherSurface,
@@ -29,15 +35,19 @@ data class LauncherView(
     val folderTitle: String?,
     /** Drawer search field (DRAWER only). */
     val searchField: ScreenElement?,
+    /** A home page with Xiaomi's dots ("2. ekran"): this phone has no list of all apps to swipe up to. */
+    val screenDots: Boolean = false,
 ) {
     companion object {
         fun read(s: ScreenSnapshot, launcherPackage: (String?) -> Boolean = ::isLauncher): LauncherView {
             val launcherElements = s.elements.filter { launcherPackage(it.packageName) }
             if (launcherElements.isEmpty()) return LauncherView(LauncherSurface.OTHER, 0, 0, emptyList(), emptyList(), null, null)
+            val screenDots = screenDots(launcherElements)
             val folders = launcherElements.filter { it.clickable && isFolder(it) }
-            val icons = launcherElements.filter { it.clickable && !isFolder(it) && isIcon(it) }
-            val title = launcherElements.firstOrNull { entry(it) == "folder_title" }
-            val openFolder = title != null || launcherElements.any { e ->
+            val icons = launcherElements.filter { it.clickable && !isFolder(it) && isIcon(it) && it !in screenDots }
+            val xiaomiFolder = launcherElements.any { entry(it) == "folder_cling" }
+            val title = launcherElements.firstOrNull { entry(it) == "folder_title" || (xiaomiFolder && entry(it) == "title") }
+            val openFolder = xiaomiFolder || title != null || launcherElements.any { e ->
                 entry(e) == "add_apps" || e.label?.let { TurkishText.normalize(it) } in ADD_APPS_LABELS
             }
             if (openFolder) {
@@ -52,31 +62,34 @@ data class LauncherView(
                 entry(e)?.startsWith("app_search_edit_text") == true ||
                     (e.editable && e.label?.let { TurkishText.normalize(it) } in SEARCH_LABELS)
             }
-            val (page, count) = pageOf(launcherElements)
+            val (page, count) = if (screenDots.isEmpty()) pageOf(launcherElements) else pageOfScreenDots(screenDots)
             val surface = when {
-                home -> LauncherSurface.HOME
+                home || screenDots.isNotEmpty() -> LauncherSurface.HOME
                 search != null || page > 0 -> LauncherSurface.DRAWER
                 else -> LauncherSurface.HOME
             }
-            return LauncherView(surface, page, count, icons, folders, null, if (surface == LauncherSurface.DRAWER) search else null)
+            return LauncherView(surface, page, count, icons, folders, null, if (surface == LauncherSurface.DRAWER) search else null, screenDots.isNotEmpty())
         }
 
         fun isLauncher(pkg: String?): Boolean = pkg != null && (pkg.contains("launcher") || pkg.endsWith(".home"))
 
         fun isFolder(e: ScreenElement): Boolean =
-            entry(e) == "folder_icon_container" ||
+            entry(e) == "folder_icon_container" || e.previewsApps ||
                 e.label?.let { l -> TurkishText.tokens(l).any { it == "klasor" || it == "folder" } } == true
 
         /** The folder's own name from "<name>, Klasör" / "Folder: <name>"; null when it has none. */
         fun folderName(e: ScreenElement): String? =
-            e.label?.split(',', ':')?.map { it.trim() }?.firstOrNull { part ->
+            withoutBadge(e)?.split(',', ':')?.map { it.trim() }?.firstOrNull { part ->
                 val n = TurkishText.normalize(part)
                 part.isNotEmpty() && n != "klasor" && n != "folder" && !n.endsWith("bildirim") && !n.endsWith("notification") &&
                     !n.endsWith("notifications")
             }
 
         /** The app name of an icon label: "WhatsApp, 3 bildirim" -> "whatsapp". */
-        fun appName(e: ScreenElement): String? = e.label?.substringBefore(',')?.let { TurkishText.normalize(it) }?.takeIf { it.isNotEmpty() }
+        fun appName(e: ScreenElement): String? = withoutBadge(e)?.substringBefore(',')?.let { TurkishText.normalize(it) }?.takeIf { it.isNotEmpty() }
+
+        /** Xiaomi: "Pinterest kaynağından 1 okunmamış" is Pinterest with a badge. */
+        private fun withoutBadge(e: ScreenElement): String? = e.label?.replace(XIAOMI_BADGE, "")
 
         private fun isIcon(e: ScreenElement): Boolean {
             val id = entry(e)
@@ -103,6 +116,19 @@ data class LauncherView(
             return containers.firstOrNull()?.second ?: (0 to count)
         }
 
+        /** Xiaomi's home page dots; empty on every launcher that shows "Sayfa i / n". */
+        private fun screenDots(elements: List<ScreenElement>): List<ScreenElement> =
+            if (elements.any { parsePage(it.label) != null }) emptyList() else elements.filter { screenNumber(it) != null }
+
+        /** The selected dot is the page; none or two selected (mid-swipe) = unknown, as in [pageOf]. */
+        private fun pageOfScreenDots(dots: List<ScreenElement>): Pair<Int, Int> {
+            val count = dots.mapNotNull(::screenNumber).max()
+            return (dots.filter { it.selected }.mapNotNull(::screenNumber).distinct().singleOrNull() ?: 0) to count
+        }
+
+        private fun screenNumber(e: ScreenElement): Int? =
+            e.label?.let { SCREEN_DOT.matchEntire(it.trim()) }?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+
         private fun parsePage(label: String?): Pair<Int, Int>? {
             val m = PAGE.find(label ?: return null) ?: return null
             val page = m.groupValues[1].toInt()
@@ -113,6 +139,8 @@ data class LauncherView(
         private fun entry(e: ScreenElement) = SendButtonLocator.viewEntry(e)
 
         private val PAGE = Regex("""(?i)(?:sayfa|page)\s*(\d+)\s*(?:/|of)\s*(\d+)""")
+        private val XIAOMI_BADGE = Regex("""\s+kaynağından \d+\+? okunmamış.*$""")
+        private val SCREEN_DOT = Regex("""(?i)(\d{1,2})\. ekran""")
         private val ADD_APPS_LABELS = setOf("uygulamalari klasore ekle", "add apps", "add apps to folder")
         private val SEARCH_LABELS = setOf("ara", "search", "uygulama ara", "search apps")
     }
@@ -321,7 +349,7 @@ class AppIconSearch(
         // remembered place is dropped, after twice that the page search stops (bounded).
         if (flips >= MAX_FLIPS) forgetMemory()
         if (flips >= 2 * MAX_FLIPS) {
-            if (surface == LauncherSurface.HOME && !drawerDone) {
+            if (surface == LauncherSurface.HOME && !drawerDone && !view.screenDots) {
                 flips = 0
                 drawerDone = true
                 return Move.OpenDrawer
@@ -346,7 +374,7 @@ class AppIconSearch(
         val other = folders.keys.filter { it.surface == surface && it !in checked }.map { it.page }.distinct()
         nearest(page, other)?.let { return swipe(it > page, surface) }
         // 4. The app drawer, then its search field or the launch intent.
-        if (surface == LauncherSurface.HOME && !drawerDone) return Move.OpenDrawer
+        if (surface == LauncherSurface.HOME && !drawerDone && !view.screenDots) return Move.OpenDrawer
         if (surface == LauncherSurface.DRAWER) drawerDone = true
         if (doIt) return Move.LaunchIntent
         return view.searchField?.let { Move.Search(it) } ?: Move.GiveUp

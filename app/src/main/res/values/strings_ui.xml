@@ -169,6 +169,8 @@
     <string name="battery_limited">Şu an telefon beni kapatabilir. Aşağıdaki adımları izleyin.</string>
     <string name="battery_steps_samsung">Açılan sayfada \"Pil\" bölümüne girin. \"Kısıtlanmamış\" yazısına dokunun.</string>
     <string name="battery_steps_xiaomi">Açılan sayfada \"Pil tasarrufu\" bölümüne girin ve \"Kısıtlama yok\" yazısına dokunun. Sonra \"Otomatik başlatma\" düğmesini açın.</string>
+    <string name="xiaomi_windows">Bu telefonda bir izin daha gerekiyor. Yoksa istediğiniz uygulamayı açamam. Aşağıdaki düğmeye basın, \"Diğer izinler\" yazısına dokunun. \"Arka planda çalışırken yeni pencereler açın\" iznini verin.</string>
+    <string name="xiaomi_windows_open">İzin sayfasını aç</string>
     <string name="battery_steps_oppo">Açılan sayfada \"Pil kullanımı\" bölümüne girin. \"Arka plan etkinliğine izin ver\" düğmesini açın.</string>
     <string name="battery_steps_other">Açılan sayfada \"Pil\" bölümüne girin. \"Kısıtlanmamış\" ya da \"Kısıtlama yok\" yazısına dokunun.</string>
     <string name="battery_open">Uygulama sayfasını aç</string>

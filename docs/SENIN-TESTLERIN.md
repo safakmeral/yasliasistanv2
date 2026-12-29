@@ -41,6 +41,13 @@ Hepsi bilgisayar sesiyle, hoparlör kapalıyken çalıştı. Gerçek sesle hiçb
 | Z4 | Bir uygulamada nasıl yapıldığını senin de bilmediğin bir iş iste | İnternette araştırır, sonra yapar ya da neden olmadığını söyler. Yarım dakika sürebilir | Bulup yapması bir kez görüldü ("Otomatik yeniden başlat" sayfası, 56 sn); bulamayınca "yok" demesi de denendi | |
 | Z5 | "Bunu aklında tut: hesap makinesi deyince birim dönüştürücüyü istiyorum". Kapat, sonra "hesap makinesini aç" | Birim dönüştürücü açılır. "Hesap makinesiyle ilgili söylediğimi unut" deyince unutur | Sessiz denendi | |
 
+## 0d. 19. sürüm: iki telefon
+| No | Ne yapacaksın | Ne olmalı | Durum | Sonuç |
+|---|---|---|---|---|
+| X1 | **Samsung:** Levi → Ayarlar → "Kurulumu yeniden göster" → 7. adım → "Şimdi bak" | Eskisi gibi sayfaları, klasörleri ve uygulama listesini gezer | Birim testi | |
+| X2 | **Xiaomi:** "Liva, hesaplayıcıyı aç" | Hesaplayıcı açılır | Denenmedi | |
+| X3 | **Xiaomi:** "Hesaplayıcıyı nasıl açarım, öğret" | 2. sayfadaki Araçlar klasörünü gösterir | Denenmedi | |
+
 ## 0c. 3. aşama: "Liva"ya sesini tanıt (17. sürüm)
 Önce telefonun ayarından değil, **Levi uygulamasından** gir. Yaklaşık üç dakika sürer. Kayıtlar yalnız telefonda kalır; eğitim için kabloyla bilgisayara alınır, internete gitmez.
 
