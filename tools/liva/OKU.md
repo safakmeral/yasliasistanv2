@@ -9,4 +9,12 @@ Uygulamadaki dosyalar: `app/src/main/assets/liva/` (`ton.onnx`: melspektrogram, 
 5. `toplu.py ad1 ad2 …`: birkaç başlığın ortalamasını iki kareyle birlikte sınar (uygulamadaki `CallGate` ile aynı).
 6. `kiyas.py`, `kiyas_oku.py`: uygulamadaki eski kulakla karşılaştırır. `akis2.py`: akarken çıkan puanlar toptan çıkanlarla aynı mı. `ornek.py`: telefonda denenecek ses dosyaları (`FileProbeActivity --ez spot true`).
 
+## Kullanıcının kendi sesiyle
+
+Uygulamada "Liva" ayarı → "Sesimi tanıt" sayfasında kayıtlar alındıktan sonra, telefon bağlıyken depo klasöründe tek komut (yaklaşık 10 dk):
+
+`..\liva-egitim\venv\Scripts\python tools\liva\sesim.py`
+
+Kayıtları telefondan alır, her üçüncüsünü yalnız sınamaya ayırır, kalanını çoğaltıp var olan başlıkları biraz daha eğitir ve eskisiyle yenisini aynı ayrılmış kayıtlarda karşılaştırır. `--koy` eklenirse yeni başlıklar yalnız daha iyi çıktıysa uygulamaya konur. Eğitim verisi `..\liva-egitim` klasöründedir (başka yer: `LIVA_VERI`); kayıtlar da orada kalır, depoya girmez.
+
 Ses dosyaları ve gömmeler depoya konmaz (büyük, lisansları ayrı); kaynakları `THIRD_PARTY_NOTICES.md` içindedir. Ölçüm sonuçları: `docs/olcum/liva-2026-12-28.md`.
