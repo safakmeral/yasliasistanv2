@@ -51,9 +51,6 @@ class TaskRunner(
     // Narration lines of the verified steps of the current task (memory only).
     private val told = CopyOnWriteArrayList<String>()
 
-    /** Lines of the steps done so far, first step first. */
-    fun narratedSteps(): List<String> = told.toList()
-
     /** "Baştan anlat" (FG-12): says the finished steps again from the first one. */
     fun retell() = told.forEach(narrator::say)
 

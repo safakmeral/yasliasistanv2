@@ -59,12 +59,11 @@ internal object GuideTask {
     private val taps = LinkedBlockingQueue<UserTap>()
 
     /**
-     * What a guide follows. U-4: [searchWords] for the Settings search and [onGoal] (route labels when the goal control appeared).
+     * What a guide follows. U-4: [searchWords] for the Settings search.
      */
     class Setup(
         val steps: List<TaskStep>,
         val searchWords: (TaskStep) -> String? = { null },
-        val onGoal: (List<String>?) -> Unit = {},
         /** G-42: built-in task name for the detail level (FG-35); null = always full detail. */
         val key: String? = null,
         /** G-42: the Settings screen this guide leads to; "sen yap" hands the rest to the task runner (FG-39). */
@@ -170,7 +169,7 @@ internal object GuideTask {
         handoverScreen = null
     }
 
-    /** [setup] runs on the guide's own thread first (it may ask the route over the network). */
+    /** [setup] runs on the guide's own thread first. */
     fun start(context: Context, finalLine: String?, setup: () -> Setup) = start(context, finalLine, rescan = false, setup)
 
     /** [rescan]: an icon was not where it had been; the home screen is looked through again first. */
@@ -230,7 +229,6 @@ internal object GuideTask {
                 map = GuideMemory.launcherMap(),
                 searchWords = s.searchWords,
                 alreadyLine = s.already,
-                onGoal = s.onGoal,
                 bottomBar = { ScreenActions.guide?.bottomBar() ?: 0 },
                 // U-5 (user report "too much talking"): a step is said once and reminded once at most.
                 guard = tr.yasliasistan.core.guide.GuideLoopGuard(maxShows = 2, repeatMs = 40_000L),

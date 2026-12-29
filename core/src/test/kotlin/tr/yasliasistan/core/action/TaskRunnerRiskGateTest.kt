@@ -236,15 +236,6 @@ class TaskRunnerRiskGateTest {
         assertTrue(asked.isEmpty())
     }
 
-    @Test
-    fun sequencePathRefusesCodeScreensToo() {
-        val ok = el(1, "Devam", Bounds(0, 300, 1080, 420))
-        current = screen(ok, el(2, "Doğrulama kodunuz geldi", Bounds(0, 100, 1080, 200), clickable = false))
-        val result = executor.runActions(listOf(ScreenAction.Back))
-        assertEquals(RefusalReason.VERIFICATION_CODE_SCREEN, result.last.refusal)
-        assertTrue(performer.calls.isEmpty())
-    }
-
     // --- End to end with the real confirmer ---
 
     /** Port that taps the given buttons when each question is shown. */

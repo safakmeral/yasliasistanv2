@@ -36,8 +36,8 @@ fun interface HttpPoster {
     fun postJson(url: String, bearer: String, body: ByteArray, connectTimeoutMs: Int, readTimeoutMs: Int): PostResponse
 }
 
-/** Status, body text (capped) and the Retry-After header in seconds, if any. */
-class PostResponse(val code: Int, val body: String, val retryAfterSeconds: Long?) {
+/** Status and body text (capped). */
+class PostResponse(val code: Int, val body: String) {
     override fun toString() = "PostResponse(code=$code, chars=${body.length})"
 }
 
@@ -107,8 +107,7 @@ class HttpGateway(
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
             val text = stream?.use { readCapped(it) }.orEmpty()
-            val retryAfter = conn.getHeaderField("Retry-After")?.trim()?.toLongOrNull()
-            return PostResponse(code, text, retryAfter)
+            return PostResponse(code, text)
         } finally {
             conn.disconnect()
         }

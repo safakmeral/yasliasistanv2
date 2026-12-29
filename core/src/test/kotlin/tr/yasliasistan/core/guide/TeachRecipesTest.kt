@@ -198,10 +198,4 @@ class TeachRecipesTest {
         assertEquals(Lesson.Unknown, bare.lesson(DailyAction.Teach(DailyAction.OpenCamera())))
         assertFalse(bare.lesson(DailyAction.Teach(DailyAction.Torch(true))) == Lesson.Unknown)
     }
-
-    @Test
-    fun aRouteAnswerBecomesALesson() {
-        assertEquals(4, (recipes.route(listOf("Genel yönetim", "Dil")) as Lesson.Steps).steps.size)
-        assertEquals(Lesson.Unknown, recipes.route(listOf("[X]")))
-    }
 }

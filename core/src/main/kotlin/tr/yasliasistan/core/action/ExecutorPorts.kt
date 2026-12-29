@@ -65,6 +65,4 @@ data class ExecutorTiming(
     val typedMs: Long = 250,
     /** Slices of a Wait action, so "Dur" ends it quickly. */
     val waitSliceMs: Long = 100,
-    /** A screen read at most this long ago counts as live; older ones are read again before acting. */
-    val freshMs: Long = 100,
 )

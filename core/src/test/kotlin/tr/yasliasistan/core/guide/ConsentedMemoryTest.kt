@@ -83,20 +83,6 @@ class ConsentedMemoryTest {
     }
 
     @Test
-    fun aRealUseRestartsThe180Days() {
-        consents.grant(ConsentPurpose.RECIPE_MEMORY)
-        memory.put("route_x", "A")
-        now += 170 * day
-        assertEquals("A", memory.get("route_x", touch = true))
-        now += 170 * day
-        memory.sweep()
-        assertEquals("A", memory.get("route_x"))
-        now += 181 * day
-        assertNull(memory.get("route_x"))
-        assertFalse(store.data.containsKey("route_x"))
-    }
-
-    @Test
     fun olderUnstampedEntriesAreRemovedAndSettingsKept() {
         consents.grant(ConsentPurpose.RECIPE_MEMORY)
         store.data["launcher_map"] = "legacy-without-time"

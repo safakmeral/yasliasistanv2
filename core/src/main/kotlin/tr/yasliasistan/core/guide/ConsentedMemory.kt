@@ -15,11 +15,11 @@ interface KeyValueStore {
 }
 
 /**
- * UD-4 O-2..O-4: the guide's personal memory on the device (saved routes, the launcher map with app
+ * UD-4 O-2..O-4: the guide's personal memory on the device (the launcher map with app
  * and folder names, folder places, per-task success counts). It is written to [store] only while the
  * recipe consent [consent] is GRANTED; otherwise it lives in memory until the app stops.
  *
- * - Every stored entry carries the time it was last used; [sweep] removes entries unused for
+ * - Every stored entry carries the time it was last written; [sweep] removes entries unused for
  *   [maxUnusedMs] (180 days, the retention said in the privacy text) and entries in an older format.
  *   The app sweeps on start and at every guide start, so the limit holds even for entries never read.
  * - When the consent is REFUSED (refused or withdrawn) or NOT_ASKED, [sweep] erases every stored
@@ -36,20 +36,17 @@ class ConsentedMemory(
     private val lock = Any()
     private val session = HashMap<String, String>()
 
-    /** The value of [key]; [touch] restarts its 180 days (a real use, e.g. a route that is followed). */
-    fun get(key: String, touch: Boolean = false): String? = synchronized(lock) {
+    fun get(key: String): String? = synchronized(lock) {
         if (consent() != ConsentStatus.GRANTED) return session[key]
         val raw = store.getString(key) ?: return null
         val (at, value) = split(raw) ?: run {
             store.remove(listOf(key))
             return null
         }
-        val now = clock()
-        if (now - at > maxUnusedMs) {
+        if (clock() - at > maxUnusedMs) {
             store.remove(listOf(key))
             return null
         }
-        if (touch) store.putString(key, stamp(now, value))
         value
     }
 
@@ -99,6 +96,8 @@ class ConsentedMemory(
     companion object {
         const val SEP = "\u001F"
         const val UNUSED_LIMIT_MS = 180L * 24 * 60 * 60 * 1000
+
+        /** "route_": ways to a setting that older versions saved; no longer written, still erased. */
         val PERSONAL_PREFIXES = listOf("route_", "launcher_map", "folder_", "guide_level_", "plan_notes")
 
         fun isPersonal(key: String) = PERSONAL_PREFIXES.any { key.startsWith(it) }

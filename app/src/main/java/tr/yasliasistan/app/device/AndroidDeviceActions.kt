@@ -19,14 +19,9 @@ import tr.yasliasistan.core.decision.PersonDeed
 import tr.yasliasistan.core.decision.MessageChannel
 import tr.yasliasistan.core.decision.SystemScreen
 import tr.yasliasistan.app.accessibility.ScreenActions
-import tr.yasliasistan.app.privacy.AppConsents
 import tr.yasliasistan.core.action.TaskOutcome
-import tr.yasliasistan.core.consent.ConsentPurpose
 import tr.yasliasistan.core.guide.GuideRecipes
 import tr.yasliasistan.core.guide.ModeSwitch
-import tr.yasliasistan.core.guide.RouteGoal
-import tr.yasliasistan.core.guide.RouteSource
-import tr.yasliasistan.core.guide.SettingsRoutes
 import tr.yasliasistan.core.guide.SliderAdjust
 import tr.yasliasistan.core.log.SafeLog
 import tr.yasliasistan.core.contacts.ContactName
@@ -86,7 +81,7 @@ class AndroidDeviceActions(
                 action.screen == SystemScreen.TEXT_SIZE -> {
                     val raise = action.raise
                     if (raise == null || GuideTask.active) textSizeForUser(action, done)
-                    else sliders.textSize(raise, SettingsRoutes.goalStep(RouteGoal.TEXT_SIZE).planner as SliderAdjust, NOTCH, textLine(raise, action.steps), done, onMissing = { textSizeForUser(action, done) }, notches = action.steps)
+                    else sliders.textSize(raise, GuideRecipes.TEXT_SIZE_BAR, NOTCH, textLine(raise, action.steps), done, onMissing = { textSizeForUser(action, done) }, notches = action.steps)
                 }
                 // B2: a direction or a level was said: the bar is moved; else the page is shown as before.
                 action.raise != null || action.percent != null ->
@@ -205,7 +200,11 @@ class AndroidDeviceActions(
             if (screen == SystemScreen.TEXT_SIZE) R.string.guide_final_text_size else R.string.guide_final_brightness,
         )
         if (screen == SystemScreen.TEXT_SIZE) {
-            main.postDelayed({ GuideTask.start(context, finalLine, ::textSizeGuide) }, GUIDE_START_DELAY_MS)
+            main.postDelayed({
+                GuideTask.start(context, finalLine) {
+                    GuideTask.Setup(GuideRecipes.settings(screen), searchWords = GuideRecipes::searchWord, key = guideKey(screen), screen = screen)
+                }
+            }, GUIDE_START_DELAY_MS)
         } else {
             main.postDelayed(
                 { GuideTask.start(context, GuideRecipes.settings(screen), finalLine, key = guideKey(screen), screen = screen) },
@@ -216,34 +215,6 @@ class AndroidDeviceActions(
     }
 
     /**
-     * U-4 route sources for the text size: saved recipe, else one model question (device + goal, only
-     * with cloud consent), else the offline A15 route. Recipes are saved only with the recipe consent.
-     */
-    private fun textSizeRoutes() = SettingsRoutes(
-        PhoneInfo.current(), null, GuideMemory.routes,
-    ) { AppConsents.isGranted(ConsentPurpose.RECIPE_MEMORY) }
-
-    /** "Ben yapayım" text size (runs on the guide thread: the route question may go to the network). */
-    private fun textSizeGuide(): GuideTask.Setup {
-        val routes = textSizeRoutes()
-        val route = routes.route(RouteGoal.TEXT_SIZE)
-        SafeLog.event(TAG, "text size route ${route.source} steps=${route.steps.size}") // codes only
-        SafeLog.content(TAG) { "route labels: ${route.labels}" }
-        val goal = RouteGoal.TEXT_SIZE
-        return GuideTask.Setup(
-            route.steps,
-            searchWords = if (route.source == RouteSource.OFFLINE) {
-                GuideRecipes::searchWord
-            } else {
-                { step -> if (step.inPackage == GuideRecipes.SETTINGS_PACKAGE) goal.searchWord else null }
-            },
-            onGoal = { taken -> if (taken != null) routes.saveSuccess(route, taken) },
-            key = guideKey(SystemScreen.TEXT_SIZE),
-            screen = SystemScreen.TEXT_SIZE,
-        )
-    }
-
-    /**
      * U-4 "Sen yap" text size: the same route is run by the task runner (each label checked on the
      * live screen, risk gate, step checks) up to the page of the size bar; the user moves the bar.
      * If the route does not get there, the display settings are opened as before.
@@ -251,52 +222,38 @@ class AndroidDeviceActions(
     private fun textSizeForUser(action: Action.OpenSystemScreen, done: (DeviceResult) -> Unit) {
         val handed = GuideTask.takeHandover() // G-42 (FG-39): "sen yap" during the guide: only the steps left
         val runner = ScreenActions.runner ?: return done(run(action))
-        Thread({
-            val routes = textSizeRoutes()
-            val route = try {
-                routes.route(RouteGoal.TEXT_SIZE)
-            } catch (e: RuntimeException) {
-                null
+        val way = GuideRecipes.settings(SystemScreen.TEXT_SIZE)
+        val bar = GuideRecipes.TEXT_SIZE_BAR
+        val full = handed?.let { it + way.filter { s -> s.planner is SliderAdjust } } ?: way
+        val steps = full.filter { it.planner !is SliderAdjust }
+        runner.runTask(steps, switchable = true) { outcome ->
+            if (runner.takeGuideSwitch()) {
+                // G-42 (FG-39): "ben yapayım": the guide shows the steps the assistant has not done yet.
+                val left = ModeSwitch.remaining(full, outcome.stepsDone)
+                val finalLine = context.getString(R.string.guide_final_text_size)
+                main.postDelayed({
+                    GuideTask.start(context, left, finalLine, key = guideKey(SystemScreen.TEXT_SIZE), screen = SystemScreen.TEXT_SIZE)
+                }, GUIDE_START_DELAY_MS)
+                done(DeviceResult.Done(context.getString(R.string.guide_to_self)))
+                return@runTask
             }
-            if (route == null) {
-                main.post { done(run(action)) }
-                return@Thread
-            }
-            SafeLog.event(TAG, "text size task route ${route.source}")
-            SafeLog.content(TAG) { "task route labels: ${route.labels}" }
-            val goal = SettingsRoutes.goalStep(RouteGoal.TEXT_SIZE).planner as SliderAdjust
-            val full = handed?.let { it + route.steps.filter { s -> s.planner is SliderAdjust } } ?: route.steps
-            val steps = full.filter { it.planner !is SliderAdjust }
-            runner.runTask(steps, switchable = true) { outcome ->
-                if (runner.takeGuideSwitch()) {
-                    // G-42 (FG-39): "ben yapayım": the guide shows the steps the assistant has not done yet.
-                    val left = ModeSwitch.remaining(full, outcome.stepsDone)
-                    val finalLine = context.getString(R.string.guide_final_text_size)
-                    main.postDelayed({
-                        GuideTask.start(context, left, finalLine, key = guideKey(SystemScreen.TEXT_SIZE), screen = SystemScreen.TEXT_SIZE)
-                    }, GUIDE_START_DELAY_MS)
-                    done(DeviceResult.Done(context.getString(R.string.guide_to_self)))
-                    return@runTask
-                }
-                val reached = outcome is TaskOutcome.Completed && outcome.screen?.let(goal::find) != null
-                when {
-                    reached -> {
-                        routes.saveSuccess(route, route.labels)
-                        val atPage = { done(DeviceResult.Done(context.getString(R.string.device_text_size_reached))) }
-                        val raise = action.raise
-                        if (raise == null) {
-                            atPage()
-                        } else {
-                            sliders.move(runner, goal, to = null, by = if (raise) NOTCH else -NOTCH, line = textLine(raise, action.steps), done = done, onMissing = atPage, times = action.steps, keep = tr.yasliasistan.core.decision.Restorable.TEXT_SIZE)
-                        }
+            val reached = outcome is TaskOutcome.Completed && outcome.screen?.let(bar::find) != null
+            when {
+                reached -> {
+                    val atPage = { done(DeviceResult.Done(context.getString(R.string.device_text_size_reached))) }
+                    val raise = action.raise
+                    if (raise == null) {
+                        atPage()
+                    } else {
+                        sliders.move(runner, bar, to = null, by = if (raise) NOTCH else -NOTCH, line = textLine(raise, action.steps), done = done, onMissing = atPage, times = action.steps, keep = tr.yasliasistan.core.decision.Restorable.TEXT_SIZE)
                     }
-                    outcome is TaskOutcome.Stopped || outcome is TaskOutcome.Declined || outcome is TaskOutcome.Refused ||
-                        outcome is TaskOutcome.HandedOver ->
-                        done(outcome.message?.let { DeviceResult.Done(it) } ?: DeviceResult.Failed(null))
-                    else -> done(open(Intent(Settings.ACTION_DISPLAY_SETTINGS), R.string.clarify_text_size))
                 }
+                outcome is TaskOutcome.Stopped || outcome is TaskOutcome.Declined || outcome is TaskOutcome.Refused ||
+                    outcome is TaskOutcome.HandedOver ->
+                    done(outcome.message?.let { DeviceResult.Done(it) } ?: DeviceResult.Failed(null))
+                else -> done(open(Intent(Settings.ACTION_DISPLAY_SETTINGS), R.string.clarify_text_size))
             }
-        }, "assistant-route").start()
+        }
     }
 
     private fun textLine(raise: Boolean, steps: Int): String {
@@ -311,7 +268,7 @@ class AndroidDeviceActions(
             ?: return done(DeviceResult.Failed(if (bright) "Parlaklığın eski halini bilmiyorum. Yüzde kaç olsun?" else "Yazıların eski boyunu bilmiyorum. Büyüteyim mi, küçülteyim mi?", final = true))
         val missing = { done(DeviceResult.Failed(if (bright) "Parlaklığı eski haline getiremedim." else "Yazıları eski boyuna getiremedim.")) }
         if (bright) sliders.brightness(null, true, done, missing, back = level)
-        else sliders.textSize(true, SettingsRoutes.goalStep(RouteGoal.TEXT_SIZE).planner as SliderAdjust, NOTCH, "Yazılar eski boyunda.", done, missing, back = level)
+        else sliders.textSize(true, GuideRecipes.TEXT_SIZE_BAR, NOTCH, "Yazılar eski boyunda.", done, missing, back = level)
     }
 
     private fun message(number: String, channel: MessageChannel): DeviceResult = when (channel) {

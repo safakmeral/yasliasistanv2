@@ -231,13 +231,6 @@ class TeachRecipes(private val apps: HelperApps) {
     private fun settings(vararg steps: TaskStep, finalLine: String?) =
         Lesson.Steps(listOf(settingsApp()) + steps + done(), finalLine)
 
-    /** A free goal in Settings along [labels] a route answer named (each is checked on the live screen). */
-    fun route(labels: List<String>): Lesson {
-        val clean = SettingsRoutes.clean(labels)
-        if (clean.isEmpty()) return Lesson.Unknown
-        return Lesson.Steps(listOf(settingsApp()) + clean.map { tap(it) } + done(), "Aradığınız ayar bu ekranda.")
-    }
-
     // --- Building blocks ---------------------------------------------------------------------------
 
     private fun clock(vararg steps: TaskStep, finalLine: String, last: Boolean = false): Lesson =

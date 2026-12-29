@@ -90,8 +90,7 @@ class ScreenActionRunner internal constructor(
         }
     }
 
-    // UD-3: the ungated `run(List<StepPlanner>)` sequence path was removed; every "Sen yap" step goes
-    // through [TaskRunner] (risk gate + confirmation). ActionExecutor.runSequence itself only runs Low steps.
+    // UD-3: every "Sen yap" step goes through [TaskRunner] (risk gate + confirmation).
 
     /**
      * G-22/G-23: runs [steps] as a new task, each verified and narrated; [onDone] gets the outcome

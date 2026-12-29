@@ -3,7 +3,6 @@ package tr.yasliasistan.app.cloud
 import android.content.Context
 import tr.yasliasistan.core.cloud.AccessCode
 import tr.yasliasistan.core.cloud.CloudConfig
-import tr.yasliasistan.core.cloud.CloudConfigSource
 import tr.yasliasistan.core.cloud.ProxyAddress
 import tr.yasliasistan.speech.net.NetworkAllowlist
 
@@ -16,7 +15,7 @@ enum class CloudSaveResult { SAVED, BAD_ADDRESS, BAD_CODE }
  * shown again after saving and never logged. The proxy host is put on (or taken off) the network
  * allowlist here, so nothing else can open a connection to it.
  */
-class CloudSettingsStore(context: Context) : CloudConfigSource {
+class CloudSettingsStore(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -27,7 +26,7 @@ class CloudSettingsStore(context: Context) : CloudConfigSource {
         NetworkAllowlist.setProxyHost(cached?.address?.host)
     }
 
-    override fun current(): CloudConfig? = cached
+    fun current(): CloudConfig? = cached
 
     /** The saved address for display (the code is never displayed). */
     fun savedAddress(): String? = cached?.address?.let { "https://${it.host}" }

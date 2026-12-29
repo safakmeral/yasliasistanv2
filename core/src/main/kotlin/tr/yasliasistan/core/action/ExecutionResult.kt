@@ -48,9 +48,6 @@ enum class RefusalReason {
     /** Bank or payment app: blocked from the start (FG-78, KD-02, G-24). */
     BANK_APP_BLOCKED,
 
-    /** A Medium/High step on a path that can not ask the user (UD-3): never done there. */
-    NEEDS_CONFIRMATION,
-
     /** G-27 (FG-79, KD-01): a verification-code screen; no action at all, only a spoken warning. */
     VERIFICATION_CODE_SCREEN,
 
@@ -79,6 +76,3 @@ data class ExecutionResult(
         fun refused(reason: RefusalReason) = ExecutionResult(ExecutionCode.REFUSED, refusal = reason)
     }
 }
-
-/** Result of a sequence: the last step's result and how many steps succeeded before it. */
-data class SequenceResult(val last: ExecutionResult, val stepsDone: Int)

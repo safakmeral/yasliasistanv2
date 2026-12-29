@@ -255,24 +255,13 @@ class ActionExecutorTest {
     // --- FG-23: "Dur" ---
 
     @Test
-    fun stopDuringSequenceEmptiesTheQueueAndStartsNothingMore() {
+    fun stopDuringATapStartsNothingMore() {
         val ex = executor(ScriptedScreen(home, displayPage))
         performer.onCall = { ex.stop() } // "Dur" pressed while the first tap runs
-        val result = ex.runActions(listOf(tap(display), ScreenAction.Back, ScreenAction.Home))
-        assertEquals(ExecutionCode.STOPPED, result.last.code)
+        assertEquals(ExecutionCode.STOPPED, ex.execute(tap(display)).code)
+        assertEquals(ExecutionCode.STOPPED, ex.execute(ScreenAction.Back).code)
         assertEquals(listOf("tap:2"), performer.calls)
-        assertEquals(0, ex.pendingSteps)
         assertEquals(1, performer.cancelled)
-    }
-
-    @Test
-    fun stopDuringSettleStartsNoNextStep() {
-        val ex = executor(ScriptedScreen(home, displayPage))
-        time.onSleep = { ex.stop() }
-        val result = ex.runActions(listOf(tap(display), ScreenAction.Back))
-        assertEquals(ExecutionCode.STOPPED, result.last.code)
-        assertEquals(listOf("tap:2"), performer.calls)
-        assertEquals(0, ex.pendingSteps)
     }
 
     @Test
@@ -287,73 +276,9 @@ class ActionExecutorTest {
     fun afterStopNothingRunsUntilANewTask() {
         val ex = executor(ScriptedScreen(home, displayPage))
         ex.stop()
-        assertEquals(ExecutionCode.STOPPED, ex.runActions(listOf(ScreenAction.Home)).last.code)
         assertEquals(ExecutionCode.STOPPED, ex.execute(ScreenAction.Home).code)
         assertTrue(performer.calls.isEmpty())
         ex.newTask()
         assertEquals(ExecutionCode.SUCCESS, ex.execute(ScreenAction.Home).code)
-    }
-
-    // --- Sequences ---
-
-    @Test
-    fun sequenceStopsAtFirstMismatchWithEmptyQueue() {
-        val ex = executor(ScriptedScreen(home, displayPage))
-        val result = ex.runActions(listOf(tap(display), tap(sound), ScreenAction.Back))
-        assertEquals(ExecutionCode.ELEMENT_NOT_FOUND, result.last.code)
-        assertEquals(1, result.stepsDone)
-        assertEquals(listOf("tap:2"), performer.calls)
-        assertEquals(0, ex.pendingSteps)
-    }
-
-    @Test
-    fun plannerSeesTheLatestScreen() {
-        val ex = executor(ScriptedScreen(home, displayPage))
-        val byName = StepPlanner { s -> s.elements.firstOrNull { it.label == "Parlaklık" }?.let { ScreenAction.Tap(ElementRef.of(it)) } }
-        val result = ex.runSequence(listOf(StepPlanner.fixed(tap(display)), byName, StepPlanner.fixed(ScreenAction.Done)))
-        assertEquals(ExecutionCode.DONE, result.last.code)
-        assertEquals(2, result.stepsDone)
-        assertEquals(listOf("tap:2", "tap:1"), performer.calls)
-    }
-
-    @Test
-    fun slowPlannerMakesTheExecutorReadTheScreenAgain() {
-        val moved = screen(list, display.copy(bounds = Bounds(0, 600, 1080, 640)), sound) // cut off now
-        val screen = ScriptedScreen(home, moved)
-        val slow = StepPlanner { time.now += 500; tap(display) } // e.g. waiting for the language model
-        val result = executor(screen).runSequence(listOf(slow))
-        assertEquals(ExecutionCode.SCREEN_CHANGED, result.last.code)
-        assertEquals(2, screen.reads)
-        assertTrue(performer.calls.isEmpty())
-    }
-
-    @Test
-    fun quickPlannerReusesTheScreenJustRead() {
-        val screen = ScriptedScreen(home, displayPage)
-        executor(screen).runActions(listOf(tap(display)))
-        assertEquals(listOf("tap:2"), performer.calls)
-        assertEquals(3, screen.reads) // one before the tap, two while settling
-    }
-
-    /** UD-3 (FG-70, FG-74): a sequence can not ask, so a Medium/High step there is never done. */
-    @Test
-    fun sequenceNeverDoesAStepThatNeedsAYes() {
-        val delete = el(2, "Sil", display.bounds)
-        val send = el(2, "Gönder", display.bounds)
-        for (target in listOf(delete, send)) {
-            val result = executor(ScriptedScreen(screen(list, target, sound))).runActions(listOf(tap(target)))
-            assertEquals(ExecutionCode.REFUSED, result.last.code)
-            assertEquals(RefusalReason.NEEDS_CONFIRMATION, result.last.refusal)
-        }
-        assertTrue(performer.calls.isEmpty())
-        // A Low step still runs (G-20 device check).
-        assertEquals(ExecutionCode.SUCCESS, executor(ScriptedScreen(home, displayPage)).runActions(listOf(tap(display))).last.code)
-    }
-
-    @Test
-    fun plannerWithoutTargetCountsElementNotFound() {
-        val result = executor(ScriptedScreen(home)).runSequence(listOf(StepPlanner { null }))
-        assertEquals(ExecutionCode.ELEMENT_NOT_FOUND, result.last.code)
-        assertEquals(1, notFound)
     }
 }

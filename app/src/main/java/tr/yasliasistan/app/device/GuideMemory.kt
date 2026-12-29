@@ -14,13 +14,11 @@ import tr.yasliasistan.core.guide.LauncherMap
 import tr.yasliasistan.core.guide.LauncherMapPort
 import tr.yasliasistan.core.guide.LauncherView
 import tr.yasliasistan.core.guide.MapEntry
-import tr.yasliasistan.core.guide.RouteGoal
-import tr.yasliasistan.core.guide.RouteRecipeStore
 
 /**
  * U-4 on-device guide memory, in the app's private preferences (NFG-43), never sent anywhere:
- * the launcher map (app and folder names, icon places), folder places (via [FolderMemory]), saved
- * Settings routes (menu names only, per device and system version) and per-task success counts.
+ * the launcher map (app and folder names, icon places), folder places (via [FolderMemory]) and
+ * per-task success counts.
  * UD-4 O-2..O-4: all of it goes through [ConsentedMemory]: stored only with the recipe consent
  * (otherwise kept in memory until the app stops), erased when that consent is withdrawn, removed
  * after 180 days without use by a sweep on app start and at every guide start. "Tüm verilerimi sil"
@@ -53,7 +51,7 @@ object GuideMemory {
         prefs?.edit()?.clear()?.apply()
     }
 
-    internal fun get(key: String, touch: Boolean = false): String? = memory?.get(key, touch)
+    internal fun get(key: String): String? = memory?.get(key)
 
     internal fun put(key: String, value: String) {
         memory?.put(key, value)
@@ -93,19 +91,6 @@ object GuideMemory {
     /** The place of [app]'s icon is known from a scan. */
     fun knowsPlace(app: String): Boolean = LauncherMap.decode(get(MAP_KEY)).lookup(app) != null
 
-    val routes: RouteRecipeStore = object : RouteRecipeStore {
-        override fun load(goal: RouteGoal, deviceKey: String): List<String>? {
-            if (!AppConsents.isGranted(ConsentPurpose.RECIPE_MEMORY)) return null
-            val raw = get(routeKey(goal, deviceKey), touch = true) ?: return null // used: the 180 days start again
-            return raw.split(SEP).filter { it.isNotEmpty() }.ifEmpty { null }
-        }
-
-        override fun save(goal: RouteGoal, deviceKey: String, labels: List<String>) {
-            if (!AppConsents.isGranted(ConsentPurpose.RECIPE_MEMORY)) return
-            put(routeKey(goal, deviceKey), labels.joinToString(SEP) { it.replace(SEP, " ") })
-        }
-    }
-
     /**
      * G-42 (FG-35): how often the built-in guide [taskKey] ended well (a count per task, no content).
      * Kept like the rest of this memory (recipe consent, 180 days, erased by "Tüm verilerimi sil").
@@ -117,13 +102,10 @@ object GuideMemory {
     /** V-18 / FG-36: idle time before help is offered in a guide (adjustable, default 20 s). */
     fun idleHelpMs(): Long = prefs?.getLong(IDLE_KEY, Defaults.GUIDE_IDLE_HELP_MS) ?: Defaults.GUIDE_IDLE_HELP_MS
 
-    private fun routeKey(goal: RouteGoal, deviceKey: String) = "route_${goal.key}_${deviceKey.hashCode()}"
-
     private const val FILE = "guide_memory"
     private const val MAP_KEY = "launcher_map"
     private const val LEVEL_PREFIX = "guide_level_"
     private const val IDLE_KEY = "guide_idle_ms"
-    private const val SEP = ConsentedMemory.SEP
     private const val TAG = "GuideMemory"
 
     private class PrefsStore(private val p: SharedPreferences) : KeyValueStore {

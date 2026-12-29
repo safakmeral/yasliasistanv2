@@ -98,30 +98,6 @@ class GuideU5Test {
         for (n in listOf("Yazı tipi ve boyutu", "Yazı tipi boyutu ve stili", "Yazı boyutu ve stili")) assertFalse(n, LabelTap(listOf(n)).matches(row("Yazı tipi stili", 0)))
     }
 
-    @Test
-    fun `a short saved route is completed with the missing offline item, other ways stay as they are`() {
-        assertEquals(listOf("Ekran", "Yazı tipi ve boyutu"), SettingsRoutes.completed(RouteGoal.TEXT_SIZE, listOf("Ekran")))
-        assertEquals(
-            listOf("Ekran", "Yazı boyutu ve stili"),
-            SettingsRoutes.completed(RouteGoal.TEXT_SIZE, listOf("Ekran", "Yazı boyutu ve stili")),
-        )
-        assertEquals(
-            listOf("Erişilebilirlik", "Görünürlük"),
-            SettingsRoutes.completed(RouteGoal.TEXT_SIZE, listOf("Erişilebilirlik", "Görünürlük")),
-        )
-        // The route step also knows the phone's own name.
-        val steps = SettingsRoutes.stepsOf(RouteGoal.TEXT_SIZE, listOf("Ekran", "Yazı boyutu ve stili"))
-        assertTrue((steps[2].planner as LabelTap).matches(row("Yazı tipi ve boyutu", 900)))
-    }
-
-    @Test
-    fun `the guide rings the A15 font row for a model route name`() {
-        val g = GuideExecutor(SettingsRoutes.stepsOf(RouteGoal.TEXT_SIZE, listOf("Ekran", "Yazı boyutu ve stili")), Texts, screenSize = { 1080 to 2340 })
-        val out = g.onScreen(displayPage, 0)
-        assertEquals("TAP:Yazı tipi ve boyutu", out.say)
-        assertEquals(fontRow.bounds, out.ring)
-    }
-
     // --- Never the launcher once inside Settings (2d) ---------------------------------------------
 
     @Test
@@ -273,7 +249,7 @@ class GuideU5Test {
         assertNull(GuideGeometry.hiddenUnder(ekranRow.bounds, 1, screen(ekranRow, sw, pkg = set), 2340))
     }
 
-    // --- Moving list, saved route -------------------------------------------------------------------
+    // --- Moving list -------------------------------------------------------------------
 
     @Test
     fun `a ring waits while its item still glides`() {
@@ -285,21 +261,16 @@ class GuideU5Test {
     }
 
     @Test
-    fun `the goal reports every route item passed, with the names the phone shows`() {
-        val goal = mutableListOf<List<String>?>()
+    fun `missing label - scroll first, then the Settings search`() {
         val g = GuideExecutor(
-            SettingsRoutes.stepsOf(RouteGoal.TEXT_SIZE, listOf("Ekran", "Yazı boyutu ve stili")), Texts,
-            screenSize = { 1080 to 2340 }, settingsViaShade = false, onGoal = { goal += it },
+            GuideRecipes.settings(SystemScreen.TEXT_SIZE), Texts, screenSize = { 1080 to 2340 },
+            searchWords = GuideRecipes::searchWord, settingsViaShade = false,
         )
-        g.onScreen(settingsMain, 0)
-        g.onTap(UserTap(set, ekranRow.bounds, "Ekran", null), displayPage, 1_000)
-        val bar = el("2", Bounds(163, 2016, 917, 2106), null, role = ElementRole.SLIDER, clickable = false, pkg = set)
-            .copy(viewId = "$set:id/font_size_seek_bar")
-        // The user reached the font page another way (no tap on the ringed row was seen).
-        g.onScreen(screen(el("Yazı tipi ve boyutu", Bounds(169, 152, 676, 234), role = ElementRole.TEXT, clickable = false, pkg = set), bar, pkg = set), 2_000)
-        assertEquals(1, goal.size)
-        assertEquals(2, goal[0]!!.size)
-        assertEquals("Ekran", goal[0]!![0])
-        assertTrue(LabelTap(listOf(goal[0]!![1])).matches(fontRow))
+        val box = el("Ara", Bounds(197, 2031, 883, 2177), null, pkg = set).copy(viewId = "$set:id/search_plate")
+        fun part(n: Int) = screen(title, row("Ayar $n", 400), row("Başka $n", 700), pkg = set)
+        assertEquals("TAP:Ekran", g.onScreen(screen(row("Bağlantılar", 295), ekranRow, box, pkg = set), 0).say)
+        g.onTap(UserTap(set, ekranRow.bounds, "Ekran", null), part(0), 1_000)
+        for (n in 0..2) g.onScreen(part(n), 1_000L * (n + 1))
+        assertEquals("SEARCH_BACK", g.onScreen(part(3), 4_000).say)
     }
 }

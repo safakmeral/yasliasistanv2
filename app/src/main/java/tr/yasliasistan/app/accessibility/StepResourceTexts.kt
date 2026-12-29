@@ -66,7 +66,7 @@ class StepResourceTexts(private val context: Context) : StepTexts {
             RefusalReason.SECRET_FIELD -> R.string.step_handover_secret
             RefusalReason.NOT_EDITABLE -> R.string.step_refused_not_editable
             RefusalReason.DISABLED -> R.string.step_refused_disabled
-            RefusalReason.PACKAGE_NOT_ALLOWED, RefusalReason.NEEDS_CONFIRMATION -> R.string.step_refused_not_allowed
+            RefusalReason.PACKAGE_NOT_ALLOWED -> R.string.step_refused_not_allowed
             RefusalReason.BANK_APP_BLOCKED -> R.string.step_refused_bank
             RefusalReason.VERIFICATION_CODE_SCREEN -> R.string.step_refused_code
             RefusalReason.SCAM_SCREEN -> R.string.step_refused_scam

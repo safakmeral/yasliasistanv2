@@ -1,8 +1,6 @@
 package tr.yasliasistan.core.action
 
 import tr.yasliasistan.core.metrics.ScreenMetrics
-import tr.yasliasistan.core.risk.RiskClassifier
-import tr.yasliasistan.core.risk.RiskReason
 import tr.yasliasistan.core.screen.ScreenElement
 import tr.yasliasistan.core.screen.SearchField
 import tr.yasliasistan.core.screen.ScreenSnapshot
@@ -25,10 +23,9 @@ fun interface StepPlanner {
  * - password/sensitive fields are refused for every action (FG-78), typing only into editable fields;
  * - without an open task nothing is read or done (NFG-53).
  * After an action the screen is polled briefly until it reacts and settles (capped), so there is
- * no fixed delay between steps. [stop] ("Dur") empties the queue, cancels a running gesture and no
- * later step starts (FG-23).
+ * no fixed delay between steps. [stop] ("Dur") cancels a running gesture and no later step starts (FG-23).
  *
- * Blocking: call [execute] / [runSequence] from one worker thread; [stop] from any thread.
+ * Blocking: call [execute] from one worker thread; [stop] from any thread.
  * Risk confirmation (G-25/G-26) happens before a step reaches the executor.
  */
 class ActionExecutor(
@@ -40,22 +37,13 @@ class ActionExecutor(
     private val metrics: ScreenMetrics = ScreenMetrics.NONE,
     private val timing: ExecutorTiming = ExecutorTiming(),
     private val targetCheck: TargetCheck = TargetCheck(),
-    /** Rates [runSequence] steps; that path can not ask, so only Low steps run there (UD-3). */
-    private val risk: RiskClassifier = RiskClassifier.DEFAULT,
 ) {
-    private val lock = Any()
-    private val queue = ArrayDeque<StepPlanner>()
-
     @Volatile
     var stopped: Boolean = false
         private set
 
-    /** Steps still waiting in the running sequence. */
-    val pendingSteps: Int get() = synchronized(lock) { queue.size }
-
     /** A new task starts: forget an earlier "Dur". */
     fun newTask() {
-        synchronized(lock) { queue.clear() }
         stopped = false
         performer.reset()
     }
@@ -63,79 +51,11 @@ class ActionExecutor(
     /** "Dur" (FG-23): nothing more starts and a running gesture is cancelled. */
     fun stop() {
         stopped = true
-        synchronized(lock) { queue.clear() }
         performer.cancel()
     }
 
-    /**
-     * Runs [steps] in order, each planned on the latest screen. Stops at the first step that does not
-     * succeed (its result is returned) and empties the queue then.
-     */
-    fun runSequence(steps: List<StepPlanner>): SequenceResult {
-        synchronized(lock) {
-            if (stopped) return SequenceResult(ExecutionResult.of(ExecutionCode.STOPPED), 0)
-            queue.addAll(steps)
-        }
-        var latest: ScreenSnapshot? = null
-        var latestAt = 0L
-        var last = ExecutionResult.of(ExecutionCode.SUCCESS)
-        var done = 0
-        while (true) {
-            val planner = synchronized(lock) { if (stopped) null else queue.removeFirstOrNull() }
-                ?: return SequenceResult(if (stopped) ExecutionResult.of(ExecutionCode.STOPPED) else last, done)
-            if (latest == null || !isFresh(latestAt)) {
-                latest = screen.snapshot() ?: return finish(ExecutionResult.refused(RefusalReason.NO_ACTIVE_TASK), done)
-                latestAt = clock()
-            }
-            val action = planner.plan(latest) ?: run {
-                metrics.elementNotFound()
-                return finish(ExecutionResult.of(ExecutionCode.ELEMENT_NOT_FOUND), done)
-            }
-            // A quick planner leaves the screen just read live; a slow one makes execute read again.
-            val result = executeOn(action, null, latest.takeIf { isFresh(latestAt) }, riskGated = true)
-            if (!result.ok) return finish(result, done)
-            done++
-            last = result
-            latest = result.screen
-            latestAt = clock()
-        }
-    }
-
-    private fun isFresh(readAt: Long) = clock() - readAt <= timing.freshMs
-
-    /**
-     * UD-3 (G-25 single entry point): a sequence has no one to ask, so only Low steps run; a bank app,
-     * a sensitive field or any step that would need a yes (Medium/High) is refused on the live screen.
-     */
-    private fun riskRefusal(action: ScreenAction, live: ScreenSnapshot): ExecutionResult? {
-        val assessment = risk.assess(action, live)
-        val refusal = risk.refusalOf(assessment) // bank app, code screen, scam screen (G-24, G-27)
-        return when {
-            refusal != null -> ExecutionResult.refused(refusal)
-            risk.handsOverToUser(assessment) -> ExecutionResult.refused(RefusalReason.SECRET_FIELD)
-            assessment.level.needsConfirmation -> ExecutionResult.refused(RefusalReason.NEEDS_CONFIRMATION)
-            else -> null
-        }
-    }
-
-    fun runActions(actions: List<ScreenAction>): SequenceResult = runSequence(actions.map(StepPlanner::fixed))
-
-    private fun finish(result: ExecutionResult, done: Int): SequenceResult {
-        synchronized(lock) { queue.clear() }
-        return SequenceResult(if (stopped) ExecutionResult.of(ExecutionCode.STOPPED) else result, done)
-    }
-
     /** Runs one step. [expectedPackage]: the app that must be in front (G-22 plans pass it). */
-    fun execute(action: ScreenAction, expectedPackage: String? = null): ExecutionResult =
-        executeOn(action, expectedPackage, null)
-
-    /** [live]: a screen read just now (within [ExecutorTiming.freshMs]); null reads a new one. */
-    private fun executeOn(
-        action: ScreenAction,
-        expectedPackage: String?,
-        live: ScreenSnapshot?,
-        riskGated: Boolean = false,
-    ): ExecutionResult {
+    fun execute(action: ScreenAction, expectedPackage: String? = null): ExecutionResult {
         if (stopped) return ExecutionResult.of(ExecutionCode.STOPPED)
         when (action) {
             ScreenAction.Done -> return ExecutionResult.of(ExecutionCode.DONE)
@@ -143,7 +63,7 @@ class ActionExecutor(
             is ScreenAction.Wait -> return waitFor(action.millis)
             else -> Unit
         }
-        val before = live ?: screen.snapshot() ?: return ExecutionResult.refused(RefusalReason.NO_ACTIVE_TASK)
+        val before = screen.snapshot() ?: return ExecutionResult.refused(RefusalReason.NO_ACTIVE_TASK)
         if (stopped) return ExecutionResult.of(ExecutionCode.STOPPED)
         // A search that began by itself has already left the page with the box: there is nothing to press "go" for.
         if (action is ScreenAction.Enter && before.elements.none { it.editable }) return waitFor(0)
@@ -152,7 +72,6 @@ class ActionExecutor(
             is Prepared.Blocked -> return step.result
             is Prepared.Ready -> step.run
         }
-        if (riskGated) riskRefusal(action, before)?.let { return it }
         val performed = run()
         if (stopped) return ExecutionResult.of(ExecutionCode.STOPPED)
         if (!performed) return ExecutionResult.of(ExecutionCode.FAILED)

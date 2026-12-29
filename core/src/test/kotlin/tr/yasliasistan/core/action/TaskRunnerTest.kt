@@ -86,7 +86,6 @@ class TaskRunnerTest {
         assertTrue(outcome is TaskOutcome.Completed)
         assertEquals(2, outcome.stepsDone)
         assertEquals(listOf("tapped:Ekran", "back"), said)
-        assertEquals(said, r.narratedSteps())
         assertEquals(listOf(true, true), steps)
     }
 
@@ -126,7 +125,8 @@ class TaskRunnerTest {
         assertEquals("unexpected:true", outcome.message)
         assertEquals(listOf("tap:2", "back"), performer.calls)
         assertEquals(0, outcome.stepsDone)
-        assertTrue(r.narratedSteps().isEmpty()) // FG-25: not written into the history
+        r.retell()
+        assertTrue(said.isEmpty()) // FG-25: not written into the history
         assertEquals(1, wrongSteps)
         assertEquals(home, outcome.screen) // FG-24: the screen is read again
     }

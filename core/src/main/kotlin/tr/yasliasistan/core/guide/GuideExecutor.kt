@@ -54,8 +54,6 @@ class GuideExecutor(
     private val settingsViaShade: Boolean = true,
     /** B3: said at the end instead of the congratulations when the user had nothing to do. */
     private val alreadyLine: String? = null,
-    /** U-4: the goal's control is on the screen; [taken] = route labels really tapped (null = search used). */
-    private val onGoal: (taken: List<String>?) -> Unit = {},
     /** Height in pixels of the system's navigation bar (buttons or gesture line) at the bottom. */
     private val bottomBar: () -> Int = { 0 },
 ) {
@@ -136,11 +134,6 @@ class GuideExecutor(
 
     /** U-4: steps whose Settings search was already tried. */
     private val searchTried = HashSet<Int>()
-    private var searchUsed = false
-
-    /** U-4: route labels the user really tapped (or whose page was reached), in order. */
-    private val taken = ArrayList<String>()
-    private var goalReported = false
 
     /** B3: the user really did a step of the task; steps whose hint was said. */
     private var didSomething = false
@@ -163,7 +156,6 @@ class GuideExecutor(
         val target = cue?.target
         val judged = target != null && tap.packageName != null && tap.packageName == shownPackage
         if (judged && hits(tap, target!!)) {
-            took(cue.label)
             if (cue.key.kind == SHADE && cue.target != null) gearTappedAt = now
             // A launcher move (folder, page), the panel's gear, the search box or the slider is not a
             // step of its own: the screen tells what comes next.
@@ -307,10 +299,7 @@ class GuideExecutor(
                 return Cue(Key(VALUE, index), said, ring = field.bounds, target = field, page = said.hashCode())
             }
             val slider = step.planner as? SliderAdjust
-            if (inApp && slider != null) slider.find(screen)?.let {
-                reachedGoal()
-                return slider(slider, it, screen)
-            }
+            if (inApp && slider != null) slider.find(screen)?.let { return slider(slider, it, screen) }
             if (inApp && raw is ScreenAction.Targeted) {
                 // U-5: an item half under a floating bar (the A15 Settings search box, a pinned title)
                 // is not ringed there: first the list is moved so the user sees it whole.
@@ -377,12 +366,10 @@ class GuideExecutor(
                 return
             }
             if (arrived(j, screen)) {
-                passed(index, j + 1)
                 index = j + 1
                 return
             }
             if (j > index && targetOf(j, screen) != null) {
-                passed(index, j)
                 index = j
                 return
             }
@@ -543,30 +530,14 @@ class GuideExecutor(
         val word = searchWords(step)
         if (word == null || index in searchTried) return null
         searchTried += index
-        searchUsed = true
         val mode = SearchMode(word, index, now)
         searchMode = mode
         return searchCue(mode, screen, screen.frontPackage(), now)
     }
 
-    /** U-5: route items of steps [from] until [until] were passed (the user went that way). */
-    private fun passed(from: Int, until: Int) {
-        for (k in from until minOf(until, steps.size)) if (steps[k].planner is LabelTap) took(steps[k].name)
-    }
-
     private fun routeName(e: ScreenElement): IconWords.Words? =
         e.label?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() && it.length <= ROUTE_NAME_MAX && !it.any(Char::isDigit) }
             ?.let { IconWords.Words.Named(it) }
-
-    private fun took(label: String?) {
-        if (label != null && taken.none { LabelTap(listOf(it)).matchesText(label) }) taken += label
-    }
-
-    private fun reachedGoal() {
-        if (goalReported) return
-        goalReported = true
-        onGoal(if (searchUsed) null else taken.toList())
-    }
 
     /**
      * U-4 (C): while the search is used: back to the main list, ring the search box, "type ...";

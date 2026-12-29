@@ -67,8 +67,3 @@ class AccessCode private constructor(val value: String) {
 
 /** Both values the cloud needs; without them the cloud is completely off (on-device only). */
 data class CloudConfig(val address: ProxyAddress, val accessCode: AccessCode)
-
-/** Where the client reads the current configuration; null = not entered yet. */
-fun interface CloudConfigSource {
-    fun current(): CloudConfig?
-}

@@ -151,8 +151,10 @@ object GuideRecipes {
         else -> null
     }
 
-    const val TEXT_SIZE_SLIDER_STEP = "Yazı boyutu çubuğu"
-    private const val SLIDER_STEP = TEXT_SIZE_SLIDER_STEP
+    private const val SLIDER_STEP = "Yazı boyutu çubuğu"
+
+    /** The bar on the page of the text size. */
+    val TEXT_SIZE_BAR = SliderAdjust(SliderKind.TEXT_SIZE, listOf("font_size_seek_bar", "font_size_seekbar"))
     private const val BRIGHTNESS_STEP = "Parlaklık"
     private val GEAR_NAMES = setOf("ayarlar", "settings", "ayarlari ac", "open settings")
     private val SHADE_IDS = listOf("header_clock", "qs_button", "settings_button", "brightness_slider", "quick_qs_panel", "qs_panel")
@@ -195,7 +197,7 @@ object GuideRecipes {
                     name = FONT_STEP,
                 ),
                 TaskStep(
-                    SliderAdjust(SliderKind.TEXT_SIZE, listOf("font_size_seek_bar", "font_size_seekbar")),
+                    TEXT_SIZE_BAR,
                     inPackage = SETTINGS_PACKAGE,
                     explore = ScrollDirection.DOWN,
                     name = SLIDER_STEP,
