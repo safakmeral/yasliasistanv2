@@ -32,8 +32,11 @@ class PrivateNumbers {
 
     companion object {
         /** How many digits a phone number in [text] has that is a digit short or long; null = none is. */
-        fun misheard(text: String): Int? = RUN.findAll(text).map { m -> m.value.filter(Char::isDigit) }
-            .firstOrNull { (it.startsWith("05") || it.startsWith("5") && it.length in 9..11) && it.length <= 13 && NumberRules.kindOf(it) == null }?.length
+        fun misheard(text: String): Int? = (MOBILE.findAll(text) + if ("numara" in text.lowercase()) BEGUN.findAll(text) else emptySequence()).map { m -> m.value.filter(Char::isDigit) }
+            .firstOrNull { (it.startsWith("05") || it.length == 9 || it.length == 11) && NumberRules.kindOf(it) == null }?.length
+
+        private val BEGUN = Regex("(?<![\\p{L}\\p{N}.])05\\d?(?![.\\p{N}])")
+        private val MOBILE = Regex("(?<![\\p{L}\\p{N}])0? ?5\\d{2}(?:[ .\\-]?\\d)*(?![\\p{L}\\p{N}])")
 
         val NAME = Regex("\\[(?:TEL|TCKN|KART|IBAN)_\\d+]")
         private val RUN = Regex("(?<![\\p{L}\\p{N}])\\+?\\(?\\d(?:[ .\\-/()]{0,2}\\d){6,18}(?![\\p{L}\\p{N}])")

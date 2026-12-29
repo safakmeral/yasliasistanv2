@@ -115,7 +115,8 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                 val move = moves.removeFirst().let { if (it.on == null) it.copy(on = called(it, seen)?.id) else it }
                 if (world.stopped) return AgentResult.Stopped
                 when (move.kind) {
-                    MoveKind.DONE -> return AgentResult.Done(numbers.show(move.text.orEmpty()), way.steps.map(personal::strip), personal.strip(numbers.hide(wish), typing.dictated))
+                    // A page that was only to be shown speaks for itself.
+                    MoveKind.DONE -> return AgentResult.Done(if (showOnly) "" else numbers.show(move.text.orEmpty()), way.steps.map(personal::strip), personal.strip(numbers.hide(wish), typing.dictated))
                     MoveKind.GIVE_UP -> {
                         if (pushed || researched > 0) return AgentResult.Failed(numbers.show(move.text ?: "Yapamadım."), lost = true)
                         pushed = true
@@ -218,11 +219,13 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
                 world.closed(e.packageName)?.let { return no(it) }
                 if (e.secret) return no("gizli kutu; kullanıcı kendisi yazmalı")
                 if (!e.editable) return no("buraya yazılamaz, önce kutuya dokun")
-                val text = move.text?.let(numbers::show) ?: return no("yazılacak metin yok")
+                // "05[TEL_1]": the models like to help; the phone finds the right beginning itself.
+                val wanted = move.text?.let { t -> PHONE.matchEntire(t)?.takeIf { NumberRules.phoneKey(numbers.show(t).filter(Char::isDigit)) == null }?.groupValues?.get(1) ?: t } ?: return no("yazılacak metin yok")
+                val text = numbers.show(wanted)
                 // A name that is still there stands for nothing the user gave.
                 if (PrivateNumbers.NAME.containsMatchIn(text)) return no("kullanıcı böyle bir numara vermedi; hedef bunu istemiyorsa iş bitti, istiyorsa sor")
                 if (!SearchField.isField(e, seen)) typing.dictated += text
-                return typed(e, text.take(ScreenAction.MAX_TEXT_CHARS), move.text, name, typing)
+                return typed(e, text.take(ScreenAction.MAX_TEXT_CHARS), wanted, name, typing)
             }
             MoveKind.ENTER -> ScreenAction.Enter(e?.let(ElementRef::of))
             MoveKind.SCROLL -> ScreenAction.Scroll(
@@ -344,6 +347,7 @@ class ScreenAgent(private val world: AgentWorld, private val guard: PressGuard =
         const val WAIT_MS = 1_200L
         const val SAME_PLACE = 40
         const val LONGEST_NAME = 50
+        val PHONE = Regex("[+\\d ]*(\\[TEL_\\d+])")
         val SETTINGS = AppPolicy.SETTINGS_PARTS
         val SWITCHES = setOf(ElementRole.SWITCH, ElementRole.CHECKBOX, ElementRole.RADIO)
     }

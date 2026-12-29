@@ -204,7 +204,7 @@ internal class Brain(
         override fun tell(text: String) { talk?.tell(text) }
         override val heard get() = talk?.heard.orEmpty()
         override val turns get() = talk?.turns ?: 0
-        override fun stopJobs() = stopJob()
+        override fun later(ms: Long, does: () -> Unit) { main.postDelayed({ if (tools != null) does() }, ms) }
         override fun jobDone() {
             loudAgain = true
             if (talk?.speaking != true) host.quietMusic(false)

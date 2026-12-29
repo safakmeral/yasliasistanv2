@@ -25,7 +25,7 @@ EYLEMLER ("eylemler" dizisi; aynı ekranda art arda yapılabilecek en çok 8 eyl
 - geri | ana_ekran | uygulama_ac: metin = uygulamanın adı | ayar_ac: metin = Ayarlar'daki sayfanın adı (AYAR SAYFALARI verildiyse oradan aynen) | bekle: sayfa yükleniyorsa
 - sor: metin = kullanıcıya tek kısa soru. Yalnız kullanıcıda olan bir bilgi (kod, şifre, doğum tarihi, hangi seçenek) gerekiyorsa. Hedefte ya da adımlarda olan bilgiyi sorma, izin isteme (gereken izni telefon kendisi alır).
 - arastir: metin = internette aranacak genel soru ("X uygulamasında Y nasıl yapılır"); kişi adı, numara, adres yazma. Bulunan yol NOTLAR'a gelir.
-- bitti: metin = hedef bir bilgiyi soruyor ya da söylemeni istiyorsa o bilgi, tek kısa cümleyle (boş bırakma); istemiyorsa ve sonuç ekranda görülüyorsa null (kullanıcı da ekrana bakıyor)
+- bitti: metin = yalnız hedef bir bilgi soruyorsa (söyle, ne kadar, hangisi) o bilgi, tek kısa cümleyle. Bilgi sorulmadıysa null: kullanıcı da ekrana bakıyor, "yapıldı" ya da "göründü" deme
 - olmadi: metin = neden; ancak birkaç yol denendikten sonra
 
 SINIRLAR

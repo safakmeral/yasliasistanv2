@@ -30,6 +30,7 @@ object SettingPages {
     /** "boyutunu", "boyutu", "boyut": endings differ, the beginnings do not. */
     private fun same(a: String, b: String): Boolean {
         val short = minOf(a.length, b.length)
+        if (short < 4) return TurkishText.isStemWithSuffix(a, b) || TurkishText.isStemWithSuffix(b, a)
         return a.take(minOf(short, STEM)) == b.take(minOf(short, STEM)) && kotlin.math.abs(a.length - b.length) <= ENDING
     }
 

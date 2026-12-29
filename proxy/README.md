@@ -64,7 +64,7 @@ Kullanıcı "Sizi daha iyi duymam" iznini açtıysa uygulama sesi buradan Google
 ## Model zincirleri
 
 - **Ajan:** `gemini-3.5-flash-lite` (low) → `gemini-3.1-flash-lite` (low) → ikisi yeniden (minimal) → Groq `openai/gpt-oss-120b`. Seçimin ölçümü: `docs/olcum/yeni-beyin-2026-12-28.md`.
-- **Araştırma:** Groq `openai/gpt-oss-120b`, yedeği `openai/gpt-oss-20b`; ikisi de kendi web aramasını kullanır. Google araması ücretsiz kotada yok (29.12.2026'da denendi).
+- **Araştırma:** Groq `openai/gpt-oss-120b`, yedeği `openai/gpt-oss-20b`, sonra ilki yeniden; ikisi de kendi web aramasını kullanır. Google araması ücretsiz kotada yok (29.12.2026'da denendi).
 
 Sonrakine her başarısızlıkta geçilir: 429, 4xx, 5xx, zaman aşımı, ağ hatası, geçersiz/boş JSON ya da şemanın zorunlu alanı eksik cevap. Ajan modeli 2 sn içinde cevap vermezse sıradakine **de** sorulur (aynı anda en çok iki), ilk geçerli cevap alınır, öbürü iptal edilir. Ajan zincirinin tamamı yoğunluktan düşerse 0,7 sn sonra bir kez daha baştan denenir. Bütün modeller isteği reddederse `UPSTREAM_REJECTED` döner. Anahtarı girilmemiş sağlayıcı atlanır. Zaman aşımı: deneme başına 9 sn (araştırmada 12), toplam 18 sn. Akış (streaming) yok.
 

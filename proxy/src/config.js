@@ -37,6 +37,8 @@ export const MODEL_CHAIN = Object.freeze([
 export const RESEARCH_CHAIN = Object.freeze([
   Object.freeze({ provider: 'groq', model: 'openai/gpt-oss-120b', reasoningEffort: 'low', search: true }),
   Object.freeze({ provider: 'groq', model: 'openai/gpt-oss-20b', reasoningEffort: 'low', search: true }),
+  // Now and then such a model garbles its own search call (400); the same question succeeds the next time.
+  Object.freeze({ provider: 'groq', model: 'openai/gpt-oss-120b', reasoningEffort: 'low', search: true }),
 ]);
 
 /** Provider base URLs (official public APIs). */

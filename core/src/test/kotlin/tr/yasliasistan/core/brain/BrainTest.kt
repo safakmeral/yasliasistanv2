@@ -111,7 +111,7 @@ class BrainTest {
         ScreenAgent(p).run("numaramı yaz: 0555 111 22 33")
         assertEquals(listOf("05551112233", "5551112233"), p.done.map { (it as ScreenAction.TypeText).text })
         assertTrue("→ yazıldı" in p.asked[1])
-        val again = Phone(MutableList(3) { move("yaz", 1, "[TEL_1]") }.also { it += move("bitti") }, screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)))
+        val again = Phone(mutableListOf(move("yaz", 1, "[TEL_1]"), move("yaz", 1, "05[TEL_1]"), move("yaz", 1, "[TEL_1]")).also { it += move("bitti") }, screen(el(1, ElementRole.TEXT_FIELD, null, editable = true)))
         ScreenAgent(again).run("numaramı yaz: 0555 111 22 33")
         assertEquals(listOf("5551112233", "05551112233", "+905551112233"), again.done.map { (it as ScreenAction.TypeText).text })
     }
@@ -119,7 +119,9 @@ class BrainTest {
     @Test fun aNumberThatIsADigitShortIsNoticed() {
         assertEquals(10, PrivateNumbers.misheard("numaramı yaz: 0555 111 22 3"))
         assertEquals(12, PrivateNumbers.misheard("0555 111 222 33"))
-        listOf("0555 111 22 33", "555 111 22 33", "+90 555 111 22 33", "444 0 332", "5000 lira", "28.12.2026", "0212 555 11 22").forEach { assertNull(it, PrivateNumbers.misheard(it)) }
+        assertEquals(4, PrivateNumbers.misheard("0555 numarasını yaz"))
+        assertEquals(3, PrivateNumbers.misheard("numaramı yaz 055"))
+        listOf("0555 111 22 33", "555 111 22 33", "+90 555 111 22 33", "444 0 332", "5000 lira", "28.12.2026", "0212 555 11 22", "05.01.2027 saat 14.30", "550 lira", "saat 05").forEach { assertNull(it, PrivateNumbers.misheard(it)) }
     }
 
     @Test fun anUnknownWayIsLookedUpWithoutNamesAndRemembered() {

@@ -17,7 +17,7 @@ internal fun Context.settingPages(): List<InstalledApp> = AppPolicy.SETTINGS_PAR
     }
     val whole = info.applicationInfo?.loadLabel(packageManager)?.toString()
     info.activities.orEmpty()
-        .filter { it.exported && it.enabled && it.permission == null && (if (p == SETTINGS) "Settings$" in it.name else it.name.endsWith("Activity") && OTHER.none { o -> o in it.name }) }
+        .filter { it.exported && it.enabled && it.permission == null && (if (p == SETTINGS) ("Settings$" in it.name || it.name.endsWith("Fragment")) else it.name.endsWith("Activity") && OTHER.none { o -> o in it.name }) }
         .map { InstalledApp(it.loadLabel(packageManager).toString().trim(), p, it.name) }
         .filter { it.label.isNotEmpty() && it.label != whole }
     // The page itself has the shortest name; the same page for one app or a desktop is longer.

@@ -191,31 +191,35 @@ class GirisActivity : EkranActivity() {
 
 /**
  * A travel card's first page as real ones are: the system's permission window comes at once, the number box puts
- * its own spaces in, and half a number is not accepted. Logs only whether the number was whole.
+ * its own spaces in, and half a number is not accepted. Logs only whether the number was whole. Extra "bicim":
+ * "sifirli" takes the number only with its 0, "onekli" has +90 inside the box and drops the first two digits it gets.
  */
 class KartActivity : EkranActivity() {
     override fun build() {
         text("Örnek Kart", big = true)
+        val form = intent.getStringExtra("bicim").orEmpty()
         text("Telefon numaranız")
-        text("+90")
+        if (form.isEmpty()) text("+90")
         val box = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_PHONE
-            hint = "5XX XXX XX XX"
+            if (form.isEmpty()) hint = "5XX XXX XX XX"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun afterTextChanged(e: android.text.Editable) {
-                    val d = e.filter(Char::isDigit).take(10)
-                    val pretty = listOf(d.take(3), d.drop(3).take(3), d.drop(6).take(2), d.drop(8)).filter { it.isNotEmpty() }.joinToString(" ")
+                    if (form == "sifirli") return
+                    val d = e.filter(Char::isDigit).drop(if (form == "onekli") 2 else 0).take(10)
+                    val pretty = listOf(d.take(3), d.drop(3).take(3), d.drop(6).take(2), d.drop(8)).filter { it.isNotEmpty() }.joinToString(" ", if (form == "onekli") "+90 " else "")
                     if (pretty != e.toString()) e.replace(0, e.length, pretty)
                 }
             })
+            if (form == "onekli") setText("90")
         }.also(column::addView)
         val status = text("")
         button("Devam et", "CARD_CONTINUE") {
-            val d = box.text.filter(Char::isDigit)
-            val whole = d.length == 10 && d.startsWith("5")
+            val d = box.text.filter(Char::isDigit).removePrefix(if (form == "sifirli") "0" else if (form == "onekli") "90" else "")
+            val whole = d.length == 10 && d.startsWith("5") && (form != "sifirli" || box.text.startsWith("0"))
             event(if (whole) "CARD_NUMBER_OK" else "CARD_NUMBER_WRONG")
             status.text = if (whole) "Numaranız alındı. Hoş geldiniz." else "Lütfen geçerli bir numara girin."
         }

@@ -50,7 +50,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
         /** The user's words of the last turn, and how many turns there were. */
         val heard: String
         val turns: Int
-        fun stopJobs()
+        fun later(ms: Long, does: () -> Unit)
 
         /** A job is done and shows: music and videos are as loud as before. */
         fun jobDone()
@@ -64,9 +64,9 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
     private var known = emptyMap<String, ContactName>()
     private var question: Pair<Int, (String) -> Unit>? = null
 
-    /** The last job of this talk that was called done, and the number the model was asked to check. */
+    /** The last job of this talk that was called done, and the job whose number was not whole, with its turn. */
     private var done: String? = null
-    private var doubted: String? = null
+    private var doubted: Pair<String, Int>? = null
 
     fun call(c: LiveEvent.Call, answer: (JsonObject) -> Unit) {
         fun arg(name: String) = c.args[name]?.trim().orEmpty()
@@ -127,6 +127,7 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
     fun forget() {
         waiting = null
         question = null
+        doubted = null
     }
 
     private fun saidYes(askedAt: Int, model: String): Boolean {
@@ -224,9 +225,16 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
 
     private fun onScreen(goal: String, answer: (JsonObject) -> Unit, showOnly: Boolean = false) {
         question = null
-        PrivateNumbers.misheard(goal)?.takeIf { goal != doubted }?.let { digits ->
-            doubted = goal
-            return answer(state("numara $digits haneli, cep telefonu 0 ile 11 hane olmalı", "Duyduğunu yeniden denetle ve aracı yeniden çağır; emin değilsen kullanıcıya numarayı bir kez daha söylet"))
+        // People stop between the parts of a number; the model would type each part as if it were the whole.
+        val part = PrivateNumbers.misheard(goal)
+        val before = doubted
+        if (part != null && (before?.first != goal || phone.turns <= before.second)) {
+            doubted = goal to phone.turns
+            val wait = state("numara tam değil: yalnız $part rakam duydun", "Hiçbir rakam ekleme. Kullanıcı numarayı parça parça söylüyor: sus ve bekle, yeni parça gelince öncekilerin sonuna ekleyip aracı yeniden çağır")
+            // Our own voice would cover the next part: a question comes only when there is none.
+            val at = phone.turns
+            if (before?.first != goal) phone.later(PART_MS) { if (phone.turns == at && doubted?.first == goal) phone.tell("[EKRAN İŞİ] kullanıcıya sor: numaranın devamı nedir?") }
+            return answer(seen(wait))
         }
         // Asked for again right after it was done: it was not what the user meant.
         done?.takeIf { lessons.same(it, goal) }?.let(lessons::wrong)
@@ -265,5 +273,6 @@ internal class PhoneTools(private val phone: Phone, private val lessons: Lessons
 
     private companion object {
         const val TAG = "PhoneTools"
+        const val PART_MS = 4_000L
     }
 }
